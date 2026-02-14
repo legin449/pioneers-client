@@ -44,6 +44,10 @@ async function getOffer(offer, offerFrom) {
 
     await pc.setLocalDescription(answer);
 
+    pc.onicecandidate = (event) => {
+        event.candidate ? sendCallSignal("candidate", event.candidate, offerFrom) : null;
+    };
+
     // Отправляем ANSWER SDP собеседнику
     sendCallSignal('answer', JSON.stringify(answer), offerFrom); 
 }
@@ -81,10 +85,15 @@ function connectWS() {
         case "answer":
             getAnswer(jsObject.data)
             logger("answer")
+            break;
         case "offer":
             getOffer(jsObject.data, jsObject.from)
             logger("offer")
+            break;
         case "candidate":
+            const value = JSON.parse(jsObject.data)
+            pc.addIceCandidate(value)
+            break;
       }
       logger(jsObject.data);
     });
@@ -95,7 +104,10 @@ function logger(logMessage) {
 }
 
 callButton.addEventListener('click', () => {
-  createOffer()
+    pc.onicecandidate = (event) => {
+        event.candidate ? sendCallSignal("candidate", event.candidate, callTo.value) : null;
+    };
+    createOffer()
 })
 
 registerButton.addEventListener('click', () => {

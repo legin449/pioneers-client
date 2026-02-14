@@ -5,7 +5,7 @@ const registerButton = document.getElementById('register')
 const streamButton = document.getElementById('streamButton')
 const streamVideo = document.getElementById('streamVideo')
 
-const socket = new WebSocket("wss://s3.zloilegin.ru/");
+const socket = new WebSocket("ws://81.23.153.140:8080/");
 const pc = new RTCPeerConnection({
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' }
@@ -121,11 +121,20 @@ streamButton.addEventListener('click', () => {
     navigator.mediaDevices.getDisplayMedia({
     audio: true,
     video: {
-      width: 320,
-      height: 240,
-      frameRate: 30
+      width: 3840,
+      height: 2160,
+      frameRate: 120
     }
   }).then(stream => {
+    // navigator.mediaDevices.getUserMedia({
+    //   video: {
+    //     width: 640,
+    //     height: 480,
+    //     frameRate: 30
+    //   },
+    //   audio: true
+    // })
+    // .then(stream => {
     stream.getTracks().forEach((track) => {
         if (!stream) return;
         pc.addTrack(track, stream)

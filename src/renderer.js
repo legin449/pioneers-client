@@ -8,9 +8,9 @@ startButton.addEventListener('click', () => {
   navigator.mediaDevices.getDisplayMedia({
     audio: true,
     video: {
-      width: 320,
-      height: 240,
-      frameRate: 30
+      width: 2560,
+      height: 1440,
+      frameRate: 120
     }
   }).then(stream => {
     displayVideo.srcObject = stream
@@ -28,7 +28,8 @@ camButton.addEventListener('click', () => {
         width: 640,
         height: 480,
         frameRate: 30
-      }
+      },
+      audio: true
     })
     .then(stream => {
       cameraVideo.srcObject = stream;

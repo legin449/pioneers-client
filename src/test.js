@@ -3,7 +3,7 @@ const role = document.getElementById('role')
 const callTo = document.getElementById('callTo')
 const registerButton = document.getElementById('register')
 
-const socket = new WebSocket("ws://localhost:8080");
+const socket = new WebSocket("ws://192.168.77.54:8080");
 const pc = new RTCPeerConnection({
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' }

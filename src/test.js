@@ -80,10 +80,10 @@ function connectWS() {
       switch (jsObject.type){
         case "answer":
             getAnswer(jsObject.data)
-            logger(pc)
+            logger("answer")
         case "offer":
             getOffer(jsObject.data, jsObject.from)
-            logger(pc)
+            logger("offer")
         case "candidate":
       }
       logger(jsObject.data);

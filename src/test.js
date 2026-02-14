@@ -2,8 +2,10 @@ const callButton = document.getElementById('call')
 const role = document.getElementById('role')
 const callTo = document.getElementById('callTo')
 const registerButton = document.getElementById('register')
+const streamButton = document.getElementById('streamButton')
+const streamVideo = document.getElementById('streamVideo')
 
-const socket = new WebSocket("ws://192.168.77.54:8080");
+const socket = new WebSocket("wss://s3.zloilegin.ru/");
 const pc = new RTCPeerConnection({
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' }
@@ -114,3 +116,26 @@ callButton.addEventListener('click', () => {
 registerButton.addEventListener('click', () => {
   Register()
 })
+
+streamButton.addEventListener('click', () => {
+    navigator.mediaDevices.getDisplayMedia({
+    audio: true,
+    video: {
+      width: 320,
+      height: 240,
+      frameRate: 30
+    }
+  }).then(stream => {
+    stream.getTracks().forEach((track) => {
+        if (!stream) return;
+        pc.addTrack(track, stream)
+    })
+  }).catch(e => console.log(e))
+})
+
+pc.ontrack = (ev) => {
+    if (ev.streams && ev.streams[0]) {
+        streamVideo.srcObject = ev.streams[0];
+        streamVideo.play
+    }
+}

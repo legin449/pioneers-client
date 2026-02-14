@@ -10,6 +10,13 @@ const pc = new RTCPeerConnection({
     ]
 });
 
+pc.addEventListener('icecandidate', event => {
+    if (event.candidate) {
+        // Отправляем ICE кандидата собеседнику через сигналинг
+        sendCallSignal('candidate', JSON.stringify(event.candidate));
+    }
+});
+
 async function createOffer() {
     const offer = await pc.createOffer({
 	mandatory: {
@@ -44,23 +51,19 @@ async function getOffer(offer, offerFrom) {
 
     await pc.setLocalDescription(answer);
 
-    pc.onicecandidate = (event) => {
-        event.candidate ? sendCallSignal("candidate", event.candidate, offerFrom) : null;
-    };
+    iceCandidate(offerFrom)
 
     // Отправляем ANSWER SDP собеседнику
     sendCallSignal('answer', JSON.stringify(answer), offerFrom); 
 }
 
-async function iceCandidate() {
+async function iceCandidate(to) {
     pc.addEventListener('icecandidate', event => {
     if (event.candidate) {
         // Отправляем ICE кандидата собеседнику через сигналинг
-        sendCallSignal('candidate', JSON.stringify(event.candidate));
+        sendCallSignal('candidate', JSON.stringify(event.candidate), to);
     }
     });
-    const iceCandidate = new RTCIceCandidate(candidate);
-    await pc.addIceCandidate(iceCandidate);
 }
 
 function sendCallSignal(type, data, to) {
@@ -104,10 +107,8 @@ function logger(logMessage) {
 }
 
 callButton.addEventListener('click', () => {
-    pc.onicecandidate = (event) => {
-        event.candidate ? sendCallSignal("candidate", event.candidate, callTo.value) : null;
-    };
     createOffer()
+    iceCandidate(callTo)
 })
 
 registerButton.addEventListener('click', () => {

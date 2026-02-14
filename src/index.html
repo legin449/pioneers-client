@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Hello World!</title>
+    <link rel="stylesheet" href="index.css" />
+  </head>
+  <body>
+    <p>Welcome to залупа ебанная application.</p>
+    <p>Wait! Who are you? :)</p>
+    <input type="text" id="role" placeholder="Im">
+    <p>Who you gonna call!?</p>
+    <input type="text" id="callTo" placeholder="CallTo">
+    <div id="App">
+      <button id="register" class="button">Register</button>
+      <button id="startButton" class="button">Start</button>
+      <button id="stopButton" class="button">Stop</button>
+      <button id="call" class="button">Call</button>
+      <button id="camera" class="button">Camera</button>
+      <video id="displayVideo" width="320" height="240" autoplay></video>
+      <video id="cameraVideo" width="320" height="240" autoplay></video>
+      <p>Logs</p>
+      <p id="logger"></p>
+      <script src="test.js"></script>
+      <script src="renderer.js"></script>
+      <script>
+        connectWS();
+      </script>
+    </div>
+  </body>
+</html>

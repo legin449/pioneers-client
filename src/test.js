@@ -4,19 +4,14 @@ const callTo = document.getElementById('callTo')
 const registerButton = document.getElementById('register')
 const streamButton = document.getElementById('streamButton')
 const streamVideo = document.getElementById('streamVideo')
+var Caller
+var Callee
 
 const socket = new WebSocket("ws://81.23.153.140:8080/");
 const pc = new RTCPeerConnection({
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' }
     ]
-});
-
-pc.addEventListener('icecandidate', event => {
-    if (event.candidate) {
-        // Отправляем ICE кандидата собеседнику через сигналинг
-        sendCallSignal('candidate', JSON.stringify(event.candidate));
-    }
 });
 
 async function createOffer() {
@@ -42,7 +37,7 @@ async function getAnswer(answer) {
     );
 }
 
-async function getOffer(offer, offerFrom) {
+async function getOffer(offer) {
     const value = JSON.parse(offer)
     await pc.setRemoteDescription(
 	    new RTCSessionDescription(value),
@@ -53,17 +48,17 @@ async function getOffer(offer, offerFrom) {
 
     await pc.setLocalDescription(answer);
 
-    iceCandidate(offerFrom)
+    iceCandidate()
 
     // Отправляем ANSWER SDP собеседнику
-    sendCallSignal('answer', JSON.stringify(answer), offerFrom); 
+    sendCallSignal('answer', JSON.stringify(answer), Callee); 
 }
 
-async function iceCandidate(to) {
+async function iceCandidate() {
     pc.addEventListener('icecandidate', event => {
     if (event.candidate) {
         // Отправляем ICE кандидата собеседнику через сигналинг
-        sendCallSignal('candidate', JSON.stringify(event.candidate), to);
+        sendCallSignal('candidate', JSON.stringify(event.candidate), Callee);
     }
     });
 }
@@ -92,7 +87,8 @@ function connectWS() {
             logger("answer")
             break;
         case "offer":
-            getOffer(jsObject.data, jsObject.from)
+            Callee = jsObject.from
+            getOffer(jsObject.data, Callee)
             logger("offer")
             break;
         case "candidate":
@@ -109,12 +105,14 @@ function logger(logMessage) {
 }
 
 callButton.addEventListener('click', () => {
+    Callee = callTo.value
     createOffer()
-    iceCandidate(callTo)
+    iceCandidate(Callee)
 })
 
 registerButton.addEventListener('click', () => {
-  Register()
+    Caller = role.value
+    Register()
 })
 
 streamButton.addEventListener('click', () => {
@@ -140,6 +138,7 @@ streamButton.addEventListener('click', () => {
         pc.addTrack(track, stream)
     })
   }).catch(e => console.log(e))
+  createOffer()
 })
 
 pc.ontrack = (ev) => {

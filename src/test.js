@@ -4,8 +4,14 @@ const callTo = document.getElementById('callTo')
 const registerButton = document.getElementById('register')
 const streamButton = document.getElementById('streamButton')
 const streamVideo = document.getElementById('streamVideo')
+const displayVideo = document.getElementById('displayVideo')
+const cameraButton = document.getElementById('camera')
+const cameraVideo = document.getElementById('cameraVideo')
+const calleeVideo = document.getElementById('calleeVideo')
+
 var Caller
 var Callee
+var sender
 
 const socket = new WebSocket("ws://81.23.153.140:8080/");
 const pc = new RTCPeerConnection({
@@ -13,6 +19,9 @@ const pc = new RTCPeerConnection({
         { urls: 'stun:stun.l.google.com:19302' }
     ]
 });
+const supportedCodecs = RTCRtpReceiver.getCapabilities("video").codecs;
+const preferredCodecs = ["video/H264","video/AV1","video/H264"];
+const sortedCodecs = sortByMimeTypes(supportedCodecs, preferredCodecs);
 
 async function createOffer() {
     const offer = await pc.createOffer({
@@ -47,9 +56,6 @@ async function getOffer(offer) {
     const answer = await pc.createAnswer();
 
     await pc.setLocalDescription(answer);
-
-    iceCandidate()
-
     // Отправляем ANSWER SDP собеседнику
     sendCallSignal('answer', JSON.stringify(answer), Callee); 
 }
@@ -98,6 +104,7 @@ function connectWS() {
       }
       logger(jsObject.data);
     });
+    iceCandidate()
 }
 
 function logger(logMessage) {
@@ -107,7 +114,6 @@ function logger(logMessage) {
 callButton.addEventListener('click', () => {
     Callee = callTo.value
     createOffer()
-    iceCandidate(Callee)
 })
 
 registerButton.addEventListener('click', () => {
@@ -119,9 +125,9 @@ streamButton.addEventListener('click', () => {
     navigator.mediaDevices.getDisplayMedia({
     audio: true,
     video: {
-      width: 3840,
-      height: 2160,
-      frameRate: 120
+      width: 2560,
+      height: 1440,
+      frameRate: {ideal: 60}
     }
   }).then(stream => {
     // navigator.mediaDevices.getUserMedia({
@@ -136,14 +142,86 @@ streamButton.addEventListener('click', () => {
     stream.getTracks().forEach((track) => {
         if (!stream) return;
         pc.addTrack(track, stream)
+        displayVideo.srcObject = stream
+        displayVideo.onloadedmetadata = (e) => displayVideo.play()
     })
   }).catch(e => console.log(e))
-  createOffer()
+    // const supportedCodecs = RTCRtpReceiver.getCapabilities("video").codecs;
+    // const preferredCodecs = ["video/H264","video/AV1","video/H264"];
+    // const sortedCodecs = sortByMimeTypes(supportedCodecs, preferredCodecs);
+    // const [transceiver] = peerConnection.getTransceivers();
+    // transceiver.setCodecPreferences(sortedCodecs);
 })
 
-pc.ontrack = (ev) => {
-    if (ev.streams && ev.streams[0]) {
-        streamVideo.srcObject = ev.streams[0];
-        streamVideo.play
+cameraButton.addEventListener('click', () =>{
+    navigator.mediaDevices.getUserMedia({
+      video: {
+        width: 1920,
+        height: 1080,
+        frameRate: 30,
+      },
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true
+      }
+    }).then(stream => {
+        stream.getTracks().forEach((track) => {
+            if (!stream) return;
+            pc.addTrack(track, stream)
+            cameraVideo.srcObject = stream
+            cameraVideo.muted = true
+            cameraVideo.onloadedmetadata = (e) => displayVideo.play()
+        })
+    })
+    .catch(err => {
+    console.error("Error accessing camera: ", err);
+    // Handle permission denied or no camera available
+    });
+})
+
+function changeCodec(){
+    const transceiver = pc.getTransceivers().find(t => t.sender.track.kind === 'video');
+    const codecs = RTCRtpSender.getCapabilities('video').codecs;
+    // Filter for VP9
+    const vp9Codecs = codecs.filter(c => c.mimeType === 'video/H264');
+    // Set the preference
+    if (transceiver.setCodecPreferences) {
+    transceiver.setCodecPreferences(vp9Codecs);
     }
+}
+
+function changeDegration(){
+    sender = pc.getSenders()[1];
+    const params = sender.getParameters();
+    params.degradationPreference = "maintain-framerate"
+    params.priority = "high"
+    // Set the preference
+    if (sender.setParameters) {
+    sender.setParameters(params)
+    }
+}
+
+pc.ontrack = (ev) => {
+    if (streamVideo.srcObject != null){
+        if (ev.streams && ev.streams[0]) {
+                streamVideo.srcObject = ev.streams[0];
+                streamVideo.play
+        }
+    }
+    else{
+        if (ev.streams && ev.streams[0]) {
+                calleeVideo.srcObject = ev.streams[0];
+                calleeVideo.play
+        }
+    } 
+}
+
+function sortByMimeTypes(codecs, preferredOrder) {
+  return codecs.sort((a, b) => {
+    const indexA = preferredOrder.indexOf(a.mimeType);
+    const indexB = preferredOrder.indexOf(b.mimeType);
+    const orderA = indexA >= 0 ? indexA : Number.MAX_VALUE;
+    const orderB = indexB >= 0 ? indexB : Number.MAX_VALUE;
+    return orderA - orderB;
+  });
 }

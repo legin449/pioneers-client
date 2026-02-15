@@ -9,6 +9,45 @@ const cameraButton = document.getElementById('camera')
 const cameraVideo = document.getElementById('cameraVideo')
 const calleeVideo = document.getElementById('calleeVideo')
 
+async function starttest(){
+    displayVideo.srcObject = await getLoopbackAudioMediaStream()
+    displayVideo.play
+}
+
+async function getLoopbackAudioMediaStream() {
+    // Tell the main process to enable system audio loopback.
+    // This will override the default `getDisplayMedia` behavior.
+    await window.electronAPI.enableLoopbackAudio();
+
+    // Get a MediaStream with system audio loopback.
+    // `getDisplayMedia` will fail if you don't request `video: true`.
+    const stream = await navigator.mediaDevices.getDisplayMedia({ 
+      video: true,
+      audio: true,
+    });
+    
+    // Remove video tracks that we don't need.
+    // Note: You may find bugs if you don't remove video tracks.
+    const videoTracks = stream.getVideoTracks();
+
+    videoTracks.forEach(track => {
+        track.stop();
+        stream.removeTrack(track);
+    });
+
+    // Tell the main process to disable system audio loopback.
+    // This will restore full `getDisplayMedia` functionality.
+    // Do this if you need to use `getDisplayMedia` for other
+    // purposes elsewhere in your app.
+    await window.electronAPI.disableLoopbackAudio();
+    
+    // Boom! You've got a MediaStream with system audio loopback.
+    // Use it with an audio element or Web Audio API.
+    return stream;
+}
+
+var test
+var StreamToShare = new MediaStream()
 var Caller
 var Callee
 var sender
@@ -33,6 +72,20 @@ async function createOffer() {
     });
     await pc.setLocalDescription(offer);
     sendCallSignal('offer', JSON.stringify(offer), callTo.value);
+}
+
+async function startCapture() {
+  try {
+    // Get a MediaStream with system audio loopback
+    const stream = await getLoopbackAudioMediaStream();
+    const audioTracks = stream.getAudioTracks();
+    console.log('Audio tracks:', audioTracks);
+
+    // Use the stream with Web Audio API or MediaRecorder
+    // ...
+  } catch (err) {
+    console.error('Error capturing audio:', err);
+  }
 }
 
 async function Register() {
@@ -121,36 +174,25 @@ registerButton.addEventListener('click', () => {
     Register()
 })
 
-streamButton.addEventListener('click', () => {
+streamButton.addEventListener('click', async () => {
+    await window.electronAPI.enableLoopbackAudio();
     navigator.mediaDevices.getDisplayMedia({
     audio: true,
+    systemAudio: "include",
+    displaySurface: "screen",
     video: {
       width: 2560,
       height: 1440,
-      frameRate: {ideal: 60}
+      frameRate: {ideal: 120}
     }
   }).then(stream => {
-    // navigator.mediaDevices.getUserMedia({
-    //   video: {
-    //     width: 640,
-    //     height: 480,
-    //     frameRate: 30
-    //   },
-    //   audio: true
-    // })
-    // .then(stream => {
     stream.getTracks().forEach((track) => {
         if (!stream) return;
-        pc.addTrack(track, stream)
+        pc.addTrack(track, StreamToShare)
         displayVideo.srcObject = stream
         displayVideo.onloadedmetadata = (e) => displayVideo.play()
     })
   }).catch(e => console.log(e))
-    // const supportedCodecs = RTCRtpReceiver.getCapabilities("video").codecs;
-    // const preferredCodecs = ["video/H264","video/AV1","video/H264"];
-    // const sortedCodecs = sortByMimeTypes(supportedCodecs, preferredCodecs);
-    // const [transceiver] = peerConnection.getTransceivers();
-    // transceiver.setCodecPreferences(sortedCodecs);
 })
 
 cameraButton.addEventListener('click', () =>{
@@ -166,8 +208,9 @@ cameraButton.addEventListener('click', () =>{
       }
     }).then(stream => {
         stream.getTracks().forEach((track) => {
+            StreamToShare.addTrack(track)
             if (!stream) return;
-            pc.addTrack(track, stream)
+            pc.addTrack(track, StreamToShare)
             cameraVideo.srcObject = stream
             cameraVideo.muted = true
             cameraVideo.onloadedmetadata = (e) => displayVideo.play()
@@ -190,7 +233,7 @@ function changeCodec(){
     }
 }
 
-function changeDegration(){
+function changeDegradation(){
     sender = pc.getSenders()[1];
     const params = sender.getParameters();
     params.degradationPreference = "maintain-framerate"
@@ -201,19 +244,28 @@ function changeDegration(){
     }
 }
 
+
+
 pc.ontrack = (ev) => {
-    if (streamVideo.srcObject != null){
-        if (ev.streams && ev.streams[0]) {
-                streamVideo.srcObject = ev.streams[0];
-                streamVideo.play
-        }
+    test = ev.streams
+    logger(ev.streams)
+    const fmediaStream = new MediaStream()
+    const smediaStream = new MediaStream()
+    if (ev.streams[0].getTracks()[2] != null){
+        fmediaStream.addTrack(ev.streams[0].getTracks()[0])
+        fmediaStream.addTrack(ev.streams[0].getTracks()[2])
+        calleeVideo.srcObject = fmediaStream;
+        calleeVideo.play()
+        smediaStream.addTrack(ev.streams[0].getTracks()[1])
+        smediaStream.addTrack(ev.streams[0].getTracks()[3])
+        streamVideo.srcObject = smediaStream;
+        streamVideo.play()
+    }else{
+        fmediaStream.addTrack(ev.streams[0].getTracks()[0])
+        fmediaStream.addTrack(ev.streams[0].getTracks()[1])
+        calleeVideo.srcObject = fmediaStream;
+        calleeVideo.play()
     }
-    else{
-        if (ev.streams && ev.streams[0]) {
-                calleeVideo.srcObject = ev.streams[0];
-                calleeVideo.play
-        }
-    } 
 }
 
 function sortByMimeTypes(codecs, preferredOrder) {
@@ -225,3 +277,4 @@ function sortByMimeTypes(codecs, preferredOrder) {
     return orderA - orderB;
   });
 }
+

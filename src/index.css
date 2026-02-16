@@ -2,9 +2,9 @@ html, body {
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
     sans-serif;
-  margin: auto;
+  margin: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
 }
 
 .container {
@@ -12,7 +12,6 @@ html, body {
   /* Creates 3 columns, each automatically sized based on content */
   grid-template-columns: auto auto;
   background-color: black;
-  padding: 1px;
   /* Adds space between cells */
   gap: 1px; 
 }
@@ -32,7 +31,7 @@ html, body {
 .container div {
   background-color: #f1f1f1;
   border: 1px solid black;
-  padding: 10px;
+  padding: 1px;
   text-align: center;
 }
 

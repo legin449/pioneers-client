@@ -8,59 +8,22 @@ const displayVideo = document.getElementById('displayVideo')
 const cameraButton = document.getElementById('camera')
 const cameraVideo = document.getElementById('cameraVideo')
 const calleeVideo = document.getElementById('calleeVideo')
-
-async function starttest(){
-    displayVideo.srcObject = await getLoopbackAudioMediaStream()
-    displayVideo.play
-}
-
-async function getLoopbackAudioMediaStream() {
-    // Tell the main process to enable system audio loopback.
-    // This will override the default `getDisplayMedia` behavior.
-    await window.electronAPI.enableLoopbackAudio();
-
-    // Get a MediaStream with system audio loopback.
-    // `getDisplayMedia` will fail if you don't request `video: true`.
-    const stream = await navigator.mediaDevices.getDisplayMedia({ 
-      video: true,
-      audio: true,
-    });
-    
-    // Remove video tracks that we don't need.
-    // Note: You may find bugs if you don't remove video tracks.
-    const videoTracks = stream.getVideoTracks();
-
-    videoTracks.forEach(track => {
-        track.stop();
-        stream.removeTrack(track);
-    });
-
-    // Tell the main process to disable system audio loopback.
-    // This will restore full `getDisplayMedia` functionality.
-    // Do this if you need to use `getDisplayMedia` for other
-    // purposes elsewhere in your app.
-    await window.electronAPI.disableLoopbackAudio();
-    
-    // Boom! You've got a MediaStream with system audio loopback.
-    // Use it with an audio element or Web Audio API.
-    return stream;
-}
+const endCall = document.getElementById('endCall')
 
 var test
 var StreamToShare = new MediaStream()
 var Caller
 var Callee
 var sender
+let displayStream
+let cameraStream
 
 const socket = new WebSocket("ws://81.23.153.140:8080/");
-const pc = new RTCPeerConnection({
+pc = new RTCPeerConnection({
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' }
     ]
 });
-const supportedCodecs = RTCRtpReceiver.getCapabilities("video").codecs;
-const preferredCodecs = ["video/H264","video/AV1","video/H264"];
-const sortedCodecs = sortByMimeTypes(supportedCodecs, preferredCodecs);
 
 async function createOffer() {
     const offer = await pc.createOffer({
@@ -72,20 +35,6 @@ async function createOffer() {
     });
     await pc.setLocalDescription(offer);
     sendCallSignal('offer', JSON.stringify(offer), callTo.value);
-}
-
-async function startCapture() {
-  try {
-    // Get a MediaStream with system audio loopback
-    const stream = await getLoopbackAudioMediaStream();
-    const audioTracks = stream.getAudioTracks();
-    console.log('Audio tracks:', audioTracks);
-
-    // Use the stream with Web Audio API or MediaRecorder
-    // ...
-  } catch (err) {
-    console.error('Error capturing audio:', err);
-  }
 }
 
 async function Register() {
@@ -104,10 +53,8 @@ async function getOffer(offer) {
     await pc.setRemoteDescription(
 	    new RTCSessionDescription(value),
     );
-
     // Создаём answer — ответ с нашими параметрами
     const answer = await pc.createAnswer();
-
     await pc.setLocalDescription(answer);
     // Отправляем ANSWER SDP собеседнику
     sendCallSignal('answer', JSON.stringify(answer), Callee); 
@@ -146,6 +93,13 @@ function connectWS() {
             logger("answer")
             break;
         case "offer":
+            if (pc.connectionState == "closed") {
+                pc = new RTCPeerConnection({
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' }
+                    ]
+                });
+            }
             Callee = jsObject.from
             getOffer(jsObject.data, Callee)
             logger("offer")
@@ -165,6 +119,13 @@ function logger(logMessage) {
 }
 
 callButton.addEventListener('click', () => {
+    if (pc.connectionState == "closed") {
+    pc = new RTCPeerConnection({
+        iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' }
+        ]
+    });
+    }
     Callee = callTo.value
     createOffer()
 })
@@ -175,21 +136,33 @@ registerButton.addEventListener('click', () => {
 })
 
 streamButton.addEventListener('click', async () => {
-    await window.electronAPI.enableLoopbackAudio();
+    // const devices = await navigator.mediaDevices.enumerateDevices();
+    // const device = devices.find(({ label }) => label === 'virtmic');
+    //  looking for solution. audio is not working on linux
+    // navigator.mediaDevices.getUserMedia({
+    //   video: false,
+    //   audio: 
+    //   {
+    //     deviceId: {
+    //         exact: device.deviceId
+    //     }
+    //   }
+    // }).then(stream => {
+    //     stream.getTracks().forEach((track) => {
+    //     pc.addTrack(track, StreamToShare)})
+    // })
     navigator.mediaDevices.getDisplayMedia({
     audio: true,
-    systemAudio: "include",
-    displaySurface: "screen",
     video: {
       width: 2560,
       height: 1440,
       frameRate: {ideal: 120}
     }
-  }).then(stream => {
-    stream.getTracks().forEach((track) => {
-        if (!stream) return;
+  }).then(displayStream => {
+    displayStream.getTracks().forEach((track) => {
+        if (!displayStream) return;
         pc.addTrack(track, StreamToShare)
-        displayVideo.srcObject = stream
+        displayVideo.srcObject = displayStream
         displayVideo.onloadedmetadata = (e) => displayVideo.play()
     })
   }).catch(e => console.log(e))
@@ -206,12 +179,12 @@ cameraButton.addEventListener('click', () =>{
         echoCancellation: true,
         noiseSuppression: true
       }
-    }).then(stream => {
-        stream.getTracks().forEach((track) => {
+    }).then(cameraStream => {
+        cameraStream.getTracks().forEach((track) => {
             StreamToShare.addTrack(track)
-            if (!stream) return;
+            if (!cameraStream) return;
             pc.addTrack(track, StreamToShare)
-            cameraVideo.srcObject = stream
+            cameraVideo.srcObject = cameraStream
             cameraVideo.muted = true
             cameraVideo.onloadedmetadata = (e) => displayVideo.play()
         })
@@ -221,6 +194,35 @@ cameraButton.addEventListener('click', () =>{
     // Handle permission denied or no camera available
     });
 })
+
+endCall.addEventListener("click", () =>{
+    pc.close()
+    emptyStreams()
+})
+
+pc.onconnectionstatechange = async (ev) => {
+    logger(pc.connectionState)
+    if (pc.connectionState == 'disconnected') {
+    console.log('Peer connection disconnected.');
+    emptyStreams()
+    // Perform cleanup tasks here
+  }
+};
+
+async function emptyStreams(){
+    StreamToShare.getTracks().forEach(track => track.stop())
+    StreamToShare = new MediaStream()
+    displayVideo.srcObject.getTracks().forEach(track => track.stop())
+    cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+    streamVideo.srcObject.getTracks().forEach(track => track.stop())
+    calleeVideo.srcObject.getTracks().forEach(track => track.stop())
+    cameraStream = null
+    displayStream = null
+    displayVideo.srcObject = null
+    cameraVideo.srcObject = null
+    streamVideo.srcObject = null
+    calleeVideo.srcObject = null
+}
 
 function changeCodec(){
     const transceiver = pc.getTransceivers().find(t => t.sender.track.kind === 'video');
@@ -243,8 +245,6 @@ function changeDegradation(){
     sender.setParameters(params)
     }
 }
-
-
 
 pc.ontrack = (ev) => {
     test = ev.streams

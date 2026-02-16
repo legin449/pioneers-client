@@ -1,6 +1,5 @@
 const { app, BrowserWindow, desktopCapturer, session } = require('electron');
-const { initMain: initAudioLoopback } = require('electron-audio-loopback');
-const path = require('node:path')
+const path = require('node:path');
 const test = require('node:test');
 // app.commandLine.appendSwitch('enable-accelerated-mjpeg-decode');
 // app.commandLine.appendSwitch('enable-accelerated-video');
@@ -11,12 +10,11 @@ const test = require('node:test');
 // app.commandLine.appendSwitch('disable-gpu-driver-bug-workarounds');
 app.commandLine.appendSwitch('enable-features=PulseaudioLoopbackForScreenShare');
 
+
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
   app.quit();
 }
-
-initAudioLoopback();
 
 const createWindow = () => {
   // Create the browser window.
@@ -24,12 +22,14 @@ const createWindow = () => {
     width: 800,
     height: 600,
     webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: true,
       preload: path.join(__dirname, 'preload.js'),
       // hardwareAcceleration: true,
     },
   });
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
-    desktopCapturer.getSources({ types: ['screen'] }).then((sources) => {
+    desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
       // Grant access to the first screen found.
       callback({ video: sources[0], audio: 'loopback' })
     })

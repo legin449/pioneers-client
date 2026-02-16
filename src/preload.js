@@ -1,6 +1,1 @@
-// const { contextBridge, ipcRenderer } = require('electron');
-
-// contextBridge.exposeInMainWorld('electronAPI', {
-//   enableLoopbackAudio: () => ipcRenderer.invoke('enable-loopback-audio'),
-//   disableLoopbackAudio: () => ipcRenderer.invoke('disable-loopback-audio')
-// });
+const socket = new WebSocket("ws://81.23.153.140:8080/");

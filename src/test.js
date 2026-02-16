@@ -9,6 +9,9 @@ const cameraButton = document.getElementById('camera')
 const cameraVideo = document.getElementById('cameraVideo')
 const calleeVideo = document.getElementById('calleeVideo')
 const endCall = document.getElementById('endCall')
+const fullscreenButton = document.getElementById('fullscreen')
+const leftPanel = document.getElementById('left-panel')
+const messenger = document.getElementById('messenger')
 
 var test
 var StreamToShare = new MediaStream()
@@ -18,55 +21,12 @@ var sender
 let displayStream
 let cameraStream
 
-const socket = new WebSocket("ws://81.23.153.140:8080/");
-pc = new RTCPeerConnection({
-    iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' }
-    ]
-});
-
-async function createOffer() {
-    const offer = await pc.createOffer({
-	mandatory: {
-		OfferToReceiveAudio: true,
-		OfferToReceiveVideo: true,
-		VoiceActivityDetection: true
-        }
-    });
-    await pc.setLocalDescription(offer);
-    sendCallSignal('offer', JSON.stringify(offer), callTo.value);
-}
+displayVideo.addEventListener("click", () =>{
+    displayVideo.requestFullscreen()
+})
 
 async function Register() {
     sendCallSignal("login", role.value)
-}
-
-async function getAnswer(answer) {
-    const value = JSON.parse(answer)
-    await pc.setRemoteDescription(
-        new RTCSessionDescription(value),
-    );
-}
-
-async function getOffer(offer) {
-    const value = JSON.parse(offer)
-    await pc.setRemoteDescription(
-	    new RTCSessionDescription(value),
-    );
-    // Создаём answer — ответ с нашими параметрами
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    // Отправляем ANSWER SDP собеседнику
-    sendCallSignal('answer', JSON.stringify(answer), Callee); 
-}
-
-async function iceCandidate() {
-    pc.addEventListener('icecandidate', event => {
-    if (event.candidate) {
-        // Отправляем ICE кандидата собеседнику через сигналинг
-        sendCallSignal('candidate', JSON.stringify(event.candidate), Callee);
-    }
-    });
 }
 
 function sendCallSignal(type, data, to) {
@@ -114,10 +74,6 @@ function connectWS() {
     iceCandidate()
 }
 
-function logger(logMessage) {
-    console.log(logMessage);
-}
-
 callButton.addEventListener('click', () => {
     if (pc.connectionState == "closed") {
     pc = new RTCPeerConnection({
@@ -136,9 +92,9 @@ registerButton.addEventListener('click', () => {
 })
 
 streamButton.addEventListener('click', async () => {
+    //  looking for solution. audio is not working on linux
     // const devices = await navigator.mediaDevices.enumerateDevices();
     // const device = devices.find(({ label }) => label === 'virtmic');
-    //  looking for solution. audio is not working on linux
     // navigator.mediaDevices.getUserMedia({
     //   video: false,
     //   audio: 
@@ -163,7 +119,8 @@ streamButton.addEventListener('click', async () => {
         if (!displayStream) return;
         pc.addTrack(track, StreamToShare)
         displayVideo.srcObject = displayStream
-        displayVideo.onloadedmetadata = (e) => displayVideo.play()
+        displayVideo.hidden = false
+        // displayVideo.onloadedmetadata = (e) => displayVideo.play()
     })
   }).catch(e => console.log(e))
 })
@@ -185,6 +142,7 @@ cameraButton.addEventListener('click', () =>{
             if (!cameraStream) return;
             pc.addTrack(track, StreamToShare)
             cameraVideo.srcObject = cameraStream
+            cameraVideo.hidden = false
             cameraVideo.muted = true
             cameraVideo.onloadedmetadata = (e) => displayVideo.play()
         })
@@ -214,14 +172,16 @@ async function emptyStreams(){
     StreamToShare = new MediaStream()
     displayVideo.srcObject.getTracks().forEach(track => track.stop())
     cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-    streamVideo.srcObject.getTracks().forEach(track => track.stop())
-    calleeVideo.srcObject.getTracks().forEach(track => track.stop())
     cameraStream = null
     displayStream = null
     displayVideo.srcObject = null
     cameraVideo.srcObject = null
     streamVideo.srcObject = null
     calleeVideo.srcObject = null
+    displayVideo.hidden = true
+    streamVideo.hidden = true
+    cameraVideo.hidden = true
+    calleeVideo.hidden = true
 }
 
 function changeCodec(){
@@ -246,35 +206,12 @@ function changeDegradation(){
     }
 }
 
-pc.ontrack = (ev) => {
-    test = ev.streams
-    logger(ev.streams)
-    const fmediaStream = new MediaStream()
-    const smediaStream = new MediaStream()
-    if (ev.streams[0].getTracks()[2] != null){
-        fmediaStream.addTrack(ev.streams[0].getTracks()[0])
-        fmediaStream.addTrack(ev.streams[0].getTracks()[2])
-        calleeVideo.srcObject = fmediaStream;
-        calleeVideo.play()
-        smediaStream.addTrack(ev.streams[0].getTracks()[1])
-        smediaStream.addTrack(ev.streams[0].getTracks()[3])
-        streamVideo.srcObject = smediaStream;
-        streamVideo.play()
+fullscreenButton.addEventListener("click", () =>{
+    if (leftPanel.hidden){
+        leftPanel.hidden = false
+        messenger.hidden = false
     }else{
-        fmediaStream.addTrack(ev.streams[0].getTracks()[0])
-        fmediaStream.addTrack(ev.streams[0].getTracks()[1])
-        calleeVideo.srcObject = fmediaStream;
-        calleeVideo.play()
+        messenger.hidden = true
+        leftPanel.hidden = true
     }
-}
-
-function sortByMimeTypes(codecs, preferredOrder) {
-  return codecs.sort((a, b) => {
-    const indexA = preferredOrder.indexOf(a.mimeType);
-    const indexB = preferredOrder.indexOf(b.mimeType);
-    const orderA = indexA >= 0 ? indexA : Number.MAX_VALUE;
-    const orderB = indexB >= 0 ? indexB : Number.MAX_VALUE;
-    return orderA - orderB;
-  });
-}
-
+})

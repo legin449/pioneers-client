@@ -7,50 +7,39 @@
   </head>
   <body>
     <div id="App">
-    <div class="container">
-      <div>
-        <h1>Welcome to залупа ебанная application.</h1>
-        <p>Wait! Who are you? :)</p>
-        <input type="text" id="role" placeholder="Im">
-        <button id="register" class="button">Register</button>
-        <p>Who you gonna call!?</p>
-        <input type="text" id="callTo" placeholder="CallTo">
-      </div>
-      <div>
-      <div class="resizable-container">
-        <div class="container-video">
-          <div class="resizable-container">
-            <video id="displayVideo" class="resizable-container" autoplay></video>
+      <div class="container">
+        <div id="left-panel" class="left-panel">
+          <h1>Welcome to залупа ебанная application.</h1>
+          <p>Wait! Who are you? :)</p>
+          <input type="text" id="role" placeholder="Im">
+          <button id="register" class="button">Register</button>
+          <p>Who you gonna call!?</p>
+          <input type="text" id="callTo" placeholder="CallTo">
+        </div>
+        <div class="right-panel">
+          <div class="container-video">
+            <video id="displayVideo" class="resizable-container" autoplay hidden></video>
+            <video id="streamVideo" class="resizable-container" autoplay hidden></video>
+            <video id="cameraVideo" class="resizable-container" autoplay hidden></video>
+            <video id="calleeVideo" class="resizable-container" autoplay hidden ></video>
           </div>
-          <div class="resizable-container">
-            <video id="streamVideo" class="resizable-container" autoplay></video>
-          </div>
-          <div class="resizable-container">
-            <video id="cameraVideo" class="resizable-container" autoplay></video>
-          </div><div class="resizable-container">
-            <video id="calleeVideo" class="resizable-container" autoplay></video>
+          <button id="streamButton" class="button">Stream</button>
+          <button id="call" class="button">Call</button>
+          <button id="camera" class="button">Camera and Mic</button>
+          <button id="endCall" class="button">End call</button>
+          <button id="fullscreen" class="button">Fullscreen</button>
+          <div id="messenger">
+            <h1>Chat would be here</h1>
+            <input type="messages" placeholder="message to send">
           </div>
         </div>
       </div>
-      <div>
-        <button id="streamButton" class="button">Stream</button>
-        <button id="call" class="button">Call</button>
-        <button id="camera" class="button">Camera and Mic</button>
-        <button id="endCall" class="button">End call</button>
-      </div>
-      <div>
-        <h1>Chat would be here</h1>
-      </div>
-      <div>
-        <input type="messages" placeholder="message to send">
-      </div>
-    </div>
-    </div>
-      <script src="test.js"></script>
-      <script src="renderer.js"></script>
-      <script src="preload.js"></script>
-      <script>
-        connectWS();
+        <script src="webrtc.js"></script>
+        <script src="test.js"></script>
+        <script src="renderer.js"></script>
+        <script src="preload.js"></script>
+        <script>
+          connectWS();
       </script>
     </div>
   </body>

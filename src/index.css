@@ -7,42 +7,54 @@ html, body {
   height: 100vh;
 }
 
-.container {
-  display: grid;
-  /* Creates 3 columns, each automatically sized based on content */
-  grid-template-columns: auto auto;
-  background-color: black;
-  /* Adds space between cells */
-  gap: 1px; 
-}
-
 .container-video {
-  display: grid;
+  display: flex;
+  justify-content: center;
   /* Creates 3 columns, each automatically sized based on content */
-  grid-template-columns: auto auto;
-  min-height: 0%;
-  min-width: 0%;
+  /* grid-template-columns: auto auto; */
   background-color: black;
   padding: 1px;
-  /* Adds space between cells */
+  overflow-y: auto;
+  resize: vertical;
   gap: 1px; 
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .container div {
-  background-color: #f1f1f1;
+  background-color: #1f1f1f;
   border: 1px solid black;
   padding: 1px;
   text-align: center;
 }
 
 .resizable-container {
-    background-color: #f0f0f0;
+    background-color: #1f1f1f;
     min-width: 0%;
     min-height: 0%;
+    padding: 1vh;
+    object-fit: contain;
     /* Required for resizing to work */
-    resize: vertical;
-    overflow: hidden; /* or scroll, hidden *
     /* Optional constraints */
-    max-height: 100%;
-    max-width: 100%;
 }
+
+.container {
+  display: flex; /* Makes the children flex items arranged in a row by default */
+  height: 100vh; /* Optional: Makes the container take the full viewport height */
+  width: 100%;
+}
+
+.left-panel, .right-panel {
+  flex: 1; /* Each panel takes up an equal amount of available space */
+  overflow: auto; /* Allows content within the panels to scroll if needed */
+  padding: 20px;
+}
+
+.left-panel {
+  max-width: 30vh;
+  color: white;
+}
+
+.right-panel {
+  color: white;
+} 

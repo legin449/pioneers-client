@@ -1,4 +1,4 @@
-const { app, BrowserWindow, desktopCapturer, session } = require('electron');
+const { app, BrowserWindow, desktopCapturer, session, ipcMain } = require('electron');
 const path = require('node:path');
 const test = require('node:test');
 // app.commandLine.appendSwitch('enable-accelerated-mjpeg-decode');
@@ -16,6 +16,10 @@ if (require('electron-squirrel-startup')) {
   app.quit();
 }
 
+ipcMain.on('quit-app', () => {
+  app.quit();
+});
+
 const createWindow = () => {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
@@ -23,7 +27,7 @@ const createWindow = () => {
     height: 600,
     webPreferences: {
       contextIsolation: true,
-      nodeIntegration: true,
+      nodeIntegration: false,
       preload: path.join(__dirname, 'preload.js'),
       // hardwareAcceleration: true,
     },
@@ -48,6 +52,7 @@ const createWindow = () => {
 });
   // and load the index.html of the app.
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.setMenu(null)
   // Open the DevTools.
   mainWindow.webContents.openDevTools();
 };

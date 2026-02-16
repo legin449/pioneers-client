@@ -1,3 +1,7 @@
+@import url("fontawesome-all.min.css");
+@import url("https://fonts.googleapis.com/css?family=Roboto:100,300,100italic,300italic");
+
+
 html, body {
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
@@ -38,7 +42,7 @@ html, body {
     /* Optional constraints */
 }
 
-.container {
+.container-my {
   display: flex; /* Makes the children flex items arranged in a row by default */
   height: 100vh; /* Optional: Makes the container take the full viewport height */
   width: 100%;
@@ -57,4 +61,4 @@ html, body {
 
 .right-panel {
   color: white;
-} 
+}

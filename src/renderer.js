@@ -1,3 +1,22 @@
+const callButton = document.getElementById('call')
+const role = document.getElementById('role')
+const callTo = document.getElementById('callTo')
+const registerButton = document.getElementById('register')
+const streamButton = document.getElementById('streamButton')
+const streamVideo = document.getElementById('streamVideo')
+const displayVideo = document.getElementById('displayVideo')
+const cameraButton = document.getElementById('camera')
+const cameraVideo = document.getElementById('cameraVideo')
+const calleeVideo = document.getElementById('calleeVideo')
+const endCall = document.getElementById('endCall')
+const fullscreenButton = document.getElementById('fullscreen')
+const leftPanel = document.getElementById('left-panel')
+const messenger = document.getElementById('messenger')
+const micButton = document.getElementById('mic')
+const endStreamButton = document.getElementById('endStream')
+const videoContainer = document.getElementById('video-container')
+const root = document.documentElement
+
 function logger(logMessage) {
     console.log(logMessage);
 }

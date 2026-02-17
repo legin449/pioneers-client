@@ -1,6 +1,9 @@
 @import url("fontawesome-all.min.css");
 @import url("https://fonts.googleapis.com/css?family=Roboto:100,300,100italic,300italic");
 
+:root {
+  --size: auto;
+}
 
 html, body {
   font-family:
@@ -23,6 +26,7 @@ html, body {
   gap: 1px; 
   margin-left: auto;
   margin-right: auto;
+  height: var(--size);
 }
 
 .container div {

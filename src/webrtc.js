@@ -50,7 +50,7 @@ pc.addEventListener("negotiationneeded", (ev) => {
 
 pc.ontrack = (ev) => {
     test = ev.streams
-    logger(ev.streams)
+    logger(ev.streams[0].getTracks())
     const fmediaStream = new MediaStream()
     const smediaStream = new MediaStream()
     if (ev.streams[0].getTracks()[2] != null){
@@ -66,12 +66,24 @@ pc.ontrack = (ev) => {
         streamVideo.play()
     }else{
         fmediaStream.addTrack(ev.streams[0].getTracks()[0])
-        fmediaStream.addTrack(ev.streams[0].getTracks()[1])
+        if (ev.streams[0].getTracks()[2] != null) {
+            fmediaStream.addTrack(ev.streams[0].getTracks()[1])
+        }
         calleeVideo.hidden = false
         calleeVideo.srcObject = fmediaStream;
         calleeVideo.play()
     }
 }
+
+pc.onconnectionstatechange = async (ev) => {
+    logger(pc.connectionState)
+    if (pc.connectionState == 'disconnected') {
+    console.log('Peer connection disconnected.');
+    emptyStreams()
+    pc.close()
+    // Perform cleanup tasks here
+  }
+};
 
 function sortByMimeTypes(codecs, preferredOrder) {
   return codecs.sort((a, b) => {

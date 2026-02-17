@@ -1,25 +1,14 @@
-const callButton = document.getElementById('call')
-const role = document.getElementById('role')
-const callTo = document.getElementById('callTo')
-const registerButton = document.getElementById('register')
-const streamButton = document.getElementById('streamButton')
-const streamVideo = document.getElementById('streamVideo')
-const displayVideo = document.getElementById('displayVideo')
-const cameraButton = document.getElementById('camera')
-const cameraVideo = document.getElementById('cameraVideo')
-const calleeVideo = document.getElementById('calleeVideo')
-const endCall = document.getElementById('endCall')
-const fullscreenButton = document.getElementById('fullscreen')
-const leftPanel = document.getElementById('left-panel')
-const messenger = document.getElementById('messenger')
-
 var test
 var StreamToShare = new MediaStream()
 var Caller
 var Callee
 var sender
-let displayStream
-let cameraStream
+var displaySender
+var displayStream
+var cameraSender
+var cameraStream
+var micSender
+var micStream
 
 displayVideo.addEventListener("click", () =>{
     displayVideo.requestFullscreen()
@@ -97,7 +86,7 @@ streamButton.addEventListener('click', async () => {
     // const device = devices.find(({ label }) => label === 'virtmic');
     // navigator.mediaDevices.getUserMedia({
     //   video: false,
-    //   audio: 
+    //   audio:
     //   {
     //     deviceId: {
     //         exact: device.deviceId
@@ -117,7 +106,7 @@ streamButton.addEventListener('click', async () => {
   }).then(displayStream => {
     displayStream.getTracks().forEach((track) => {
         if (!displayStream) return;
-        pc.addTrack(track, StreamToShare)
+        displaySender = pc.addTrack(track, StreamToShare)
         displayVideo.srcObject = displayStream
         displayVideo.hidden = false
         // displayVideo.onloadedmetadata = (e) => displayVideo.play()
@@ -125,32 +114,12 @@ streamButton.addEventListener('click', async () => {
   }).catch(e => console.log(e))
 })
 
+micButton.addEventListener('click', () =>{
+    toggleMic()
+})
+
 cameraButton.addEventListener('click', () =>{
-    navigator.mediaDevices.getUserMedia({
-      video: {
-        width: 1920,
-        height: 1080,
-        frameRate: 30,
-      },
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true
-      }
-    }).then(cameraStream => {
-        cameraStream.getTracks().forEach((track) => {
-            StreamToShare.addTrack(track)
-            if (!cameraStream) return;
-            pc.addTrack(track, StreamToShare)
-            cameraVideo.srcObject = cameraStream
-            cameraVideo.hidden = false
-            cameraVideo.muted = true
-            cameraVideo.onloadedmetadata = (e) => displayVideo.play()
-        })
-    })
-    .catch(err => {
-    console.error("Error accessing camera: ", err);
-    // Handle permission denied or no camera available
-    });
+    toggleCam()
 })
 
 endCall.addEventListener("click", () =>{
@@ -158,20 +127,15 @@ endCall.addEventListener("click", () =>{
     emptyStreams()
 })
 
-pc.onconnectionstatechange = async (ev) => {
-    logger(pc.connectionState)
-    if (pc.connectionState == 'disconnected') {
-    console.log('Peer connection disconnected.');
-    emptyStreams()
-    // Perform cleanup tasks here
-  }
-};
-
 async function emptyStreams(){
     StreamToShare.getTracks().forEach(track => track.stop())
     StreamToShare = new MediaStream()
-    displayVideo.srcObject.getTracks().forEach(track => track.stop())
-    cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+    if (displayVideo.srcObject != null){
+        displayVideo.srcObject.getTracks().forEach(track => track.stop())
+    }
+    if (cameraVideo.srcObject != null){
+        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+    }
     cameraStream = null
     displayStream = null
     displayVideo.srcObject = null
@@ -183,6 +147,14 @@ async function emptyStreams(){
     cameraVideo.hidden = true
     calleeVideo.hidden = true
 }
+
+endStreamButton.addEventListener("click", ()=>{
+    displayVideo.srcObject.getTracks().forEach(track => track.stop())
+    displayStream = null
+    displayVideo.srcObject = null
+    displayVideo.hidden = true
+    pc.removeTrack(displaySender)
+})
 
 function changeCodec(){
     const transceiver = pc.getTransceivers().find(t => t.sender.track.kind === 'video');
@@ -210,8 +182,144 @@ fullscreenButton.addEventListener("click", () =>{
     if (leftPanel.hidden){
         leftPanel.hidden = false
         messenger.hidden = false
+        root.style.setProperty('--size', 'auto')
+        document.exitFullscreen()
     }else{
+        // remote.getCurrentWindow().setFullScreen(true)
+        // var electron = require('electron');
+        // var window = electron.remote.getCurrentWindow();
+        // window.setFullScreen(true);
+        const { ipcRenderer } = require('electron');
+        ipcRenderer.send('toggle-fullscreen');
+        document.documentElement.requestFullscreen()
         messenger.hidden = true
         leftPanel.hidden = true
+        root.style.setProperty('--size', '94vh')
     }
 })
+
+function toggleCam(){
+    haveVideo = false
+    haveAudio = false
+    if (cameraVideo.srcObject != null){
+        cameraVideo.srcObject.getTracks().forEach((track) => {
+            if (track.kind == "video"){
+                haveVideo = true
+            }
+            if (track.kind == "audio"){
+                haveAudio = true
+            }
+        })
+        if (haveVideo && haveAudio){
+            cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+            pc.removeTrack(cameraSender)
+            cameraVideo.srcObject = null
+            enableMic()
+        }
+        if (haveVideo && !haveAudio){
+            cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+            pc.removeTrack(cameraSender)
+            cameraVideo.srcObject = null
+            cameraVideo.hidden = true
+        }
+        if (!haveVideo){
+            enableCam()
+        }
+    } else {
+        enableCam()
+    }
+}
+
+function toggleMic(){
+    haveVideo = false
+    haveAudio = false
+    if (cameraVideo.srcObject != null){
+        cameraVideo.srcObject.getTracks().forEach((track) => {
+            if (track.kind == "video"){
+                haveVideo = true
+            }
+            if (track.kind == "audio"){
+                haveAudio = true
+            }
+        })
+        if (haveVideo && haveAudio){
+            cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+            pc.removeTrack(cameraSender)
+            cameraVideo.srcObject = null
+            enableCam()
+        }
+        if (!haveVideo && haveAudio){
+            cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+            pc.removeTrack(cameraSender)
+            cameraVideo.srcObject = null
+            cameraVideo.hidden = true
+        }
+        if (!haveAudio){
+            enableMic()
+        }
+    } else {
+        enableMic()
+    }
+}
+
+function enableMic(){
+    videoWanted = false
+    logger(cameraStream)
+    if (cameraVideo.srcObject != null){
+        videoWanted = true
+        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+        cameraStream = null
+        micStream = null
+    }
+    navigator.mediaDevices.getUserMedia({
+      video: videoWanted,
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true
+      }
+    }).then(micStream => {
+        micStream.getTracks().forEach((track) => {
+            StreamToShare.addTrack(track)
+            if (!micStream) return;
+            cameraSender = pc.addTrack(track, StreamToShare)
+            cameraVideo.srcObject = micStream
+            cameraVideo.hidden = false
+            cameraVideo.muted = true
+            cameraVideo.onloadedmetadata = (e) => displayVideo.play()
+        })
+    })
+    .catch(err => {
+    console.error("Error accessing camera: ", err);
+    });
+}
+
+function enableCam(){
+    audioWanted = false
+    if (cameraVideo.srcObject != null){
+        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+        audioWanted = true
+        cameraStream = null
+        micStream = null
+    }
+    navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: audioWanted ? {
+        echoCancellation: true,
+        noiseSuppression: true
+      } : false
+    }).then(cameraStream => {
+        cameraStream.getTracks().forEach((track) => {
+            StreamToShare.addTrack(track)
+            if (!cameraStream) return;
+            cameraSender =pc.addTrack(track, StreamToShare)
+            cameraVideo.srcObject = cameraStream
+            cameraVideo.hidden = false
+            cameraVideo.muted = true
+            cameraVideo.onloadedmetadata = (e) => displayVideo.play()
+        })
+    })
+    .catch(err => {
+    console.error("Error accessing camera: ", err);
+    // Handle permission denied or no camera available
+    });
+}

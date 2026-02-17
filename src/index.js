@@ -1,4 +1,4 @@
-const { app, BrowserWindow, desktopCapturer, session, ipcMain } = require('electron');
+const { app, BrowserWindow, desktopCapturer, session, ipcMain, contextBridge } = require('electron');
 const path = require('node:path');
 const test = require('node:test');
 // app.commandLine.appendSwitch('enable-accelerated-mjpeg-decode');
@@ -9,7 +9,7 @@ const test = require('node:test');
 // app.commandLine.appendSwitch('enable-oop-rasterization');
 // app.commandLine.appendSwitch('disable-gpu-driver-bug-workarounds');
 app.commandLine.appendSwitch('enable-features=PulseaudioLoopbackForScreenShare');
-
+let mainWindow;
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
@@ -26,8 +26,8 @@ const createWindow = () => {
     width: 800,
     height: 600,
     webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
+      contextIsolation: false,
+      nodeIntegration: true,
       preload: path.join(__dirname, 'preload.js'),
       // hardwareAcceleration: true,
     },
@@ -52,10 +52,15 @@ const createWindow = () => {
 });
   // and load the index.html of the app.
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
-  mainWindow.setMenu(null)
+  const toggleFullscreen = () => {
+    const isFullScreen = mainWindow.isFullScreen();
+    mainWindow.setFullScreen(!isFullScreen);
+  };
+  //mainWindow.setMenu(null)
   // Open the DevTools.
   mainWindow.webContents.openDevTools();
 };
+
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
@@ -68,6 +73,12 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
+      ipcMain.on('toggle-fullscreen', () => {
+      if (mainWindow) {
+        const isFullScreen = mainWindow.isFullScreen();
+        mainWindow.setFullScreen(!isFullScreen);
+      }
+    });
     }
   });
 });

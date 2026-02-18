@@ -15,6 +15,7 @@ const messenger = document.getElementById('messenger')
 const micButton = document.getElementById('mic')
 const endStreamButton = document.getElementById('endStream')
 const videoContainer = document.getElementById('video-container')
+const hoverMenu = document.getElementById('hover-menu')
 const root = document.documentElement
 
 function logger(logMessage) {

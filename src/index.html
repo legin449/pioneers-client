@@ -18,19 +18,22 @@
           <input type="text" id="callTo" placeholder="CallTo">
         </div>
         <div class="right-panel">
-          <div id="video-container" class="container-video">
+            <div id="video-container" class="container-video">
             <video id="displayVideo" class="resizable-container" autoplay hidden></video>
             <video id="streamVideo" class="resizable-container" autoplay hidden></video>
             <video id="cameraVideo" class="resizable-container" autoplay hidden></video>
-            <video id="calleeVideo" class="resizable-container" autoplay hidden ></video>
+            <video id="calleeVideo" class="resizable-container" autoplay hidden></video>
+            </div>
+          <div id="hover-menu" class="hover-menu">
+            <button id="streamButton" class="button">Stream</button>
+            <button id="endStream" class="button">End stream</button>
+            <button id="call" class="button">Call</button>
+            <button id="camera" class="button">Camera</button>
+            <button id="mic" class="button">Mic</button>
+            <button id="endCall" class="button">End call</button>
+            <button id="fullscreen" class="button">Fullscreen</button>
           </div>
-          <button id="streamButton" class="button">Stream</button>
-          <button id="endStream" class="button">End stream</button>
-          <button id="call" class="button">Call</button>
-          <button id="camera" class="button">Camera</button>
-          <button id="mic" class="button">Mic</button>
-          <button id="endCall" class="button">End call</button>
-          <button id="fullscreen" class="button">Fullscreen</button>
+          
           <div id="messenger">
             <h1>Chat would be here</h1>
             <input type="text" placeholder="message to send">

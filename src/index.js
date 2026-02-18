@@ -1,4 +1,5 @@
-const { app, BrowserWindow, desktopCapturer, session, ipcMain, contextBridge } = require('electron');
+const { app, BrowserWindow, desktopCapturer, session, ipcMain, contextBridge, ipcRenderer } = require('electron');
+const { initMain } = require('electron-audio-loopback');
 const path = require('node:path');
 const test = require('node:test');
 // app.commandLine.appendSwitch('enable-accelerated-mjpeg-decode');
@@ -19,6 +20,8 @@ if (require('electron-squirrel-startup')) {
 ipcMain.on('quit-app', () => {
   app.quit();
 });
+
+initMain()
 
 const createWindow = () => {
   // Create the browser window.
@@ -77,6 +80,16 @@ app.whenReady().then(() => {
       if (mainWindow) {
         const isFullScreen = mainWindow.isFullScreen();
         mainWindow.setFullScreen(!isFullScreen);
+      }
+    });
+    ipcMain.on('enable-loopback-audio', () => {
+      if (mainWindow) {
+          ipcRenderer.invoke('enable-loopback-audio')
+      }
+    });
+    ipcMain.on('disable-loopback-audio', () => {
+      if (mainWindow) {
+          ipcRenderer.invoke('disable-loopback-audio')
       }
     });
     }

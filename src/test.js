@@ -10,6 +10,15 @@ var cameraStream
 var micSender
 var micStream
 
+// class Message{
+//     constructor(type, from, to, data){
+//         this.type = type;
+//         this.from = from;
+//         this.to = to;
+//         this.data = data;
+//     }
+// }
+
 displayVideo.addEventListener("click", () =>{
     displayVideo.requestFullscreen()
 })
@@ -19,6 +28,13 @@ async function Register() {
 }
 
 function sendCallSignal(type, data, to) {
+    // mes = new Message({
+    //     type: type,
+    //     from: role.value,
+    //     to: to,
+    //     data: data
+    // })
+    // json = JSON.stringify(mes)
     json = JSON.stringify({
         type: type,
         from: role.value,
@@ -42,34 +58,36 @@ function connectWS() {
             logger("answer")
             break;
         case "offer":
-            if (pc.connectionState == "closed") {
+            if (pc == null) {
                 pc = new RTCPeerConnection({
                     iceServers: [
                         { urls: 'stun:stun.l.google.com:19302' }
                     ]
                 });
+                initListenersPeerConn()
             }
             Callee = jsObject.from
             getOffer(jsObject.data, Callee)
             logger("offer")
             break;
         case "candidate":
-            const value = JSON.parse(jsObject.data)
+            const value = jsObject.data
             pc.addIceCandidate(value)
             break;
       }
       logger(jsObject.data);
     });
-    iceCandidate()
+    initListenersPeerConn()
 }
 
 callButton.addEventListener('click', () => {
-    if (pc.connectionState == "closed") {
+    if (pc == null) {
     pc = new RTCPeerConnection({
         iceServers: [
             { urls: 'stun:stun.l.google.com:19302' }
         ]
     });
+    initListenersPeerConn()
     }
     Callee = callTo.value
     createOffer()
@@ -81,9 +99,11 @@ registerButton.addEventListener('click', () => {
 })
 
 streamButton.addEventListener('click', async () => {
-    //  looking for solution. audio is not working on linux
+    // const { ipcRenderer } = require('electron');
+    // ipcRenderer.send('enable-loopback-audio');
     // const devices = await navigator.mediaDevices.enumerateDevices();
-    // const device = devices.find(({ label }) => label === 'virtmic');
+    // const device = devices.find(({ label }) => label === 'Navi 48 HDMI/DP Audio Controller Digital Stereo (HDMI)');
+    // looking for solution. audio is not working on linux
     // navigator.mediaDevices.getUserMedia({
     //   video: false,
     //   audio:
@@ -97,7 +117,7 @@ streamButton.addEventListener('click', async () => {
     //     pc.addTrack(track, StreamToShare)})
     // })
     navigator.mediaDevices.getDisplayMedia({
-    audio: true,
+    audio: false,
     video: {
       width: 2560,
       height: 1440,
@@ -112,6 +132,7 @@ streamButton.addEventListener('click', async () => {
         // displayVideo.onloadedmetadata = (e) => displayVideo.play()
     })
   }).catch(e => console.log(e))
+    // await ipcRenderer.send('disable-loopback-audio');
 })
 
 micButton.addEventListener('click', () =>{
@@ -125,6 +146,7 @@ cameraButton.addEventListener('click', () =>{
 endCall.addEventListener("click", () =>{
     pc.close()
     emptyStreams()
+    pc = null
 })
 
 async function emptyStreams(){
@@ -183,6 +205,7 @@ fullscreenButton.addEventListener("click", () =>{
         leftPanel.hidden = false
         messenger.hidden = false
         root.style.setProperty('--size', 'auto')
+        hoverMenu.className = "not-hover-menu"
         document.exitFullscreen()
     }else{
         // remote.getCurrentWindow().setFullScreen(true)
@@ -194,6 +217,7 @@ fullscreenButton.addEventListener("click", () =>{
         document.documentElement.requestFullscreen()
         messenger.hidden = true
         leftPanel.hidden = true
+        hoverMenu.className = "hover-menu"
         root.style.setProperty('--size', '94vh')
     }
 })
@@ -212,13 +236,16 @@ function toggleCam(){
         })
         if (haveVideo && haveAudio){
             cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-            pc.removeTrack(cameraSender)
+            //ps.removeTrack(micSender)
+            //ps.removeTrack(cameraSender)
+            // cameraVideo.srcObject.getTracks().forEach(track => pc.removeTrack(track))
             cameraVideo.srcObject = null
             enableMic()
         }
         if (haveVideo && !haveAudio){
             cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-            pc.removeTrack(cameraSender)
+            //ps.removeTrack(micSender)
+            //ps.removeTrack(cameraSender)
             cameraVideo.srcObject = null
             cameraVideo.hidden = true
         }
@@ -244,13 +271,15 @@ function toggleMic(){
         })
         if (haveVideo && haveAudio){
             cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-            pc.removeTrack(cameraSender)
+            ps.removeTrack(cameraSender)
+            ps.removeTrack(micSender)
             cameraVideo.srcObject = null
             enableCam()
         }
         if (!haveVideo && haveAudio){
             cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-            pc.removeTrack(cameraSender)
+            ps.removeTrack(cameraSender)
+            ps.removeTrack(micSender)
             cameraVideo.srcObject = null
             cameraVideo.hidden = true
         }
@@ -268,6 +297,7 @@ function enableMic(){
     if (cameraVideo.srcObject != null){
         videoWanted = true
         cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+        pc.removeTrack(cameraSender)
         cameraStream = null
         micStream = null
     }
@@ -297,6 +327,7 @@ function enableCam(){
     audioWanted = false
     if (cameraVideo.srcObject != null){
         cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+        pc.removeTrack(cameraSender)
         audioWanted = true
         cameraStream = null
         micStream = null
@@ -311,7 +342,7 @@ function enableCam(){
         cameraStream.getTracks().forEach((track) => {
             StreamToShare.addTrack(track)
             if (!cameraStream) return;
-            cameraSender =pc.addTrack(track, StreamToShare)
+            cameraSender = pc.addTrack(track, StreamToShare)
             cameraVideo.srcObject = cameraStream
             cameraVideo.hidden = false
             cameraVideo.muted = true

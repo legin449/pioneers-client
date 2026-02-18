@@ -12,78 +12,93 @@ async function createOffer() {
 		VoiceActivityDetection: true
         }
     });
+    logger(offer)
     await pc.setLocalDescription(offer);
-    sendCallSignal('offer', JSON.stringify(offer), Callee);
+    sendCallSignal('offer', offer, Callee);
 }
 
 async function getAnswer(answer) {
-    const value = JSON.parse(answer)
+    const value = answer
     await pc.setRemoteDescription(
         new RTCSessionDescription(value),
     );
 }
 
 async function getOffer(offer) {
-    const value = JSON.parse(offer)
+    try {
+        const value = JSON.parse(offer)
+    } catch (error) {
+        const value = offer
+    }
+    logger(offer)
     await pc.setRemoteDescription(
-	    new RTCSessionDescription(value),
+	    new RTCSessionDescription(offer),
     );
     // Создаём answer — ответ с нашими параметрами
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     // Отправляем ANSWER SDP собеседнику
-    sendCallSignal('answer', JSON.stringify(answer), Callee); 
+    sendCallSignal('answer', answer, Callee); 
 }
 
 async function iceCandidate() {
     pc.addEventListener('icecandidate', event => {
     if (event.candidate) {
         // Отправляем ICE кандидата собеседнику через сигналинг
-        sendCallSignal('candidate', JSON.stringify(event.candidate), Callee);
+        sendCallSignal('candidate', event.candidate, Callee);
     }
     });
 }
 
-pc.addEventListener("negotiationneeded", (ev) => {
-    createOffer()
-})
+function initListenersPeerConn(){
+    pc.addEventListener("negotiationneeded", (ev) => {
+        createOffer()
+    })
 
-pc.ontrack = (ev) => {
-    test = ev.streams
-    logger(ev.streams[0].getTracks())
-    const fmediaStream = new MediaStream()
-    const smediaStream = new MediaStream()
-    if (ev.streams[0].getTracks()[2] != null){
-        fmediaStream.addTrack(ev.streams[0].getTracks()[0])
-        fmediaStream.addTrack(ev.streams[0].getTracks()[2])
-        calleeVideo.srcObject = fmediaStream;
-        calleeVideo.hidden = false
-        calleeVideo.play()
-        smediaStream.addTrack(ev.streams[0].getTracks()[1])
-        smediaStream.addTrack(ev.streams[0].getTracks()[3])
-        streamVideo.hidden = false
-        streamVideo.srcObject = smediaStream;
-        streamVideo.play()
-    }else{
-        fmediaStream.addTrack(ev.streams[0].getTracks()[0])
-        if (ev.streams[0].getTracks()[2] != null) {
-            fmediaStream.addTrack(ev.streams[0].getTracks()[1])
-        }
+    pc.ontrack = (ev) => {
+        test = ev.streams
+        logger(ev.streams[0].getTracks())
+        const fmediaStream = new MediaStream()
+        const smediaStream = new MediaStream()
+        ev.streams[0].getTracks().forEach((track) =>{
+            fmediaStream.addTrack(track)
+        })
         calleeVideo.hidden = false
         calleeVideo.srcObject = fmediaStream;
-        calleeVideo.play()
+        // if (ev.streams[0].getTracks()[2] != null){
+        //     fmediaStream.addTrack(ev.streams[0].getTracks()[0])
+        //     fmediaStream.addTrack(ev.streams[0].getTracks()[2])
+        //     calleeVideo.srcObject = fmediaStream;
+        //     calleeVideo.hidden = false
+        //     calleeVideo.play()
+        //     smediaStream.addTrack(ev.streams[0].getTracks()[1])
+        //     smediaStream.addTrack(ev.streams[0].getTracks()[3])
+        //     streamVideo.hidden = false
+        //     streamVideo.srcObject = smediaStream;
+        //     streamVideo.play()
+        // }else{
+        //     fmediaStream.addTrack(ev.streams[0].getTracks()[0])
+        //     if (ev.streams[0].getTracks()[1] != null) {
+        //         fmediaStream.addTrack(ev.streams[0].getTracks()[1])
+        //     }
+        //     calleeVideo.hidden = false
+            // calleeVideo.srcObject = fmediaStream;
+        //     calleeVideo.play()
+        // }
     }
-}
 
-pc.onconnectionstatechange = async (ev) => {
-    logger(pc.connectionState)
-    if (pc.connectionState == 'disconnected') {
-    console.log('Peer connection disconnected.');
-    emptyStreams()
-    pc.close()
-    // Perform cleanup tasks here
-  }
-};
+    pc.onconnectionstatechange = async (ev) => {
+        logger(pc.connectionState)
+        if (pc.connectionState == 'disconnected') {
+        console.log('Peer connection disconnected.');
+        emptyStreams()
+        pc.close()
+        pc = null
+        // Perform cleanup tasks here
+    }
+    };
+    iceCandidate()
+}
 
 function sortByMimeTypes(codecs, preferredOrder) {
   return codecs.sort((a, b) => {

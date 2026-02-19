@@ -10,17 +10,17 @@ var cameraStream
 var micSender
 var micStream
 
-// class Message{
-//     constructor(type, from, to, data){
-//         this.type = type;
-//         this.from = from;
-//         this.to = to;
-//         this.data = data;
-//     }
-// }
-
 displayVideo.addEventListener("click", () =>{
     displayVideo.requestFullscreen()
+})
+streamVideo.addEventListener("click", () =>{
+    streamVideo.requestFullscreen()
+})
+calleeVideo.addEventListener("click", () =>{
+    calleeVideo.requestFullscreen()
+})
+cameraVideo.addEventListener("click", () =>{
+    cameraVideo.requestFullscreen()
 })
 
 async function Register() {
@@ -28,13 +28,6 @@ async function Register() {
 }
 
 function sendCallSignal(type, data, to) {
-    // mes = new Message({
-    //     type: type,
-    //     from: role.value,
-    //     to: to,
-    //     data: data
-    // })
-    // json = JSON.stringify(mes)
     json = JSON.stringify({
         type: type,
         from: role.value,
@@ -99,23 +92,11 @@ registerButton.addEventListener('click', () => {
 })
 
 streamButton.addEventListener('click', async () => {
+    if (streamVideo.srcObject != null){
+        return
+    }
     // const { ipcRenderer } = require('electron');
     // ipcRenderer.send('enable-loopback-audio');
-    // const devices = await navigator.mediaDevices.enumerateDevices();
-    // const device = devices.find(({ label }) => label === 'Navi 48 HDMI/DP Audio Controller Digital Stereo (HDMI)');
-    // looking for solution. audio is not working on linux
-    // navigator.mediaDevices.getUserMedia({
-    //   video: false,
-    //   audio:
-    //   {
-    //     deviceId: {
-    //         exact: device.deviceId
-    //     }
-    //   }
-    // }).then(stream => {
-    //     stream.getTracks().forEach((track) => {
-    //     pc.addTrack(track, StreamToShare)})
-    // })
     navigator.mediaDevices.getDisplayMedia({
     audio: false,
     video: {
@@ -126,7 +107,7 @@ streamButton.addEventListener('click', async () => {
   }).then(displayStream => {
     displayStream.getTracks().forEach((track) => {
         if (!displayStream) return;
-        displaySender = pc.addTrack(track, StreamToShare)
+        displaySender = pc.addTrack(track, displayStream)
         displayVideo.srcObject = displayStream
         displayVideo.hidden = false
         // displayVideo.onloadedmetadata = (e) => displayVideo.play()
@@ -171,11 +152,11 @@ async function emptyStreams(){
 }
 
 endStreamButton.addEventListener("click", ()=>{
+    pc.removeTrack(displaySender)
     displayVideo.srcObject.getTracks().forEach(track => track.stop())
     displayStream = null
     displayVideo.srcObject = null
     displayVideo.hidden = true
-    pc.removeTrack(displaySender)
 })
 
 function changeCodec(){
@@ -223,134 +204,73 @@ fullscreenButton.addEventListener("click", () =>{
 })
 
 function toggleCam(){
-    haveVideo = false
     haveAudio = false
+    haveVideo = false
     if (cameraVideo.srcObject != null){
-        cameraVideo.srcObject.getTracks().forEach((track) => {
-            if (track.kind == "video"){
-                haveVideo = true
-            }
+        cameraVideo.srcObject.getTracks().forEach((track) =>{
             if (track.kind == "audio"){
                 haveAudio = true
             }
+            if (track.kind == "video"){
+                haveVideo = true
+            }
         })
-        if (haveVideo && haveAudio){
-            cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-            //ps.removeTrack(micSender)
-            //ps.removeTrack(cameraSender)
-            // cameraVideo.srcObject.getTracks().forEach(track => pc.removeTrack(track))
-            cameraVideo.srcObject = null
-            enableMic()
+        pc.removeTrack(cameraSender)
+        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+        cameraVideo.srcObject.getTracks().forEach(track => cameraVideo.srcObject.removeTrack(track))
+        cameraStream = null
+        if (cameraVideo.srcObject.getTracks().length == 0){
+        cameraVideo.srcObject = null
+        cameraVideo.hidden = true
         }
-        if (haveVideo && !haveAudio){
-            cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-            //ps.removeTrack(micSender)
-            //ps.removeTrack(cameraSender)
-            cameraVideo.srcObject = null
-            cameraVideo.hidden = true
-        }
-        if (!haveVideo){
-            enableCam()
-        }
-    } else {
-        enableCam()
     }
+    enableUserMedia(haveAudio, !haveVideo)
 }
 
 function toggleMic(){
-    haveVideo = false
     haveAudio = false
+    haveVideo = false
     if (cameraVideo.srcObject != null){
-        cameraVideo.srcObject.getTracks().forEach((track) => {
-            if (track.kind == "video"){
-                haveVideo = true
-            }
+        cameraVideo.srcObject.getTracks().forEach((track) =>{
             if (track.kind == "audio"){
                 haveAudio = true
             }
+            if (track.kind == "video"){
+                haveVideo = true
+            }
         })
-        if (haveVideo && haveAudio){
-            cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-            ps.removeTrack(cameraSender)
-            ps.removeTrack(micSender)
-            cameraVideo.srcObject = null
-            enableCam()
+        pc.removeTrack(cameraSender)
+        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
+        cameraVideo.srcObject.getTracks().forEach(track => cameraVideo.srcObject.removeTrack(track))
+        cameraStream = null
+        if (cameraVideo.srcObject.getTracks().length == 0){
+        cameraVideo.srcObject = null
+        cameraVideo.hidden = true
         }
-        if (!haveVideo && haveAudio){
-            cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-            ps.removeTrack(cameraSender)
-            ps.removeTrack(micSender)
-            cameraVideo.srcObject = null
-            cameraVideo.hidden = true
-        }
-        if (!haveAudio){
-            enableMic()
-        }
-    } else {
-        enableMic()
     }
+    enableUserMedia(!haveAudio, haveVideo)  
 }
 
-function enableMic(){
-    videoWanted = false
-    logger(cameraStream)
-    if (cameraVideo.srcObject != null){
-        videoWanted = true
-        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-        pc.removeTrack(cameraSender)
-        cameraStream = null
-        micStream = null
-    }
+function enableUserMedia(audio, video){
     navigator.mediaDevices.getUserMedia({
-      video: videoWanted,
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true
-      }
-    }).then(micStream => {
-        micStream.getTracks().forEach((track) => {
-            StreamToShare.addTrack(track)
-            if (!micStream) return;
-            cameraSender = pc.addTrack(track, StreamToShare)
-            cameraVideo.srcObject = micStream
-            cameraVideo.hidden = false
-            cameraVideo.muted = true
-            cameraVideo.onloadedmetadata = (e) => displayVideo.play()
-        })
-    })
-    .catch(err => {
-    console.error("Error accessing camera: ", err);
-    });
-}
-
-function enableCam(){
-    audioWanted = false
-    if (cameraVideo.srcObject != null){
-        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-        pc.removeTrack(cameraSender)
-        audioWanted = true
-        cameraStream = null
-        micStream = null
-    }
-    navigator.mediaDevices.getUserMedia({
-      video: true,
-      audio: audioWanted ? {
+      video: video,
+      audio: audio ? {
         echoCancellation: true,
         noiseSuppression: true
       } : false
     }).then(cameraStream => {
         cameraStream.getTracks().forEach((track) => {
-            StreamToShare.addTrack(track)
-            if (!cameraStream) return;
-            cameraSender = pc.addTrack(track, StreamToShare)
+            if (track.kind == "audio"){
+                track.contentHint = "speech"
+            }
             cameraVideo.srcObject = cameraStream
             cameraVideo.hidden = false
+            cameraSender = pc.addTrack(track, cameraVideo.srcObject)
             cameraVideo.muted = true
             cameraVideo.onloadedmetadata = (e) => displayVideo.play()
         })
     })
     .catch(err => {
     console.error("Error accessing camera: ", err);
-    // Handle permission denied or no camera available
     });
 }

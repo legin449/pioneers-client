@@ -52,39 +52,32 @@ async function iceCandidate() {
 
 function initListenersPeerConn(){
     pc.addEventListener("negotiationneeded", (ev) => {
+        logger(ev)
         createOffer()
     })
-
-    pc.ontrack = (ev) => {
-        test = ev.streams
-        logger(ev.streams[0].getTracks())
-        const fmediaStream = new MediaStream()
-        const smediaStream = new MediaStream()
-        ev.streams[0].getTracks().forEach((track) =>{
-            fmediaStream.addTrack(track)
-        })
-        calleeVideo.hidden = false
-        calleeVideo.srcObject = fmediaStream;
-        // if (ev.streams[0].getTracks()[2] != null){
-        //     fmediaStream.addTrack(ev.streams[0].getTracks()[0])
-        //     fmediaStream.addTrack(ev.streams[0].getTracks()[2])
-        //     calleeVideo.srcObject = fmediaStream;
-        //     calleeVideo.hidden = false
-        //     calleeVideo.play()
-        //     smediaStream.addTrack(ev.streams[0].getTracks()[1])
-        //     smediaStream.addTrack(ev.streams[0].getTracks()[3])
-        //     streamVideo.hidden = false
-        //     streamVideo.srcObject = smediaStream;
-        //     streamVideo.play()
-        // }else{
-        //     fmediaStream.addTrack(ev.streams[0].getTracks()[0])
-        //     if (ev.streams[0].getTracks()[1] != null) {
-        //         fmediaStream.addTrack(ev.streams[0].getTracks()[1])
-        //     }
-        //     calleeVideo.hidden = false
-            // calleeVideo.srcObject = fmediaStream;
-        //     calleeVideo.play()
-        // }
+    pc.ontrack = ({ streams: [stream] }) => {
+        logger("something happend with streams")
+        test = stream
+        logger(stream.getTracks())
+        if (calleeVideo.srcObject == null){
+            calleeVideo.srcObject = stream
+            calleeVideo.hidden = false
+            calleeVideo.srcObject.onremovetrack = async (ev) =>{
+                if (calleeVideo.srcObject.getTracks().length == 0){
+                    calleeVideo.srcObject = null
+                    calleeVideo.hidden = true
+                }
+            }
+        } else{
+            streamVideo.srcObject = stream
+            streamVideo.hidden = false
+            streamVideo.srcObject.onremovetrack = async (ev) =>{
+                if (streamVideo.srcObject.getTracks().length == 0){
+                    streamVideo.srcObject = null
+                    streamVideo.hidden = true
+                }
+            }
+        }
     }
 
     pc.onconnectionstatechange = async (ev) => {

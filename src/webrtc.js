@@ -1,8 +1,4 @@
-pc = new RTCPeerConnection({
-    iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' }
-    ]
-});
+var pc
 
 async function createOffer() {
     const offer = await pc.createOffer({

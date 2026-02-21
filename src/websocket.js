@@ -71,7 +71,6 @@ function connectWS() {
       }
       logger(jsObject.data);
     });
-    initListenersPeerConn()
 }
 
 callButton.addEventListener('click', () => {
@@ -93,7 +92,13 @@ registerButton.addEventListener('click', () => {
 })
 
 streamButton.addEventListener('click', async () => {
-    if (streamVideo.srcObject != null){
+    if (displayVideo.srcObject != null){
+        pc.removeTrack(displaySender)
+        displayVideo.srcObject.getTracks().forEach(track => track.stop())
+        displayStream = null
+        displayVideo.srcObject = null
+        displayVideo.hidden = true
+        streamButton.innerText = "Stream"
         return
     }
     // const { ipcRenderer } = require('electron');
@@ -111,6 +116,7 @@ streamButton.addEventListener('click', async () => {
         displaySender = pc.addTrack(track, displayStream)
         displayVideo.srcObject = displayStream
         displayVideo.hidden = false
+        streamButton.innerText = "End stream"
         // displayVideo.onloadedmetadata = (e) => displayVideo.play()
     })
   }).catch(e => console.log(e))
@@ -151,14 +157,6 @@ async function emptyStreams(){
     cameraVideo.hidden = true
     calleeVideo.hidden = true
 }
-
-endStreamButton.addEventListener("click", ()=>{
-    pc.removeTrack(displaySender)
-    displayVideo.srcObject.getTracks().forEach(track => track.stop())
-    displayStream = null
-    displayVideo.srcObject = null
-    displayVideo.hidden = true
-})
 
 function changeCodec(){
     const transceiver = pc.getTransceivers().find(t => t.sender.track.kind === 'video');

@@ -1,3 +1,4 @@
+const socket = new WebSocket("ws://81.23.153.140:8080/");
 var test
 var StreamToShare = new MediaStream()
 var Caller

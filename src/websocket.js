@@ -1,4 +1,4 @@
-const socket = new WebSocket("ws://81.23.153.140:8080/");
+var socket
 var test
 var StreamToShare = new MediaStream()
 var Caller
@@ -25,22 +25,25 @@ cameraVideo.addEventListener("click", () =>{
 })
 
 async function Register() {
-    sendCallSignal("login", role.value)
+    sendCallSignal("connect", Caller)
 }
 
 function sendCallSignal(type, data, to) {
     json = JSON.stringify({
         type: type,
-        from: role.value,
+        from: Caller,
         to: to,
-        data: data
+        data: data,
+        token: apiKey
     });
     socket.send(json);
 }
 
-function connectWS() {
+async function connectWS() {
+    socket = new WebSocket("ws://81.23.153.140:8080/ws");
     // Connection opened
     socket.addEventListener("open", (event) => {
+        Register()
     });
     // Listen for messages
     socket.addEventListener("message", (event) => {

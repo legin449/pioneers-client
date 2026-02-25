@@ -28,6 +28,8 @@ const createWindow = () => {
   const mainWindow = new BrowserWindow({
     width: 800,
     height: 600,
+    minWidth: 800,
+    minHeight: 600,
     webPreferences: {
       contextIsolation: false,
       nodeIntegration: true,
@@ -59,7 +61,7 @@ const createWindow = () => {
     const isFullScreen = mainWindow.isFullScreen();
     mainWindow.setFullScreen(!isFullScreen);
   };
-  //mainWindow.setMenu(null)
+  mainWindow.setMenu(null)
   // Open the DevTools.
   mainWindow.webContents.openDevTools();
 };

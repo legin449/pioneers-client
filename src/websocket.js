@@ -89,11 +89,6 @@ callButton.addEventListener('click', () => {
     createOffer()
 })
 
-registerButton.addEventListener('click', () => {
-    Caller = role.value
-    Register()
-})
-
 streamButton.addEventListener('click', async () => {
     if (displayVideo.srcObject != null){
         pc.removeTrack(displaySender)

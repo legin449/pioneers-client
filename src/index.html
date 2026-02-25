@@ -7,13 +7,20 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <div id="App">
+    <div id="login-panel">
+      <div class="login-container">
+        <div>
+          <input id="username" type="text" placeholder="Username">
+          <input id="password" type="password" placeholder="Password">
+          <button id="login" class="button" >Login</button>
+        </div>
+      </div>
+    </div>
+    
+    <div id="App" hidden>
       <div class="container-my">
         <div id="left-panel" class="left-panel">
-          <h1>Welcome to залупа ебанная application.</h1>
-          <p>Wait! Who are you? :)</p>
-          <input type="text" id="role" placeholder="Im">
-          <button id="register" class="button">Register</button>
+          <p id="welcome">Welcome to Залупа ебанная</p>
           <p>Who you gonna call!?</p>
           <input type="text" id="callTo" placeholder="CallTo">
         </div>
@@ -28,7 +35,7 @@
             <button id="call" class="button">Call</button>
             <button id="streamButton" class="button">Stream</button>
             <button id="camera" class="button">Camera</button>
-            <button id="mic" class="button">Unmute</button>
+            <button id="mic" class="button">Mic</button>
             <button id="endCall" class="button">End call</button>
             <button id="fullscreen" class="button">Fullscreen</button>
           </div>
@@ -41,11 +48,9 @@
       </div>
         <script src="preload.js"></script>
         <script src="renderer.js"></script>
+        <script src="login.js"></script>
         <script src="webrtc.js"></script>
         <script src="websocket.js"></script>
-        <script>
-          connectWS();
-      </script>
     </div>
   </body>
 </html>

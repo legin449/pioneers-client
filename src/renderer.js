@@ -1,5 +1,4 @@
 const callButton = document.getElementById('call')
-const role = document.getElementById('role')
 const callTo = document.getElementById('callTo')
 const registerButton = document.getElementById('register')
 const streamButton = document.getElementById('streamButton')
@@ -17,6 +16,12 @@ const endStreamButton = document.getElementById('endStream')
 const videoContainer = document.getElementById('video-container')
 const hoverMenu = document.getElementById('hover-menu')
 const root = document.documentElement
+const loginPanel = document.getElementById('login-panel')
+const loginField = document.getElementById('username')
+const passwordField = document.getElementById('password')
+const loginButton = document.getElementById('login')
+const app = document.getElementById('App')
+const welcome = document.getElementById('welcome')
 
 function logger(logMessage) {
     console.log(logMessage);

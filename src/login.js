@@ -13,14 +13,14 @@ loginButton.addEventListener("click", async () => {
         },
         body: JSON.stringify(postData), // Convert data to a JSON string
     })
-        .then(async response => {
-            apiKey = response.json["token"]
+        .then(response => response.json())
+        .then(async data => {
+            apiKey = data["token"]
             loginPanel.hidden = true
             app.hidden = false
             Caller = loginField.value
             welcome.innerText = welcome.innerText + " " + Caller
             await connectWS()
         })
-        .then(data => console.log('Success:', data))
         .catch(error => console.error('Error posting data:', error));
 })

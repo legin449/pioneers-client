@@ -141,6 +141,8 @@ endCall.addEventListener("click", () =>{
     pc.close()
     emptyStreams()
     pc = null
+    buttons.hidden = true
+    callButton2.hidden = false
 })
 
 async function emptyStreams(){

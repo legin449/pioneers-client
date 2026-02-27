@@ -83,17 +83,15 @@
 .selectable-list li {
   padding: 10px;
   cursor: pointer;
-  border: 1px solid #ccc;
   margin-bottom: 5px;
   list-style: none; /* Removes default list bullets */
 }
 
 .selectable-list li:hover {
-  background-color: #f1f1f1;
+  background-color: #f1f1f138;
 }
 
 .selectable-list li.selected {
-  background-color: #4CAF50; /* Green background for selected item */
+  background-color: #ffffff51;
   color: white;
-  border-color: #4CAF50;
 }

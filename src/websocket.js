@@ -65,6 +65,8 @@ async function connectWS() {
             }
             Callee = jsObject.from
             getOffer(jsObject.data, Callee)
+            buttons.hidden = false
+            callButton2.hidden = true
             logger("offer")
             break;
         case "candidate":
@@ -290,18 +292,21 @@ function GetOnliners(){
 }
 
 function makeUL(array) {
+   userList.innerHTML = ''
     // Create the list element:
     var list = document.createElement('ul');
-
+    
     for (var i = 0; i < array.length; i++) {
         // Create the list item:
         var item = document.createElement('li');
 
         // Set its contents:
         item.appendChild(document.createTextNode(array[i].username));
-
-        // Add it to the list:
-        list.appendChild(item);
+        if (item.innerText != Caller)
+        {
+            // Add it to the list:
+            userList.appendChild(item);
+        }
     }
     userList.appendChild(list)
     
@@ -319,16 +324,3 @@ function makeUL(array) {
     });
     });
 }
-
-// userList.addEventListener('click', function(event) {
-//     if (event.target.tagName == "li"){
-//         const currentlySelected = document.querySelector('.selectable-list li.selected');
-//         if (currentlySelected) {
-//             currentlySelected.classList.remove('selected');
-//             logger(currentlySelected)
-//         }
-//         // Add 'selected' class to the clicked item
-//         event.target.classList.add('selected');
-//     }
-// })
-

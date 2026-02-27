@@ -1,7 +1,6 @@
-const { app, BrowserWindow, desktopCapturer, session, ipcMain, contextBridge, ipcRenderer } = require('electron');
+const { app, BrowserWindow, desktopCapturer, session, ipcMain} = require('electron');
 const { initMain } = require('electron-audio-loopback');
 const path = require('node:path');
-const test = require('node:test');
 // app.commandLine.appendSwitch('enable-accelerated-mjpeg-decode');
 // app.commandLine.appendSwitch('enable-accelerated-video');
 // app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -9,7 +8,7 @@ const test = require('node:test');
 // app.commandLine.appendSwitch('enable-gpu-rasterization');
 // app.commandLine.appendSwitch('enable-oop-rasterization');
 // app.commandLine.appendSwitch('disable-gpu-driver-bug-workarounds');
-app.commandLine.appendSwitch('enable-features=PulseaudioLoopbackForScreenShare');
+app.commandLine.appendSwitch('use-angle=vulkan');
 let mainWindow;
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
@@ -23,9 +22,9 @@ ipcMain.on('quit-app', () => {
 
 initMain()
 
-const createWindow = () => {
+const createMainWindow = () => {
   // Create the browser window.
-  const mainWindow = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 800,
     height: 600,
     minWidth: 800,
@@ -34,7 +33,7 @@ const createWindow = () => {
       contextIsolation: false,
       nodeIntegration: true,
       preload: path.join(__dirname, 'preload.js'),
-      // hardwareAcceleration: true,
+      hardwareAcceleration: true,
     },
   });
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
@@ -56,7 +55,7 @@ const createWindow = () => {
   return false;
 });
   // and load the index.html of the app.
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.loadFile(path.join(__dirname, 'test.html'));
   const toggleFullscreen = () => {
     const isFullScreen = mainWindow.isFullScreen();
     mainWindow.setFullScreen(!isFullScreen);
@@ -66,34 +65,37 @@ const createWindow = () => {
   mainWindow.webContents.openDevTools();
 };
 
+const createSecondaryWindow = () => {
+  // Create the browser window.
+  secondary = new BrowserWindow({
+    width: 800,
+    height: 600,
+    minWidth: 800,
+    minHeight: 600,
+    webPreferences: {
+      contextIsolation: false,
+      nodeIntegration: true,
+      preload: path.join(__dirname, 'preload.js'),
+      hardwareAcceleration: true,
+    },
+  });
+  secondary.loadFile(path.join(__dirname, 'index.html'));
+  secondary.setMenu(null)
+  // Open the DevTools.
+  secondary.webContents.openDevTools();
+};
 
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-  createWindow();
+  createMainWindow();
 
   // On OS X it's common to re-create a window in the app when the
   // dock icon is clicked and there are no other windows open.
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
-      ipcMain.on('toggle-fullscreen', () => {
-      if (mainWindow) {
-        const isFullScreen = mainWindow.isFullScreen();
-        mainWindow.setFullScreen(!isFullScreen);
-      }
-    });
-    ipcMain.on('enable-loopback-audio', () => {
-      if (mainWindow) {
-          ipcRenderer.invoke('enable-loopback-audio')
-      }
-    });
-    ipcMain.on('disable-loopback-audio', () => {
-      if (mainWindow) {
-          ipcRenderer.invoke('disable-loopback-audio')
-      }
-    });
     }
   });
 });
@@ -107,5 +109,13 @@ app.on('window-all-closed', () => {
   }
 });
 
+ipcMain.on('second', async (event, messages) => {
+  createSecondaryWindow()
+});
+
+ipcMain.on('toggle-fullscreen', async (event, messages) => {
+  const isFullScreen = mainWindow.isFullScreen();
+  mainWindow.setFullScreen(!isFullScreen);
+});
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and import them here.

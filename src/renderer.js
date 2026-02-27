@@ -22,6 +22,10 @@ const passwordField = document.getElementById('password')
 const loginButton = document.getElementById('login')
 const app = document.getElementById('App')
 const welcome = document.getElementById('welcome')
+const buttons = document.getElementById('buttons')
+const callButton2 = document.getElementById('call-button')
+const userList = document.getElementById('user-list')
+
 
 function logger(logMessage) {
     console.log(logMessage);

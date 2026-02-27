@@ -81,6 +81,8 @@ function initListenersPeerConn(){
         if (pc.connectionState == 'disconnected') {
         console.log('Peer connection disconnected.');
         emptyStreams()
+        buttons.hidden = true
+        callButton.hidden = false
         pc.close()
         pc = null
         // Perform cleanup tasks here

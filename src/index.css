@@ -101,3 +101,7 @@ html, body {
   align-items: center;     /* Centers vertically */
   display: flex;
 }
+
+.hover-menu {
+  height: 10vh;
+}

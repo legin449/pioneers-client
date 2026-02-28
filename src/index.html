@@ -3,53 +3,65 @@
   <head>
     <meta charset="UTF-8" />
     <title>Electroneers</title>
-    <link rel="stylesheet" href="index.css" />
+    <link rel="stylesheet" href="test.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <div id="login-panel" hidden>
+    <div id="login-panel">
       <div class="login-container">
-        <div>
+        <div id="login-panel">
           <input id="username" type="text" placeholder="Username">
           <input id="password" type="password" placeholder="Password">
           <button id="login" class="button" >Login</button>
         </div>
       </div>
     </div>
-    <div id="App">
-      <div class="container-my">
-        <div id="left-panel" class="left-panel">
-          <p id="welcome">Welcome to Залупа ебанная</p>
-          <p>Who you gonna call!?</p>
-          <input type="text" id="callTo" placeholder="CallTo">
+    <div id="App" hidden>
+        <div class="main-window">
+        <div class="left-panel" id="left-panel">
+            <p id="welcome">Welcome to Залупа ебанная</p>
+            <p>Who you gonna call!?</p>
+            <ul id="user-list" class="selectable-list">                
+            </ul>
+            <input type="text" id="callTo" placeholder="CallTo">
         </div>
         <div class="right-panel">
-            <div id="video-container" class="container-video">
-            <video id="displayVideo" class="resizable-container" autoplay hidden></video>
-            <video id="streamVideo" class="resizable-container" autoplay hidden></video>
-            <video id="cameraVideo" class="resizable-container" autoplay hidden></video>
-            <video id="calleeVideo" class="resizable-container" autoplay hidden></video>
+            <div id="buttons" class="buttons" hidden>
+                <button id="streamButton" class="button">Stream</button>
+                <button id="camera" class="button">Camera</button>
+                <button id="mic" class="button">Mic</button>
+                <button id="endCall" class="button">End call</button>
+                <button id="fullscreen" class="button">Fullscreen</button>
             </div>
-          <div id="hover-menu" class="hover-menu">
-            <button id="call" class="button">Call</button>
-            <button id="streamButton" class="button">Stream</button>
-            <button id="camera" class="button">Camera</button>
-            <button id="mic" class="button">Mic</button>
-            <button id="endCall" class="button">End call</button>
-            <button id="fullscreen" class="button">Fullscreen</button>
-          </div>
-          
-          <div id="messenger">
-            <h1>Chat would be here</h1>
-            <input type="text" placeholder="message to send">
-            <button id="fullscreen" class="button">Send</button>
-          </div>
+            <div id="call-button" class="call-button">
+                <div class="flexible" id="hover-menu">
+                    <button id="call" class="button">Call</button>
+                    
+                </div>
+            </div>
+            <div id="video-container" class="container-video">
+                <video id="displayVideo" class="resizable-container" autoplay hidden></video>
+                <video id="streamVideo" class="resizable-container" autoplay hidden></video>
+                <video id="cameraVideo" class="resizable-container" autoplay hidden></video>
+                <video id="calleeVideo" class="resizable-container" autoplay hidden></video>
+            </div>
+            
+            <div>
+                <div id="messenger">
+                    <h1 class="messages">Chat would be here</h1>
+                    <div class="messenger">
+                    <input type="text" placeholder="message to send">
+                    <button id="fullscreen" class="button">Send</button>
+                    </div>
+                </div>
+            </div>
         </div>
-      </div>
+
         <script src="renderer.js"></script>
         <script src="login.js"></script>
         <script src="webrtc.js"></script>
         <script src="websocket.js"></script>
+        </div>
     </div>
   </body>
 </html>

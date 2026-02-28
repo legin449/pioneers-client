@@ -1,98 +1,74 @@
-@import url("fontawesome-all.min.css");
-@import url("https://fonts.googleapis.com/css?family=Roboto:100,300,100italic,300italic");
-
 :root {
-  --size: auto;
+  --template-rows: auto auto auto;
 }
 
-html, body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
-  margin: 0;
-  width: 100vw;
-  height: 100vh;
-}
-
-*{
-    font-family: Areal;
-}
-.b-container{
-    width:200px;
-    height:150px;
-    background-color: #ccc;
-    margin:0px auto;
-    padding:10px;
-    font-size:30px;
-    color: #fff;
-}
-.b-popup{
-    width:100%;
-    height: 2000px;
-    background-color: rgba(0,0,0,0.5);
-    overflow:hidden;
-    position:fixed;
-    top:0px;
-}
-.b-popup .b-popup-content{
-    margin:40px auto 0px auto;
-    width:100px;
-    height: 40px;
-    padding:10px;
-    background-color: #c5c5c5;
-    border-radius:5px;
-    box-shadow: 0px 0px 10px #000;
-}
-
-.container-video {
-  display: flex;
-  justify-content: center;
-  padding: 1px;
-  overflow-y: auto;
-  resize: vertical;
-  gap: 1px; 
-  margin-left: auto;
-  margin-right: auto;
-  height: var(--size);
-}
-
-.container div {
-  background-color: #1f1f1f;
-  padding: 1px;
-  text-align: center;
-  width: 100vw;
-  height: 100vh;
-}
-
-.resizable-container {
-    background-color: #1f1f1f;
-    min-width: 0%;
-    min-height: 0%;
-    padding: 1vh;
-    object-fit: contain;
-}
-
-.container-my {
-  display: flex; /* Makes the children flex items arranged in a row by default */
-  max-height: 100vh; /* Optional: Makes the container take the full viewport height */
-  width: 100vw;
-}
-
-.left-panel, .right-panel {
-  flex: 1; /* Each panel takes up an equal amount of available space */
-  overflow: auto; /* Allows content within the panels to scroll if needed */
-  padding: 20px;
-}
-
-.left-panel {
-  max-width: 30vw;
-  color: white;
+.main-window {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: 100vh;
+    max-width: 100vw;
+    max-height: 100vh;
 }
 
 .right-panel {
-  min-width: 70vw;
-  max-height: 100vh;
-  color: white;
+    display: grid;
+    grid-template-rows: var(--template-rows);
+    max-height: 100%;
+}
+
+.left-panel {
+    min-width: 10vw;
+    max-width: 30vw;
+    resize: horizontal;
+    overflow: auto;
+}
+
+.flexible {
+    display: flex;
+}
+
+.messenger {
+    display: flex;
+    max-height: 100%;
+}
+
+
+
+.container-video {
+    resize: vertical;
+    max-height: 100%;
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto;
+    overflow-y: auto;
+    overflow-x: auto;
+    width: auto;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 1vh;
+    gap: 1vh;
+}
+
+.resizable-container {
+    min-width: 0%;
+    min-height: 0%;
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+}
+
+.messages {
+    resize: vertical;
+    overflow: hidden;
+}
+
+.buttons {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.call-button {
+    margin-left: auto;
 }
 
 .login-container {
@@ -102,6 +78,20 @@ html, body {
   display: flex;
 }
 
-.hover-menu {
-  height: 10vh;
+/* list user */
+
+.selectable-list li {
+  padding: 10px;
+  cursor: pointer;
+  margin-bottom: 5px;
+  list-style: none; /* Removes default list bullets */
+}
+
+.selectable-list li:hover {
+  background-color: #f1f1f138;
+}
+
+.selectable-list li.selected {
+  background-color: #ffffff51;
+  color: white;
 }

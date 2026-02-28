@@ -1,4 +1,5 @@
 var pc
+const videoManager = new VideoStreamManager('video-container');
 
 async function createOffer() {
     const offer = await pc.createOffer({
@@ -53,27 +54,32 @@ function initListenersPeerConn(){
     })
     pc.ontrack = ({ streams: [stream] }) => {
         logger("something happend with streams")
+        videoManager.addStream(stream, stream.id)
+        stream.addEventListener('removetrack', () => {
+            
+            videoManager.removeStream(stream.id);
+        });
         test = stream
         logger(stream.getTracks())
-        if (calleeVideo.srcObject == null){
-            calleeVideo.srcObject = stream
-            calleeVideo.hidden = false
-            calleeVideo.srcObject.onremovetrack = async (ev) =>{
-                if (calleeVideo.srcObject.getTracks().length == 0){
-                    calleeVideo.srcObject = null
-                    calleeVideo.hidden = true
-                }
-            }
-        } else{
-            streamVideo.srcObject = stream
-            streamVideo.hidden = false
-            streamVideo.srcObject.onremovetrack = async (ev) =>{
-                if (streamVideo.srcObject.getTracks().length == 0){
-                    streamVideo.srcObject = null
-                    streamVideo.hidden = true
-                }
-            }
-        }
+        // if (calleeVideo.srcObject == null){
+        //     calleeVideo.srcObject = stream
+        //     calleeVideo.hidden = false
+        //     calleeVideo.srcObject.onremovetrack = async (ev) =>{
+        //         if (calleeVideo.srcObject.getTracks().length == 0){
+        //             calleeVideo.srcObject = null
+        //             calleeVideo.hidden = true
+        //         }
+        //     }
+        // } else{
+        //     streamVideo.srcObject = stream
+        //     streamVideo.hidden = false
+        //     streamVideo.srcObject.onremovetrack = async (ev) =>{
+        //         if (streamVideo.srcObject.getTracks().length == 0){
+        //             streamVideo.srcObject = null
+        //             streamVideo.hidden = true
+        //         }
+        //     }
+        // }
     }
 
     pc.onconnectionstatechange = async (ev) => {

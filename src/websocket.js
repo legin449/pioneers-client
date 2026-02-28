@@ -11,18 +11,18 @@ var cameraStream
 var micSender
 var micStream
 
-displayVideo.addEventListener("click", () =>{
-    displayVideo.requestFullscreen()
-})
-streamVideo.addEventListener("click", () =>{
-    streamVideo.requestFullscreen()
-})
-calleeVideo.addEventListener("click", () =>{
-    calleeVideo.requestFullscreen()
-})
-cameraVideo.addEventListener("click", () =>{
-    cameraVideo.requestFullscreen()
-})
+// displayVideo.addEventListener("click", () =>{
+//     displayVideo.requestFullscreen()
+// })
+// streamVideo.addEventListener("click", () =>{
+//     streamVideo.requestFullscreen()
+// })
+// calleeVideo.addEventListener("click", () =>{
+//     calleeVideo.requestFullscreen()
+// })
+// cameraVideo.addEventListener("click", () =>{
+//     cameraVideo.requestFullscreen()
+// })
 
 async function Register() {
     sendCallSignal("connect", Caller)

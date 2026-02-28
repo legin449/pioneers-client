@@ -36,7 +36,9 @@
   "build": {
     "appId": "com.your.appid",
     "linux": {
-      "target": ["AppImage"]
+      "target": [
+        "AppImage"
+      ]
     },
     "directories": {
       "output": "dist"

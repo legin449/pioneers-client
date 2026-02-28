@@ -1,97 +1,395 @@
 :root {
   --template-rows: auto auto auto;
+  --color-primary: #EE6A59;    /* Яркий акцент (оранжево-красный) */
+  --color-secondary: #3A3F58;  /* Темно-синий фон */
+  --color-accent: #F9AC67;     /* Теплый оранжевый */
+  --color-light: #ECE6CD;      /* Светлый бежевый */
+  --color-hover: rgba(236, 230, 205, 0.1);
+  --color-selected: rgba(249, 172, 103, 0.3);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background-color: var(--color-secondary);
+  color: var(--color-light);
+  overflow: hidden;
+}
+
+/* Класс для скрытия элементов */
+.hidden {
+  display: none !important;
+}
+
+/* Плавное появление/исчезновение для определенных элементов */
+.fade-hidden {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.fade-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
 }
 
 .main-window {
-    display: grid;
-    grid-template-columns: auto auto;
-    grid-template-rows: 100vh;
-    max-width: 100vw;
-    max-height: 100vh;
+  display: grid;
+  grid-template-columns: 240px 1fr; /* Фиксированная ширина левой панели как в Discord */
+  grid-template-rows: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  background-color: var(--color-secondary);
 }
 
 .right-panel {
-    display: grid;
-    grid-template-rows: var(--template-rows);
-    max-height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr auto; /* Кнопки, видео, чат */
+  max-height: 100%;
+  background-color: var(--color-secondary);
 }
 
 .left-panel {
-    min-width: 10vw;
-    max-width: 30vw;
-    resize: horizontal;
-    overflow: auto;
-}
-
-.flexible {
-    display: flex;
-}
-
-.messenger {
-    display: flex;
-    max-height: 100%;
-}
-
-
-
-.container-video {
-    resize: vertical;
-    max-height: 100%;
-    display: grid;
-    grid-template-columns: auto auto;
-    grid-template-rows: auto auto;
-    overflow-y: auto;
-    overflow-x: auto;
-    width: auto;
-    margin-left: auto;
-    margin-right: auto;
-    padding: 1vh;
-    gap: 1vh;
-}
-
-.resizable-container {
-    min-width: 0%;
-    min-height: 0%;
-    height: 100%;
-    width: 100%;
-    object-fit: contain;
-}
-
-.messages {
-    resize: vertical;
-    overflow: hidden;
-}
-
-.buttons {
-    margin-left: auto;
-    margin-right: auto;
-}
-
-.call-button {
-    margin-left: auto;
-}
-
-.login-container {
-  height: 100vh;           /* Ensures the container has a height to center within, adjust as needed */
-  justify-content: center; /* Centers horizontally */
-  align-items: center;     /* Centers vertically */
+  min-width: 240px;
+  max-width: 240px; /* Фиксированная ширина как в Discord */
+  resize: none; /* Убираем ресайз для соответствия Discord */
+  overflow-y: auto;
+  background-color: var(--color-secondary);
+  border-right: 1px solid var(--color-primary);
+  padding: 20px 10px;
   display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-/* list user */
+.left-panel p {
+  color: var(--color-light);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+.left-panel p:first-of-type {
+  font-size: 16px;
+  text-transform: none;
+  color: var(--color-primary);
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+
+#user-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 
 .selectable-list li {
-  padding: 10px;
+  padding: 10px 12px;
   cursor: pointer;
-  margin-bottom: 5px;
-  list-style: none; /* Removes default list bullets */
+  margin-bottom: 2px;
+  list-style: none;
+  border-radius: 8px;
+  color: var(--color-light);
+  transition: background-color 0.2s;
+  font-size: 14px;
 }
 
 .selectable-list li:hover {
-  background-color: #f1f1f138;
+  background-color: var(--color-hover);
 }
 
 .selectable-list li.selected {
-  background-color: #ffffff51;
-  color: white;
+  background-color: var(--color-selected);
+  color: var(--color-accent);
+}
+
+#callTo {
+  width: 100%;
+  padding: 10px 12px;
+  background-color: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  color: var(--color-light);
+  font-size: 14px;
+  margin-top: auto;
+}
+
+#callTo::placeholder {
+  color: rgba(236, 230, 205, 0.5);
+}
+
+.flexible {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+}
+
+#buttons {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  background-color: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid var(--color-primary);
+}
+
+.button {
+  padding: 8px 16px;
+  background-color: transparent;
+  border: 1px solid var(--color-primary);
+  border-radius: 20px;
+  color: var(--color-light);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-width: 80px;
+}
+
+.button:hover {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-secondary);
+}
+
+#call {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-secondary);
+  font-weight: bold;
+}
+
+#call:hover {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.container-video {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 10px;
+  padding: 10px;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.resizable-container {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  background-color: #2a2f45;
+  border: 2px solid transparent;
+  transition: border-color 0.2s;
+}
+
+.resizable-container:not([hidden]) {
+  border-color: var(--color-primary);
+}
+
+video[hidden] {
+  display: none !important;
+}
+
+/* Стили для чата как в Discord */
+#messenger {
+  background-color: rgba(0, 0, 0, 0.2);
+  border-top: 1px solid var(--color-primary);
+  padding: 10px;
+}
+
+.messages {
+  color: var(--color-light);
+  font-size: 14px;
+  margin-bottom: 10px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 10px;
+  background-color: rgba(0, 0, 0, 0.3);
+  border-radius: 8px;
+  font-family: inherit;
+}
+
+.messenger {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.messenger input {
+  flex: 1;
+  padding: 10px 12px;
+  background-color: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--color-primary);
+  border-radius: 20px;
+  color: var(--color-light);
+  font-size: 14px;
+}
+
+.messenger input::placeholder {
+  color: rgba(236, 230, 205, 0.5);
+}
+
+.messenger .button {
+  min-width: auto;
+  padding: 10px 20px;
+}
+
+/* Стили для логина */
+.login-container {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, var(--color-secondary) 0%, #2a2f45 100%);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1000;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+#login-panel {
+  background-color: rgba(0, 0, 0, 0.3);
+  padding: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--color-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 300px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(10px);
+}
+
+#login-panel input {
+  padding: 12px 16px;
+  background-color: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  color: var(--color-light);
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+#login-panel input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+#login-panel input::placeholder {
+  color: rgba(236, 230, 205, 0.5);
+}
+
+#login-panel button {
+  padding: 12px;
+  background-color: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  color: var(--color-secondary);
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+#login-panel button:hover {
+  background-color: var(--color-accent);
+}
+
+/* Кнопка для возврата к логину (опционально) */
+#logout-button {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  padding: 10px 20px;
+  background-color: rgba(238, 106, 89, 0.2);
+  border: 1px solid var(--color-primary);
+  border-radius: 20px;
+  color: var(--color-light);
+  font-size: 14px;
+  cursor: pointer;
+  z-index: 100;
+  backdrop-filter: blur(5px);
+  transition: all 0.2s;
+}
+
+#logout-button:hover {
+  background-color: var(--color-primary);
+  color: var(--color-secondary);
+}
+
+/* Кастомный скроллбар */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-primary);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-accent);
+}
+
+/* Убираем старые неиспользуемые классы */
+.messages,
+.call-button,
+#hover-menu {
+  /* Сохраняем для совместимости, но стилизуем через другие классы */
+}
+
+/* Приветственное сообщение с названием Pioneers */
+#welcome {
+  color: var(--color-primary) !important;
+  font-size: 18px !important;
+  text-transform: none !important;
+  font-weight: bold;
+  margin-bottom: 20px;
+  position: relative;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--color-primary);
+}
+
+#welcome::before {
+  content: "⚡";
+  margin-right: 8px;
+  color: var(--color-accent);
+}
+
+/* Добавляем логотип Pioneers */
+.left-panel p:first-of-type::after {
+  content: " Pioneers";
+  color: var(--color-accent);
+  font-weight: 300;
+}
+
+/* Анимация для появления основного интерфейса */
+#App {
+  transition: opacity 0.5s ease;
+}
+
+#App.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#App:not(.hidden) {
+  opacity: 1;
+  pointer-events: all;
 }

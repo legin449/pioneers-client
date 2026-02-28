@@ -2,66 +2,98 @@
 <html>
   <head>
     <meta charset="UTF-8" />
-    <title>Electroneers</title>
-    <link rel="stylesheet" href="test.css" />
-    <link rel="stylesheet" href="style.css" />
+    <title>Electroneers - Pioneers</title>
+    <link rel="stylesheet" href="index.css" />
   </head>
   <body>
-    <div id="login-panel">
-      <div class="login-container">
-        <div id="login-panel">
-          <input id="username" type="text" placeholder="Username">
-          <input id="password" type="password" placeholder="Password">
-          <button id="login" class="button" >Login</button>
-        </div>
+    <!-- Логин панель (изначально видима) -->
+    <div id="login-panel-container" class="login-container">
+      <div id="login-panel">
+        <input id="username" type="text" placeholder="Username">
+        <input id="password" type="password" placeholder="Password">
+        <button id="login" class="button">Login</button>
       </div>
     </div>
-    <div id="App" hidden>
+    
+    <!-- Основное приложение (изначально скрыто) -->
+    <div id="App" class="hidden">
         <div class="main-window">
-        <div class="left-panel" id="left-panel">
+          <div class="left-panel" id="left-panel">
             <p id="welcome">Welcome to Залупа ебанная</p>
             <p>Who you gonna call!?</p>
-            <ul id="user-list" class="selectable-list">                
-            </ul>
+            <ul id="user-list" class="selectable-list"></ul>
             <input type="text" id="callTo" placeholder="CallTo">
-        </div>
-        <div class="right-panel">
+          </div>
+          
+          <div class="right-panel">
             <div id="buttons" class="buttons" hidden>
-                <button id="streamButton" class="button">Stream</button>
-                <button id="camera" class="button">Camera</button>
-                <button id="mic" class="button">Mic</button>
-                <button id="endCall" class="button">End call</button>
-                <button id="fullscreen" class="button">Fullscreen</button>
-            </div>
-            <div id="call-button" class="call-button">
-                <div class="flexible" id="hover-menu">
-                    <button id="call" class="button">Call</button>
-                    
-                </div>
-            </div>
-            <div id="video-container" class="container-video">
-                <video id="displayVideo" class="resizable-container" autoplay hidden></video>
-                <video id="streamVideo" class="resizable-container" autoplay hidden></video>
-                <video id="cameraVideo" class="resizable-container" autoplay hidden></video>
-                <video id="calleeVideo" class="resizable-container" autoplay hidden></video>
+              <button id="streamButton" class="button">Stream</button>
+              <button id="camera" class="button">Camera</button>
+              <button id="mic" class="button">Mic</button>
+              <button id="endCall" class="button">End call</button>
+              <button id="fullscreen" class="button">Fullscreen</button>
             </div>
             
-            <div>
-                <div id="messenger">
-                    <h1 class="messages">Chat would be here</h1>
-                    <div class="messenger">
-                    <input type="text" placeholder="message to send">
-                    <button id="fullscreen" class="button">Send</button>
-                    </div>
-                </div>
+            <div id="call-button" class="call-button">
+              <div class="flexible" id="hover-menu">
+                <button id="call" class="button">Call</button>
+              </div>
             </div>
-        </div>
-
-        <script src="renderer.js"></script>
-        <script src="login.js"></script>
-        <script src="webrtc.js"></script>
-        <script src="websocket.js"></script>
+            <div id="video-container" class="container-video"></div>
+            
+            <div id="messenger">
+              <h1 class="messages">Chat would be here</h1>
+              <div class="messenger">
+                <input type="text" placeholder="message to send">
+                <button class="button">Send</button>
+              </div>
+            </div>
+          </div>
         </div>
     </div>
+    
+    <!-- Кнопка для возврата к логину (опционально, для тестирования) -->
+    <button id="logout-button" class="hidden">Logout</button>
+    <script src="videoManager.js"></script>
+    <script src="renderer.js"></script>
+    <script src="login.js"></script>
+    <script src="webrtc.js"></script>
+    <script src="websocket.js"></script>
+    
+    <!-- Пример JavaScript для управления скрытием/показом -->
+    <script>
+      // Этот код демонстрирует, как можно управлять видимостью
+      // В реальном приложении эта логика должна быть в ваших JS файлах
+      
+      // Функция для показа основного приложения и скрытия логина
+      window.showApp = function() {
+        document.getElementById('login-panel-container').classList.add('hidden');
+        document.getElementById('App').classList.remove('hidden');
+        document.getElementById('logout-button').classList.remove('hidden');
+      };
+      
+      // Функция для показа логина и скрытия приложения
+      window.showLogin = function() {
+        document.getElementById('login-panel-container').classList.remove('hidden');
+        document.getElementById('App').classList.add('hidden');
+        document.getElementById('logout-button').classList.add('hidden');
+      };
+      
+      // Пример обработчика для кнопки логина
+      document.getElementById('login').addEventListener('click', function(e) {
+        e.preventDefault();
+        // Здесь ваша логика аутентификации
+        showApp(); // Показываем основное приложение после успешного логина
+      });
+      
+      // Пример обработчика для кнопки logout
+      document.getElementById('logout-button').addEventListener('click', function() {
+        showLogin(); // Возвращаемся к экрану логина
+      });
+      
+      // Для тестирования - автоматически показываем приложение через 2 секунды
+      // (закомментируйте в реальном приложении)
+      // setTimeout(showApp, 2000);
+    </script>
   </body>
 </html>

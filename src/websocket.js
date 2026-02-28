@@ -98,15 +98,6 @@ callButton.addEventListener('click', () => {
 })
 
 streamButton.addEventListener('click', async () => {
-    if (displayVideo.srcObject != null){
-        pc.removeTrack(displaySender)
-        displayVideo.srcObject.getTracks().forEach(track => track.stop())
-        displayStream = null
-        displayVideo.srcObject = null
-        displayVideo.hidden = true
-        streamButton.innerText = "Stream"
-        return
-    }
     // const { ipcRenderer } = require('electron');
     // ipcRenderer.send('enable-loopback-audio');
     navigator.mediaDevices.getDisplayMedia({
@@ -117,11 +108,13 @@ streamButton.addEventListener('click', async () => {
       frameRate: {ideal: 120}
     }
   }).then(displayStream => {
+    videoManager.addStream(displayStream, displayStream.id)
+        displayStream.addEventListener('removetrack', () => {
+            videoManager.removeStream(displayStream.id);
+            streamButton.innerText = "End stream"
+        });
     displayStream.getTracks().forEach((track) => {
         if (!displayStream) return;
-        displayVideo.srcObject = displayStream
-        displayVideo.hidden = false
-        streamButton.innerText = "End stream"
         displaySender = pc.addTrack(track, displayStream)
         // displayVideo.onloadedmetadata = (e) => displayVideo.play()
     })

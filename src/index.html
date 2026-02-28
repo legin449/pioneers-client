@@ -16,6 +16,34 @@
     </div>
     
     <!-- Основное приложение (изначально скрыто) -->
+     <!-- Плашка входящего вызова -->
+      <div id="incoming-call-container" class="incoming-call-container hidden">
+        <div class="incoming-call-panel">
+          <div class="incoming-call-header">
+            <span class="incoming-call-icon">📞</span>
+            <span class="incoming-call-title">Входящий вызов</span>
+          </div>
+          <div class="incoming-call-content">
+            <div class="incoming-caller-info">
+              <div class="caller-avatar">👤</div>
+              <div class="caller-details">
+                <span class="caller-name" id="incoming-caller-name">Неизвестный</span>
+                <span class="caller-status">хочет подключиться к звонку</span>
+              </div>
+            </div>
+            <div class="incoming-call-actions">
+              <button id="accept-call" class="call-action accept">
+                <span class="action-icon">✓</span>
+                Принять
+              </button>
+              <button id="reject-call" class="call-action reject">
+                <span class="action-icon">✗</span>
+                Отклонить
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     <div id="App" class="hidden">
         <div class="main-window">
           <div class="left-panel" id="left-panel">
@@ -55,6 +83,7 @@
     <!-- Кнопка для возврата к логину (опционально, для тестирования) -->
     <button id="logout-button" class="hidden">Logout</button>
     <script src="videoManager.js"></script>
+    <script src="incoming.js"></script>
     <script src="renderer.js"></script>
     <script src="login.js"></script>
     <script src="webrtc.js"></script>
@@ -69,14 +98,12 @@
       window.showApp = function() {
         document.getElementById('login-panel-container').classList.add('hidden');
         document.getElementById('App').classList.remove('hidden');
-        document.getElementById('logout-button').classList.remove('hidden');
       };
       
       // Функция для показа логина и скрытия приложения
       window.showLogin = function() {
         document.getElementById('login-panel-container').classList.remove('hidden');
         document.getElementById('App').classList.add('hidden');
-        document.getElementById('logout-button').classList.add('hidden');
       };
       
       // Пример обработчика для кнопки логина
@@ -84,11 +111,6 @@
         e.preventDefault();
         // Здесь ваша логика аутентификации
         showApp(); // Показываем основное приложение после успешного логина
-      });
-      
-      // Пример обработчика для кнопки logout
-      document.getElementById('logout-button').addEventListener('click', function() {
-        showLogin(); // Возвращаемся к экрану логина
       });
       
       // Для тестирования - автоматически показываем приложение через 2 секунды

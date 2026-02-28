@@ -765,3 +765,203 @@ video[hidden] {
         height: 45px !important;
     }
 }
+
+/* Стили для плашки входящего вызова */
+.incoming-call-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 2000;
+  animation: slideIn 0.3s ease-out;
+  max-width: 350px;
+  width: 100%;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.incoming-call-panel {
+  background: linear-gradient(135deg, var(--color-secondary) 0%, #2a2f45 100%);
+  border: 2px solid var(--color-primary);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+}
+
+.incoming-call-header {
+  background-color: rgba(238, 106, 89, 0.2);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-primary);
+}
+
+.incoming-call-icon {
+  font-size: 20px;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.incoming-call-title {
+  color: var(--color-primary);
+  font-weight: bold;
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.incoming-call-content {
+  padding: 20px;
+}
+
+.incoming-caller-info {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.caller-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: var(--color-secondary);
+  font-weight: bold;
+}
+
+.caller-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.caller-name {
+  color: var(--color-accent);
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.caller-status {
+  color: var(--color-light);
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.incoming-call-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: stretch;
+}
+
+.call-action {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.call-action.accept {
+  background-color: #4CAF50;
+  color: white;
+}
+
+.call-action.accept:hover {
+  background-color: #45a049;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(76, 175, 80, 0.3);
+}
+
+.call-action.reject {
+  background-color: #f44336;
+  color: white;
+}
+
+.call-action.reject:hover {
+  background-color: #da190b;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(244, 67, 54, 0.3);
+}
+
+.action-icon {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* Анимация для звонка */
+@keyframes ring {
+  0% {
+    transform: rotate(0deg);
+  }
+  10% {
+    transform: rotate(15deg);
+  }
+  20% {
+    transform: rotate(-15deg);
+  }
+  30% {
+    transform: rotate(15deg);
+  }
+  40% {
+    transform: rotate(-15deg);
+  }
+  50% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.incoming-call-icon {
+  animation: ring 1.5s infinite;
+}
+
+/* Для мобильных устройств */
+@media (max-width: 480px) {
+  .incoming-call-container {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    max-width: none;
+  }
+  
+  .incoming-call-actions {
+    flex-direction: column;
+  }
+}

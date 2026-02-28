@@ -11,18 +11,13 @@ var cameraStream
 var micSender
 var micStream
 
-// displayVideo.addEventListener("click", () =>{
-//     displayVideo.requestFullscreen()
-// })
-// streamVideo.addEventListener("click", () =>{
-//     streamVideo.requestFullscreen()
-// })
-// calleeVideo.addEventListener("click", () =>{
-//     calleeVideo.requestFullscreen()
-// })
-// cameraVideo.addEventListener("click", () =>{
-//     cameraVideo.requestFullscreen()
-// })
+var incomingCallData = null;
+var activeCall = false;
+var incomingCallContainer = null;
+var incomingCallerName = null;
+var acceptCallButton = null;
+var rejectCallButton = null;
+var pendingOffer = null;
 
 async function Register() {
     sendCallSignal("connect", Caller)
@@ -41,6 +36,7 @@ function sendCallSignal(type, data, to) {
 
 async function connectWS() {
     socket = new WebSocket("ws://81.23.153.140:8080/ws");
+    initIncomingCallUI();
     // Connection opened
     socket.addEventListener("open", (event) => {
         Register()
@@ -50,35 +46,31 @@ async function connectWS() {
       console.log("Message from server ", event.data);
       const jsObject = JSON.parse(event.data);
       switch (jsObject.type){
-        case "answer":
-            getAnswer(jsObject.data)
-            logger("answer")
-            break;
-        case "offer":
-            if (pc == null) {
-                pc = new RTCPeerConnection({
-                    iceServers: [
-                        { urls: 'stun:stun.l.google.com:19302' }
-                    ]
-                });
-                initListenersPeerConn()
-            }
-            Callee = jsObject.from
-            getOffer(jsObject.data, Callee)
-            buttons.hidden = false
-            callButton2.hidden = true
-            logger("offer")
-            break;
-        case "candidate":
-            value = jsObject.data
-            pc.addIceCandidate(value)
-            break;
-        case "update":
-            value = jsObject.data
-            if (value === "onliners"){
-                GetOnliners()
-            }
-      }
+    case "answer":
+        getAnswer(jsObject.data)
+        logger("answer")
+        break;
+    case "offer":
+        // Используем новую функцию вместо прямой обработки
+        handleIncomingOffer(jsObject.from, jsObject.data);
+        logger("offer получен от: " + jsObject.from);
+        break;
+    case "candidate":
+        if (pc) {
+            pc.addIceCandidate(jsObject.data);
+        }
+        break;
+    case "update":
+        value = jsObject.data
+        if (value === "onliners"){
+            GetOnliners()
+        }
+        break;
+    case "reject": // Опционально: обработка отклонения вызова
+        logger("Вызов отклонен пользователем " + jsObject.from);
+        // Показать уведомление об отклонении
+        break;
+}
       logger(jsObject.data);
     });
 }
@@ -140,10 +132,18 @@ endCall.addEventListener("click", () =>{
     pc = null
     buttons.hidden = true
     callButton2.hidden = false
+    activeCall = false;
+    
+    // Скрываем плашку если она была показана
+    if (incomingCallContainer) {
+        incomingCallContainer.classList.add('hidden');
+    }
+    pendingOffer = null;
 })
 
 async function emptyStreams(){
     videoManager.removeAllStreams()
+    activeCall = false;
 }
 
 function changeCodec(){

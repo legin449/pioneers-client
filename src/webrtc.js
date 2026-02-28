@@ -61,25 +61,6 @@ function initListenersPeerConn(){
         });
         test = stream
         logger(stream.getTracks())
-        // if (calleeVideo.srcObject == null){
-        //     calleeVideo.srcObject = stream
-        //     calleeVideo.hidden = false
-        //     calleeVideo.srcObject.onremovetrack = async (ev) =>{
-        //         if (calleeVideo.srcObject.getTracks().length == 0){
-        //             calleeVideo.srcObject = null
-        //             calleeVideo.hidden = true
-        //         }
-        //     }
-        // } else{
-        //     streamVideo.srcObject = stream
-        //     streamVideo.hidden = false
-        //     streamVideo.srcObject.onremovetrack = async (ev) =>{
-        //         if (streamVideo.srcObject.getTracks().length == 0){
-        //             streamVideo.srcObject = null
-        //             streamVideo.hidden = true
-        //         }
-        //     }
-        // }
     }
 
     pc.onconnectionstatechange = async (ev) => {

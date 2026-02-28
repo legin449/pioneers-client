@@ -99,6 +99,7 @@ callButton.addEventListener('click', () => {
 
 streamButton.addEventListener('click', async () => {
     if (videoManager.streams.has("displayVideo")){
+        pc.removeTrack(displaySender)
         videoManager.removeStream("displayVideo")
     }else{
         navigator.mediaDevices.getDisplayMedia({
@@ -142,24 +143,7 @@ endCall.addEventListener("click", () =>{
 })
 
 async function emptyStreams(){
-    StreamToShare.getTracks().forEach(track => track.stop())
-    StreamToShare = new MediaStream()
-    if (displayVideo.srcObject != null){
-        displayVideo.srcObject.getTracks().forEach(track => track.stop())
-    }
-    if (cameraVideo.srcObject != null){
-        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-    }
-    cameraStream = null
-    displayStream = null
-    displayVideo.srcObject = null
-    cameraVideo.srcObject = null
-    streamVideo.srcObject = null
-    calleeVideo.srcObject = null
-    displayVideo.hidden = true
-    streamVideo.hidden = true
-    cameraVideo.hidden = true
-    calleeVideo.hidden = true
+    videoManager.removeAllStreams()
 }
 
 function changeCodec(){
@@ -214,6 +198,7 @@ function toggleCam(){
                 haveVideo = true
             }
         })
+        pc.removeTrack(cameraSender)
         videoManager.removeStream("cameraVideo")
     }
     enableUserMedia(haveAudio, !haveVideo)
@@ -231,6 +216,7 @@ function toggleMic(){
                 haveVideo = true
             }
         })
+        pc.removeTrack(cameraSender)
         videoManager.removeStream("cameraVideo")
     }
     enableUserMedia(!haveAudio, haveVideo)  
@@ -260,7 +246,6 @@ function enableUserMedia(audio, video){
     console.error("Error accessing camera: ", err);
     });
     }
-    
 }
 
 function GetOnliners(){

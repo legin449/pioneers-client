@@ -98,9 +98,10 @@ callButton.addEventListener('click', () => {
 })
 
 streamButton.addEventListener('click', async () => {
-    // const { ipcRenderer } = require('electron');
-    // ipcRenderer.send('enable-loopback-audio');
-    navigator.mediaDevices.getDisplayMedia({
+    if (videoManager.streams.has("displayVideo")){
+        videoManager.removeStream("displayVideo")
+    }else{
+        navigator.mediaDevices.getDisplayMedia({
     audio: false,
     video: {
       width: 2560,
@@ -108,9 +109,10 @@ streamButton.addEventListener('click', async () => {
       frameRate: {ideal: 120}
     }
   }).then(displayStream => {
-    videoManager.addStream(displayStream, displayStream.id)
+    videoManager.addStream(displayStream, "displayVideo")
+    console.log(displayStream)
         displayStream.addEventListener('removetrack', () => {
-            videoManager.removeStream(displayStream.id);
+            videoManager.removeStream("displayVideo");
             streamButton.innerText = "End stream"
         });
     displayStream.getTracks().forEach((track) => {
@@ -120,6 +122,7 @@ streamButton.addEventListener('click', async () => {
     })
   }).catch(e => console.log(e))
     // await ipcRenderer.send('disable-loopback-audio');
+    }
 })
 
 micButton.addEventListener('click', () =>{
@@ -202,8 +205,8 @@ fullscreenButton.addEventListener("click", () =>{
 function toggleCam(){
     haveAudio = false
     haveVideo = false
-    if (cameraVideo.srcObject != null){
-        cameraVideo.srcObject.getTracks().forEach((track) =>{
+    if (videoManager.streams.has("cameraVideo")){
+        videoManager.streams.get("cameraVideo").getTracks().forEach((track) =>{
             if (track.kind == "audio"){
                 haveAudio = true
             }
@@ -211,14 +214,7 @@ function toggleCam(){
                 haveVideo = true
             }
         })
-        pc.removeTrack(cameraSender)
-        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-        cameraVideo.srcObject.getTracks().forEach(track => cameraVideo.srcObject.removeTrack(track))
-        cameraStream = null
-        if (cameraVideo.srcObject.getTracks().length == 0){
-        cameraVideo.srcObject = null
-        cameraVideo.hidden = true
-        }
+        videoManager.removeStream("cameraVideo")
     }
     enableUserMedia(haveAudio, !haveVideo)
 }
@@ -226,8 +222,8 @@ function toggleCam(){
 function toggleMic(){
     haveAudio = false
     haveVideo = false
-    if (cameraVideo.srcObject != null){
-        cameraVideo.srcObject.getTracks().forEach((track) =>{
+    if (videoManager.streams.has("cameraVideo")){
+        videoManager.streams.get("cameraVideo").getTracks().forEach((track) =>{
             if (track.kind == "audio"){
                 haveAudio = true
             }
@@ -235,40 +231,36 @@ function toggleMic(){
                 haveVideo = true
             }
         })
-        pc.removeTrack(cameraSender)
-        cameraVideo.srcObject.getTracks().forEach(track => track.stop())
-        cameraVideo.srcObject.getTracks().forEach(track => cameraVideo.srcObject.removeTrack(track))
-        cameraStream = null
-        if (cameraVideo.srcObject.getTracks().length == 0){
-        cameraVideo.srcObject = null
-        cameraVideo.hidden = true
-        }
+        videoManager.removeStream("cameraVideo")
     }
     enableUserMedia(!haveAudio, haveVideo)  
 }
 
 function enableUserMedia(audio, video){
-    navigator.mediaDevices.getUserMedia({
+    if (audio || video){
+        navigator.mediaDevices.getUserMedia({
       video: video,
       audio: audio ? {
         echoCancellation: true,
         noiseSuppression: true
       } : false
     }).then(cameraStream => {
+        videoManager.addStream(cameraStream, "cameraVideo", {
+            muted: true
+        })
+        cameraStream.addEventListener('removetrack', () => {
+            videoManager.removeStream("cameraVideo");
+            cameraButton.innerText = "Stop camera"
+        });
         cameraStream.getTracks().forEach((track) => {
-            if (track.kind == "audio"){
-                track.contentHint = "speech"
-            }
-            cameraVideo.srcObject = cameraStream
-            cameraVideo.hidden = false
-            cameraSender = pc.addTrack(track, cameraVideo.srcObject)
-            cameraVideo.muted = true
-            cameraVideo.onloadedmetadata = (e) => displayVideo.play()
+            cameraSender = pc.addTrack(track, cameraStream)
         })
     })
     .catch(err => {
     console.error("Error accessing camera: ", err);
     });
+    }
+    
 }
 
 function GetOnliners(){

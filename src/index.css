@@ -393,3 +393,375 @@ video[hidden] {
   opacity: 1;
   pointer-events: all;
 }
+
+/* Добавьте в конец файла index.css */
+
+/* Стили для режима с основным видео */
+.main-video-container {
+    width: 100%;
+    height: 70%;
+    background-color: rgba(0, 0, 0, 0.3);
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid var(--color-primary);
+    transition: all 0.3s ease;
+}
+
+.thumbnails-container {
+    width: 100%;
+    height: 30%;
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.thumbnails-container video {
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: border-color 0.2s ease;
+    border-radius: 4px;
+}
+
+.thumbnails-container video:hover {
+    border-color: var(--color-accent);
+}
+
+/* Анимация для видео при переключении режимов */
+.resizable-container {
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+/* Индикатор для основного видео */
+.main-video-container video {
+    border: 3px solid var(--color-primary);
+    box-shadow: 0 0 20px rgba(238, 106, 89, 0.3);
+}
+
+/* Адаптация для мобильных устройств */
+@media (max-width: 768px) {
+    .main-video-container {
+        height: 60%;
+    }
+    
+    .thumbnails-container {
+        height: 40%;
+    }
+}
+
+/* Добавьте или обновите в index.css */
+
+/* Контейнер видео */
+.container-video {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 10px;
+    padding: 10px;
+    height: 100%;
+    min-height: 0; /* Важно для flex-контейнеров */
+    background-color: rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+/* Стили для режима с основным видео */
+.main-video-container {
+    width: 100%;
+    flex-shrink: 0;
+    background-color: rgba(0, 0, 0, 0.3);
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid var(--color-primary);
+    transition: all 0.3s ease;
+    min-height: 0; /* Важно для flex-контейнеров */
+}
+
+.thumbnails-container {
+    width: 100%;
+    flex-shrink: 0;
+    display: grid;
+    gap: 8px;
+    padding: 5px;
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: all 0.3s ease;
+    min-height: 0; /* Важно для flex-контейнеров */
+}
+
+.thumbnails-container video {
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+    border-radius: 4px;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    min-height: 0; /* Важно для flex-контейнеров */
+}
+
+.thumbnails-container video:hover {
+    border-color: var(--color-accent);
+    transform: scale(1.02);
+    z-index: 10;
+}
+
+/* Анимация для видео при переключении режимов */
+.resizable-container {
+    transition: all 0.3s ease;
+    cursor: pointer;
+    background-color: #2a2f45;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* Индикатор для основного видео */
+.main-video-container video {
+    border: 3px solid var(--color-primary);
+    box-shadow: 0 0 20px rgba(238, 106, 89, 0.3);
+    object-fit: contain;
+    width: 100%;
+    height: 100%;
+}
+
+/* Адаптация для маленьких экранов */
+@media (max-width: 768px) {
+    .main-video-container {
+        height: 60% !important;
+    }
+    
+    .thumbnails-container {
+        height: 40% !important;
+    }
+    
+    .thumbnails-container {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+}
+/* Добавьте или обновите в index.css */
+
+/* Контейнер для миниатюр */
+.thumbnails-container {
+    width: 100%;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    overflow-y: auto;
+    min-height: 0;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+/* Обертка для миниатюры */
+.thumbnail-wrapper {
+    position: relative;
+    background-color: #2a2f45;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    flex-shrink: 0;
+}
+
+.thumbnail-wrapper:hover {
+    transform: scale(1.05);
+    border-color: var(--color-accent);
+    z-index: 10;
+    box-shadow: 0 0 15px rgba(249, 172, 103, 0.3);
+}
+
+/* Видео внутри обертки */
+.thumbnail-wrapper video {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover !important;
+    border-radius: 4px;
+}
+
+/* Основное видео */
+.main-video-container {
+    width: 100%;
+    flex-shrink: 0;
+    background-color: #2a2f45;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid var(--color-primary);
+    transition: all 0.3s ease;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.main-video-container video {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border: none;
+}
+
+/* Адаптация для разных размеров экрана */
+@media (max-width: 1200px) {
+    .thumbnail-wrapper {
+        width: 180px !important;
+        height: 101px !important; /* 180/16*9 ≈ 101 */
+    }
+}
+
+@media (max-width: 768px) {
+    .thumbnail-wrapper {
+        width: 140px !important;
+        height: 79px !important; /* 140/16*9 ≈ 79 */
+    }
+    
+    .thumbnails-container {
+        justify-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .thumbnail-wrapper {
+        width: 120px !important;
+        height: 68px !important; /* 120/16*9 ≈ 68 */
+    }
+}
+
+/* Обновите в index.css */
+
+/* Контейнер для миниатюр */
+.thumbnails-container {
+    width: 100%;
+    height: calc(30% - 5px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    overflow: hidden;
+    padding: 10px;
+    box-sizing: border-box;
+}
+
+/* Ряд с миниатюрами */
+.thumbnails-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 100%;
+    padding: 5px;
+    box-sizing: border-box;
+}
+
+/* Обертка для миниатюры */
+.thumbnail-wrapper {
+    flex: 0 0 auto;
+    position: relative;
+    background-color: #2a2f45;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 2px solid transparent;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.thumbnail-wrapper:hover {
+    transform: scale(1.08);
+    border-color: var(--color-accent);
+    z-index: 10;
+    box-shadow: 0 4px 15px rgba(249, 172, 103, 0.4);
+}
+
+/* Видео внутри обертки */
+.thumbnail-wrapper video {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* Основное видео */
+.main-video-container {
+    width: 100%;
+    height: calc(70% - 5px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #2a2f45;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid var(--color-primary);
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+.main-video-container video {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+}
+
+/* Адаптация для разных экранов */
+@media (max-width: 1200px) {
+    .thumbnail-wrapper {
+        width: 140px !important;
+        height: 79px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .thumbnail-wrapper {
+        width: 120px !important;
+        height: 68px !important;
+    }
+    
+    .thumbnails-row {
+        gap: 8px;
+    }
+}
+
+@media (max-width: 480px) {
+    .thumbnail-wrapper {
+        width: 100px !important;
+        height: 56px !important;
+    }
+    
+    .thumbnails-container {
+        padding: 5px;
+    }
+    
+    .thumbnails-row {
+        gap: 5px;
+    }
+}
+
+/* Для очень маленьких экранов */
+@media (max-width: 320px) {
+    .thumbnail-wrapper {
+        width: 80px !important;
+        height: 45px !important;
+    }
+}

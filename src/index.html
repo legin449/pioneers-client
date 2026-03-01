@@ -66,6 +66,11 @@
             <div class="video-panel" id="video-panel">
               <div id="video-container" class="container-video"></div>
               <div id="buttons" class="buttons" hidden>
+                <div class="stream-settings" aria-label="Screen share settings">
+                  <input id="streamWidth" class="stream-setting-input" type="number" min="1" step="1" placeholder="W 2560" aria-label="Screen share width">
+                  <input id="streamHeight" class="stream-setting-input" type="number" min="1" step="1" placeholder="H 1440" aria-label="Screen share height">
+                  <input id="streamFps" class="stream-setting-input" type="number" min="1" step="1" placeholder="FPS 120" aria-label="Screen share frame rate">
+                </div>
                 <button id="streamButton" class="button icon-button" title="Start screen share" aria-label="Screen share">🖥️</button>
                 <button id="camera" class="button icon-button" title="Turn camera on" aria-label="Camera">📹</button>
                 <button id="mic" class="button icon-button" title="Unmute microphone" aria-label="Microphone">🎤</button>
@@ -74,10 +79,14 @@
             </div>
             
             <div id="messenger">
-              <h1 class="messages">Chat would be here</h1>
+              <div class="chat-header">
+                <div id="chat-title" class="chat-title">Выберите собеседника</div>
+                <div id="chat-status" class="chat-status">История чата загрузится здесь</div>
+              </div>
+              <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
               <div class="messenger">
-                <input type="text" placeholder="message to send">
-                <button class="button">Send</button>
+                <input id="chat-input" type="text" placeholder="Введите сообщение" disabled>
+                <button id="chat-send" class="button" disabled>Send</button>
               </div>
             </div>
           </div>
@@ -92,6 +101,9 @@
     <script src="login.js"></script>
     <script src="webrtc.js"></script>
     <script src="websocket.js"></script>
+    <script src="mediaControls.js"></script>
+    <script src="chat.js"></script>
+    <script src="usersPanel.js"></script>
     
     <!-- Пример JavaScript для управления скрытием/показом -->
     <script>

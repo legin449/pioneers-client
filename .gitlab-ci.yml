@@ -1,0 +1,44 @@
+stages:
+  - build
+  - publish
+
+build:
+  stage: build
+  image: node
+  before_script:
+    - npm install -D electron-builder
+  script:
+    - npm run dist:linux
+  artifacts:
+    paths:
+      - ./dist/*.AppImage
+    expire_in: 1 hour
+
+publish:
+  stage: publish
+  dependencies:
+    - build
+  image: curlimages/curl:latest
+  script:
+    - FILE="$(ls dist/*.AppImage | head -n1)"
+    - |
+      curl --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+           --upload-file "$FILE" \
+           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/binaries/latest/$(basename "${FILE}")"
+    
+    - |
+      curl --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+           --header "Content-Type: application/json" \
+           --data "{
+             \"name\": \"Build ${CI_COMMIT_SHORT_SHA}\",
+             \"tag_name\": \"latest\",
+             \"assets\": {
+               \"links\": [
+                 {
+                   \"name\": \"$(basename "${FILE}")\",
+                   \"url\": \"${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/binaries/latest/$(basename "${FILE}")\"
+                 }
+               ]
+             }
+           }" \
+           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"

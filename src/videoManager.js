@@ -6,18 +6,27 @@ class VideoStreamManager {
         this.tileElements = new Map();
         this.layoutMode = 'grid';
         this.mainVideoId = null;
+        this.volumeContextMenu = null;
+        this.videoContextMenuHandlers = new Map();
 
         this.videoClickHandler = this.handleVideoClick.bind(this);
         this.resizeHandler = this.handleResize.bind(this);
         this.fullscreenChangeHandler = this.handleDocumentFullscreenChange.bind(this);
+        this.documentPointerDownHandler = this.handleDocumentPointerDown.bind(this);
+        this.documentKeyDownHandler = this.handleDocumentKeyDown.bind(this);
 
         window.addEventListener('resize', this.resizeHandler);
         document.addEventListener('fullscreenchange', this.fullscreenChangeHandler);
+        document.addEventListener('pointerdown', this.documentPointerDownHandler);
+        document.addEventListener('keydown', this.documentKeyDownHandler);
     }
 
     destroy() {
         window.removeEventListener('resize', this.resizeHandler);
         document.removeEventListener('fullscreenchange', this.fullscreenChangeHandler);
+        document.removeEventListener('pointerdown', this.documentPointerDownHandler);
+        document.removeEventListener('keydown', this.documentKeyDownHandler);
+        this.closeVolumeMenu();
         this.removeAllStreams();
     }
 
@@ -42,6 +51,9 @@ class VideoStreamManager {
 
         videoElement.srcObject = stream;
         videoElement.addEventListener('click', this.videoClickHandler);
+        const contextHandler = this.handleVideoContextMenu.bind(this);
+        videoElement.addEventListener('contextmenu', contextHandler);
+        this.videoContextMenuHandlers.set(streamId, contextHandler);
 
         const fullscreenButton = document.createElement('button');
         fullscreenButton.type = 'button';
@@ -74,6 +86,97 @@ class VideoStreamManager {
         }
 
         return videoElement;
+    }
+
+    handleVideoContextMenu(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        const videoElement = event.currentTarget;
+        this.openVolumeMenu(videoElement, event.clientX, event.clientY);
+    }
+
+    openVolumeMenu(videoElement, x, y) {
+        this.closeVolumeMenu();
+
+        const menu = document.createElement('div');
+        menu.className = 'video-volume-menu';
+
+        const title = document.createElement('div');
+        title.className = 'video-volume-title';
+        title.textContent = 'Volume';
+
+        const row = document.createElement('div');
+        row.className = 'video-volume-row';
+
+        const muteButton = document.createElement('button');
+        muteButton.type = 'button';
+        muteButton.className = 'video-volume-mute';
+
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.min = '0';
+        slider.max = '100';
+        slider.step = '1';
+        slider.className = 'video-volume-slider';
+
+        const valueLabel = document.createElement('span');
+        valueLabel.className = 'video-volume-value';
+
+        const syncUi = () => {
+            const volumePercent = Math.round((videoElement.volume ?? 1) * 100);
+            slider.value = String(volumePercent);
+            valueLabel.textContent = `${volumePercent}%`;
+            muteButton.textContent = videoElement.muted ? 'Unmute' : 'Mute';
+        };
+
+        muteButton.addEventListener('click', (event) => {
+            event.stopPropagation();
+            videoElement.muted = !videoElement.muted;
+            syncUi();
+        });
+
+        slider.addEventListener('input', (event) => {
+            event.stopPropagation();
+            const value = Number(slider.value) / 100;
+            videoElement.volume = value;
+            videoElement.muted = value === 0;
+            syncUi();
+        });
+
+        row.appendChild(muteButton);
+        row.appendChild(slider);
+        row.appendChild(valueLabel);
+        menu.appendChild(title);
+        menu.appendChild(row);
+        document.body.appendChild(menu);
+
+        const rect = menu.getBoundingClientRect();
+        const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+        const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+        menu.style.left = `${left}px`;
+        menu.style.top = `${top}px`;
+
+        this.volumeContextMenu = menu;
+        syncUi();
+    }
+
+    closeVolumeMenu() {
+        if (this.volumeContextMenu) {
+            this.volumeContextMenu.remove();
+            this.volumeContextMenu = null;
+        }
+    }
+
+    handleDocumentPointerDown(event) {
+        if (!this.volumeContextMenu) return;
+        if (this.volumeContextMenu.contains(event.target)) return;
+        this.closeVolumeMenu();
+    }
+
+    handleDocumentKeyDown(event) {
+        if (event.key === 'Escape') {
+            this.closeVolumeMenu();
+        }
     }
 
     hasVideoTrack(streamId) {
@@ -383,6 +486,11 @@ class VideoStreamManager {
         if (!videoElement || !tile) return false;
 
         videoElement.removeEventListener('click', this.videoClickHandler);
+        const contextHandler = this.videoContextMenuHandlers.get(streamId);
+        if (contextHandler) {
+            videoElement.removeEventListener('contextmenu', contextHandler);
+            this.videoContextMenuHandlers.delete(streamId);
+        }
 
         const stream = this.streams.get(streamId);
         if (stream) {

@@ -7,38 +7,43 @@ build:
   image: node
   before_script:
     - npm install -D electron-builder
+    - apt update
+    - apt install -y jq
   script:
     - npm run dist:linux
+    - VERSION=$(jq -r .version package.json)
+    - PACKAGE_NAME="${CI_PROJECT_NAME}-${VERSION}.AppImage"
+    - mv ./dist/*.AppImage "./${PACKAGE_NAME}"
+    - echo "PACKAGE_NAME=${PACKAGE_NAME}" > build.env
+    - echo "VERSION=${VERSION}" >> build.env
   artifacts:
     paths:
-      - ./dist/*.AppImage
+      - "*.AppImage"
+      - build.env
+    reports:
+      dotenv: build.env
     expire_in: 1 hour
 
 publish:
   stage: publish
-  dependencies:
-    - build
-  image: curlimages/curl:latest
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  needs:
+    - job: build
+      artifacts: true
+  before_script:
+    - . build.env
+    - glab auth login --job-token "$CI_JOB_TOKEN" --hostname "$CI_SERVER_HOST"
+    - RELEASE_TAG="$CI_COMMIT_REF_NAME-$VERSION"
   script:
-    - FILE="$(ls dist/*.AppImage | head -n1)"
+    - echo "Публикация ${PACKAGE_NAME}"
     - |
-      curl --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --upload-file "$FILE" \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/binaries/latest/$(basename "${FILE}")"
-    
-    - |
-      curl --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --header "Content-Type: application/json" \
-           --data "{
-             \"name\": \"Build ${CI_COMMIT_SHORT_SHA}\",
-             \"tag_name\": \"latest\",
-             \"assets\": {
-               \"links\": [
-                 {
-                   \"name\": \"$(basename "${FILE}")\",
-                   \"url\": \"${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/binaries/latest/$(basename "${FILE}")\"
-                 }
-               ]
-             }
-           }" \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"
+      if glab release view "$RELEASE_TAG" >/dev/null 2>&1; then
+        echo "Релиз $RELEASE_TAG уже существует, удаляю..."
+        glab release delete "$RELEASE_TAG" --yes
+      fi
+    - >
+      glab release create "$RELEASE_TAG" "./$PACKAGE_NAME"
+        --name "Релиз $CI_COMMIT_REF_NAME"
+        --notes "Билд из ветки $CI_COMMIT_REF_NAME"
+        --use-package-registry
+        --package-name "$CI_PROJECT_NAME"

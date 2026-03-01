@@ -6,14 +6,15 @@ build:
   stage: build
   image: node
   before_script:
-    - npm install -D electron-builder
     - apt update
     - apt install -y jq
+    - npm install -D electron-builder
   script:
     - npm run dist:linux
     - VERSION=$(jq -r .version package.json)
     - PACKAGE_NAME="${CI_PROJECT_NAME}-${VERSION}.AppImage"
     - mv ./dist/*.AppImage "./${PACKAGE_NAME}"
+    - ls ./
     - echo "PACKAGE_NAME=${PACKAGE_NAME}" > build.env
     - echo "VERSION=${VERSION}" >> build.env
   artifacts:

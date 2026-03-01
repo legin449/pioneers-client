@@ -120,7 +120,15 @@ class VideoStreamManager {
         const streamId = videoElement.id.replace('stream-', '');
 
         if (this.layoutMode === 'fullscreen') {
-            if (streamId !== this.mainVideoId) {
+            if (streamId === this.mainVideoId) {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {
+                        this.exitFullscreenMode();
+                    });
+                } else {
+                    this.exitFullscreenMode();
+                }
+            } else {
                 this.enterFullscreenMode(streamId);
             }
             return;

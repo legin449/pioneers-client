@@ -76,6 +76,72 @@ class VideoStreamManager {
         return videoElement;
     }
 
+    hasVideoTrack(streamId) {
+        const stream = this.streams.get(streamId);
+        if (!stream) return false;
+        return stream.getVideoTracks().some((track) => track.readyState === 'live');
+    }
+
+    setStreamAvatar(streamId, letter, color, visible) {
+        const tile = this.tileElements.get(streamId);
+        if (!tile) return false;
+
+        let overlay = tile.querySelector('.avatar-video-overlay');
+        if (!overlay && visible) {
+            overlay = document.createElement('div');
+            overlay.className = 'avatar-video-overlay';
+
+            const avatarSurface = document.createElement('div');
+            avatarSurface.className = 'avatar-video-surface';
+
+            const avatarCircle = document.createElement('div');
+            avatarCircle.className = 'avatar-video-circle';
+            avatarSurface.appendChild(avatarCircle);
+            overlay.appendChild(avatarSurface);
+            tile.appendChild(overlay);
+        }
+
+        if (!overlay) return false;
+
+        const avatarCircle = overlay.querySelector('.avatar-video-circle');
+        if (avatarCircle) {
+            avatarCircle.textContent = letter;
+            avatarCircle.style.backgroundColor = color;
+        }
+
+        overlay.classList.toggle('hidden', !visible);
+        return true;
+    }
+
+    removeTile(tileId) {
+        const tile = this.tileElements.get(tileId);
+        if (!tile) return false;
+
+        tile.remove();
+        this.tileElements.delete(tileId);
+
+        if (this.mainVideoId === tileId) {
+            this.mainVideoId = Array.from(this.tileElements.keys())[0] || null;
+        }
+
+        if (this.tileElements.size === 0) {
+            this.layoutMode = 'grid';
+            this.mainVideoId = null;
+            this.updateGridLayout();
+            return true;
+        }
+
+        if (this.layoutMode === 'fullscreen' && this.mainVideoId) {
+            this.enterFullscreenMode(this.mainVideoId);
+        } else if (this.layoutMode === 'pip' && this.mainVideoId) {
+            this.enterPipMode(this.mainVideoId);
+        } else {
+            this.updateGridLayout();
+        }
+
+        return true;
+    }
+
     async openFullscreen(streamId) {
         if (!this.tileElements.has(streamId)) return;
 
@@ -324,35 +390,13 @@ class VideoStreamManager {
         }
 
         videoElement.srcObject = null;
-        tile.remove();
-
         this.videoElements.delete(streamId);
-        this.tileElements.delete(streamId);
         this.streams.delete(streamId);
-
-        if (this.tileElements.size === 0) {
-            this.layoutMode = 'grid';
-            this.mainVideoId = null;
-            this.updateGridLayout();
-            if (document.fullscreenElement) {
-                document.exitFullscreen().catch(() => {});
-            }
-            return true;
+        const removed = this.removeTile(streamId);
+        if (this.tileElements.size === 0 && document.fullscreenElement) {
+            document.exitFullscreen().catch(() => {});
         }
-
-        if (this.mainVideoId === streamId) {
-            this.mainVideoId = Array.from(this.tileElements.keys())[0] || null;
-        }
-
-        if (this.layoutMode === 'fullscreen' && this.mainVideoId) {
-            this.enterFullscreenMode(this.mainVideoId);
-        } else if (this.layoutMode === 'pip' && this.mainVideoId) {
-            this.enterPipMode(this.mainVideoId);
-        } else {
-            this.updateGridLayout();
-        }
-
-        return true;
+        return removed;
     }
 
     removeAllStreams() {

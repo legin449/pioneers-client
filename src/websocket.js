@@ -19,6 +19,37 @@ var acceptCallButton = null;
 var rejectCallButton = null;
 var pendingOffer = null;
 
+function getAvatarInitial() {
+    const source = (Caller || "").trim();
+    if (!source) return "?";
+    return source[0].toUpperCase();
+}
+
+function getAvatarColor(name) {
+    const palette = ["#EE6A59", "#F9AC67", "#4CAF50", "#3F51B5", "#009688", "#795548"];
+    let hash = 0;
+    for (let i = 0; i < name.length; i += 1) {
+        hash = (hash * 31 + name.charCodeAt(i)) | 0;
+    }
+    return palette[Math.abs(hash) % palette.length];
+}
+
+function syncLocalAvatarTile() {
+    const name = (Caller || "").trim();
+    const showAvatar = Boolean(
+        activeCall &&
+        videoManager.streams.has("cameraVideo") &&
+        !videoManager.hasVideoTrack("cameraVideo")
+    );
+
+    videoManager.setStreamAvatar(
+        "cameraVideo",
+        getAvatarInitial(),
+        getAvatarColor(name || "user"),
+        showAvatar
+    );
+}
+
 async function Register() {
     sendCallSignal("connect", Caller)
 }
@@ -85,8 +116,10 @@ callButton.addEventListener('click', () => {
     initListenersPeerConn()
     }
     createOffer()
-    buttons.hidden = false
+    buttons.hidden = true
     callButton2.hidden = true
+    activeCall = false
+    syncLocalAvatarTile()
 })
 
 streamButton.addEventListener('click', async () => {
@@ -133,6 +166,7 @@ endCall.addEventListener("click", () =>{
     buttons.hidden = true
     callButton2.hidden = false
     activeCall = false;
+    syncLocalAvatarTile()
     
     // Скрываем плашку если она была показана
     if (incomingCallContainer) {
@@ -144,6 +178,7 @@ endCall.addEventListener("click", () =>{
 async function emptyStreams(){
     videoManager.removeAllStreams()
     activeCall = false;
+    syncLocalAvatarTile()
 }
 
 function changeCodec(){
@@ -180,10 +215,14 @@ function toggleCam(){
                 haveVideo = true
             }
         })
-        pc.removeTrack(cameraSender)
+        if (cameraSender && pc) {
+            pc.removeTrack(cameraSender)
+        }
+        cameraSender = null
         videoManager.removeStream("cameraVideo")
     }
     enableUserMedia(haveAudio, !haveVideo)
+    syncLocalAvatarTile()
 }
 
 function toggleMic(){
@@ -198,10 +237,14 @@ function toggleMic(){
                 haveVideo = true
             }
         })
-        pc.removeTrack(cameraSender)
+        if (cameraSender && pc) {
+            pc.removeTrack(cameraSender)
+        }
+        cameraSender = null
         videoManager.removeStream("cameraVideo")
     }
     enableUserMedia(!haveAudio, haveVideo)  
+    syncLocalAvatarTile()
 }
 
 function enableUserMedia(audio, video){
@@ -218,11 +261,13 @@ function enableUserMedia(audio, video){
         })
         cameraStream.addEventListener('removetrack', () => {
             videoManager.removeStream("cameraVideo");
+            syncLocalAvatarTile()
             cameraButton.innerText = "Stop camera"
         });
         cameraStream.getTracks().forEach((track) => {
             cameraSender = pc.addTrack(track, cameraStream)
         })
+        syncLocalAvatarTile()
     })
     .catch(err => {
     console.error("Error accessing camera: ", err);

@@ -1,6 +1,35 @@
 var pc
 const videoManager = new VideoStreamManager('video-container');
 
+function getRemoteAvatarInitial() {
+    const source = (Callee || "").trim();
+    if (!source) return "U";
+    return source[0].toUpperCase();
+}
+
+function getRemoteAvatarColor(seed) {
+    const palette = ["#42A5F5", "#26A69A", "#FF7043", "#AB47BC", "#7E57C2", "#66BB6A"];
+    let hash = 0;
+    for (let i = 0; i < seed.length; i += 1) {
+        hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+    }
+    return palette[Math.abs(hash) % palette.length];
+}
+
+function syncRemoteStreamAvatar(stream) {
+    const streamId = stream.id;
+    const hasAudio = stream.getAudioTracks().some(track => track.readyState === 'live');
+    const hasVideo = stream.getVideoTracks().some(track => track.readyState === 'live');
+    const showAvatar = hasAudio && !hasVideo;
+
+    videoManager.setStreamAvatar(
+        streamId,
+        getRemoteAvatarInitial(),
+        getRemoteAvatarColor(`${Callee || "remote"}:${streamId}`),
+        showAvatar
+    );
+}
+
 async function createOffer() {
     const offer = await pc.createOffer({
 	mandatory: {
@@ -55,9 +84,16 @@ function initListenersPeerConn(){
     pc.ontrack = ({ streams: [stream] }) => {
         logger("something happend with streams")
         videoManager.addStream(stream, stream.id)
+        syncRemoteStreamAvatar(stream)
+        stream.addEventListener('addtrack', () => {
+            syncRemoteStreamAvatar(stream)
+        });
         stream.addEventListener('removetrack', () => {
-            
-            videoManager.removeStream(stream.id);
+            syncRemoteStreamAvatar(stream)
+            const hasLiveTracks = stream.getTracks().some(track => track.readyState === 'live');
+            if (!hasLiveTracks) {
+                videoManager.removeStream(stream.id);
+            }
         });
         test = stream
         logger(stream.getTracks())
@@ -65,11 +101,19 @@ function initListenersPeerConn(){
 
     pc.onconnectionstatechange = async (ev) => {
         logger(pc.connectionState)
+        if (pc.connectionState == 'connected') {
+        activeCall = true
+        buttons.hidden = false
+        callButton2.hidden = true
+        syncLocalAvatarTile()
+        }
         if (pc.connectionState == 'disconnected') {
         console.log('Peer connection disconnected.');
         emptyStreams()
         buttons.hidden = true
         callButton2.hidden = false
+        activeCall = false
+        syncLocalAvatarTile()
         pc.close()
         pc = null
         // Perform cleanup tasks here

@@ -32,9 +32,16 @@ function showIncomingCall(callerName, offer) {
 }
 
 // Принять входящий вызов
-function acceptIncomingCall() {
+async function acceptIncomingCall() {
     incomingCallContainer.classList.add('hidden');
     activeCall = true;
+    ensureLocalCameraTile();
+    try {
+        await ensureMicTrack(true);
+    } catch (error) {
+        console.error("Microphone access failed:", error);
+    }
+    syncLocalAvatarTile();
     
     // Обрабатываем сохраненный offer
     if (pendingOffer) {
@@ -96,6 +103,12 @@ async function processOffer(caller, offerData) {
     }
     
     Callee = caller;
+    ensureLocalCameraTile();
+    try {
+        await ensureMicTrack(true);
+    } catch (error) {
+        console.error("Microphone access failed:", error);
+    }
     
     try {
         await getOffer(offerData);

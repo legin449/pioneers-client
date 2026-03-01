@@ -10,6 +10,8 @@ var cameraSender
 var cameraStream
 var micSender
 var micStream
+var cameraTrack
+var micTrack
 
 var incomingCallData = null;
 var activeCall = false;
@@ -35,9 +37,18 @@ function getAvatarColor(name) {
 }
 
 function syncLocalAvatarTile() {
+    const hasCallSession = Boolean(
+        activeCall ||
+        (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState))
+    );
+
+    if (hasCallSession) {
+        ensureLocalCameraTile();
+    }
+
     const name = (Caller || "").trim();
     const showAvatar = Boolean(
-        activeCall &&
+        hasCallSession &&
         videoManager.streams.has("cameraVideo") &&
         !videoManager.hasVideoTrack("cameraVideo")
     );
@@ -49,6 +60,180 @@ function syncLocalAvatarTile() {
         showAvatar
     );
 }
+
+function ensureLocalCameraTile() {
+    if (!cameraStream) {
+        cameraStream = new MediaStream();
+    }
+
+    if (!videoManager.streams.has("cameraVideo")) {
+        videoManager.addStream(cameraStream, "cameraVideo", {
+            muted: true
+        });
+    }
+}
+
+function attachMicTrackToPeer() {
+    if (!pc || !micTrack || micTrack.readyState !== 'live') return;
+
+    if (micSender && pc.getSenders().includes(micSender)) {
+        if (micSender.track !== micTrack) {
+            micSender.replaceTrack(micTrack).catch((error) => {
+                console.error('Failed to replace mic track:', error);
+            });
+        }
+        return;
+    }
+
+    const sourceStream = micStream || new MediaStream([micTrack]);
+    micSender = pc.addTrack(micTrack, sourceStream);
+}
+
+function attachCameraTrackToPeer() {
+    if (!pc || !cameraTrack || cameraTrack.readyState !== 'live') return;
+
+    if (cameraSender && pc.getSenders().includes(cameraSender)) {
+        if (cameraSender.track !== cameraTrack) {
+            cameraSender.replaceTrack(cameraTrack).catch((error) => {
+                console.error('Failed to replace camera track:', error);
+            });
+        }
+        return;
+    }
+
+    const sourceStream = new MediaStream([cameraTrack]);
+    cameraSender = pc.addTrack(cameraTrack, sourceStream);
+}
+
+function updateMicButtonState() {
+    const micEnabled = Boolean(micTrack && micTrack.readyState === 'live' && micTrack.enabled);
+    micButton.classList.toggle('is-active', micEnabled);
+    micButton.textContent = micEnabled ? '🎙️' : '🔇';
+    micButton.title = micEnabled ? 'Mute microphone' : 'Unmute microphone';
+}
+
+function updateCameraButtonState() {
+    const cameraEnabled = Boolean(cameraTrack && cameraTrack.readyState === 'live');
+    cameraButton.classList.toggle('is-active', cameraEnabled);
+    cameraButton.textContent = cameraEnabled ? '📸' : '📹';
+    cameraButton.title = cameraEnabled ? 'Turn camera off' : 'Turn camera on';
+}
+
+function updateStreamButtonState() {
+    const sharing = videoManager.streams.has("displayVideo");
+    streamButton.classList.toggle('is-active', sharing);
+    streamButton.textContent = sharing ? '🛑' : '🖥️';
+    streamButton.title = sharing ? 'Stop screen share' : 'Start screen share';
+}
+
+async function ensureMicTrack(startMuted = true) {
+    if (micTrack && micTrack.readyState === 'live') {
+        if (startMuted) {
+            micTrack.enabled = false;
+        }
+        attachMicTrackToPeer();
+        updateMicButtonState();
+        return micTrack;
+    }
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+        video: false,
+        audio: {
+            echoCancellation: true,
+            noiseSuppression: true
+        }
+    });
+
+    micStream = stream;
+    micTrack = stream.getAudioTracks()[0];
+    micTrack.enabled = !startMuted;
+    attachMicTrackToPeer();
+    updateMicButtonState();
+
+    micTrack.addEventListener('ended', () => {
+        micTrack = null;
+        micSender = null;
+        updateMicButtonState();
+    });
+
+    return micTrack;
+}
+
+async function startCameraTrack() {
+    if (cameraTrack && cameraTrack.readyState === 'live') {
+        updateCameraButtonState();
+        return;
+    }
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false
+    });
+
+    const [track] = stream.getVideoTracks();
+    cameraTrack = track;
+    ensureLocalCameraTile();
+    cameraStream.addTrack(track);
+    attachCameraTrackToPeer();
+    updateCameraButtonState();
+    syncLocalAvatarTile();
+
+    track.addEventListener('ended', () => {
+        stopCameraTrack();
+    });
+}
+
+function stopCameraTrack() {
+    if (!cameraTrack) {
+        updateCameraButtonState();
+        syncLocalAvatarTile();
+        return;
+    }
+
+    if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
+        pc.removeTrack(cameraSender);
+    }
+    cameraSender = null;
+
+    if (cameraStream && cameraStream.getTracks().includes(cameraTrack)) {
+        cameraStream.removeTrack(cameraTrack);
+    }
+
+    cameraTrack.stop();
+    cameraTrack = null;
+    updateCameraButtonState();
+    syncLocalAvatarTile();
+}
+
+function cleanupLocalMedia() {
+    if (cameraTrack) {
+        cameraTrack.stop();
+        cameraTrack = null;
+    }
+    if (micTrack) {
+        micTrack.stop();
+        micTrack = null;
+    }
+
+    cameraSender = null;
+    micSender = null;
+
+    if (cameraStream) {
+        cameraStream.getTracks().forEach((track) => cameraStream.removeTrack(track));
+    }
+    if (micStream) {
+        micStream.getTracks().forEach((track) => track.stop());
+        micStream = null;
+    }
+
+    updateMicButtonState();
+    updateCameraButtonState();
+    syncLocalAvatarTile();
+}
+
+updateMicButtonState();
+updateCameraButtonState();
+updateStreamButtonState();
 
 async function Register() {
     sendCallSignal("connect", Caller)
@@ -106,7 +291,7 @@ async function connectWS() {
     });
 }
 
-callButton.addEventListener('click', () => {
+callButton.addEventListener('click', async () => {
     if (pc == null) {
     pc = new RTCPeerConnection({
         iceServers: [
@@ -115,10 +300,19 @@ callButton.addEventListener('click', () => {
     });
     initListenersPeerConn()
     }
+    ensureLocalCameraTile()
+    try {
+        await ensureMicTrack(true)
+    } catch (error) {
+        console.error('Microphone access failed:', error);
+    }
     createOffer()
     buttons.hidden = true
     callButton2.hidden = true
     activeCall = false
+    updateMicButtonState()
+    updateCameraButtonState()
+    updateStreamButtonState()
     syncLocalAvatarTile()
 })
 
@@ -126,6 +320,8 @@ streamButton.addEventListener('click', async () => {
     if (videoManager.streams.has("displayVideo")){
         pc.removeTrack(displaySender)
         videoManager.removeStream("displayVideo")
+        displaySender = null
+        updateStreamButtonState()
     }else{
         navigator.mediaDevices.getDisplayMedia({
     audio: false,
@@ -139,13 +335,15 @@ streamButton.addEventListener('click', async () => {
     console.log(displayStream)
         displayStream.addEventListener('removetrack', () => {
             videoManager.removeStream("displayVideo");
-            streamButton.innerText = "End stream"
+            displaySender = null
+            updateStreamButtonState()
         });
     displayStream.getTracks().forEach((track) => {
         if (!displayStream) return;
         displaySender = pc.addTrack(track, displayStream)
         // displayVideo.onloadedmetadata = (e) => displayVideo.play()
     })
+    updateStreamButtonState()
   }).catch(e => console.log(e))
     // await ipcRenderer.send('disable-loopback-audio');
     }
@@ -163,6 +361,7 @@ endCall.addEventListener("click", () =>{
     pc.close()
     emptyStreams()
     pc = null
+    cleanupLocalMedia()
     buttons.hidden = true
     callButton2.hidden = false
     activeCall = false;
@@ -178,6 +377,7 @@ endCall.addEventListener("click", () =>{
 async function emptyStreams(){
     videoManager.removeAllStreams()
     activeCall = false;
+    updateStreamButtonState()
     syncLocalAvatarTile()
 }
 
@@ -203,75 +403,30 @@ function changeDegradation(){
     }
 }
 
-function toggleCam(){
-    haveAudio = false
-    haveVideo = false
-    if (videoManager.streams.has("cameraVideo")){
-        videoManager.streams.get("cameraVideo").getTracks().forEach((track) =>{
-            if (track.kind == "audio"){
-                haveAudio = true
-            }
-            if (track.kind == "video"){
-                haveVideo = true
-            }
-        })
-        if (cameraSender && pc) {
-            pc.removeTrack(cameraSender)
-        }
-        cameraSender = null
-        videoManager.removeStream("cameraVideo")
+async function toggleCam(){
+    ensureLocalCameraTile()
+    if (cameraTrack && cameraTrack.readyState === 'live') {
+        stopCameraTrack()
+        return
     }
-    enableUserMedia(haveAudio, !haveVideo)
-    syncLocalAvatarTile()
+    try {
+        await startCameraTrack()
+    } catch (error) {
+        console.error("Error accessing camera: ", error);
+    }
 }
 
-function toggleMic(){
-    haveAudio = false
-    haveVideo = false
-    if (videoManager.streams.has("cameraVideo")){
-        videoManager.streams.get("cameraVideo").getTracks().forEach((track) =>{
-            if (track.kind == "audio"){
-                haveAudio = true
-            }
-            if (track.kind == "video"){
-                haveVideo = true
-            }
-        })
-        if (cameraSender && pc) {
-            pc.removeTrack(cameraSender)
+async function toggleMic(){
+    try {
+        if (!micTrack || micTrack.readyState !== 'live') {
+            await ensureMicTrack(false)
+        } else {
+            micTrack.enabled = !micTrack.enabled
         }
-        cameraSender = null
-        videoManager.removeStream("cameraVideo")
-    }
-    enableUserMedia(!haveAudio, haveVideo)  
-    syncLocalAvatarTile()
-}
-
-function enableUserMedia(audio, video){
-    if (audio || video){
-        navigator.mediaDevices.getUserMedia({
-      video: video,
-      audio: audio ? {
-        echoCancellation: true,
-        noiseSuppression: true
-      } : false
-    }).then(cameraStream => {
-        videoManager.addStream(cameraStream, "cameraVideo", {
-            muted: true
-        })
-        cameraStream.addEventListener('removetrack', () => {
-            videoManager.removeStream("cameraVideo");
-            syncLocalAvatarTile()
-            cameraButton.innerText = "Stop camera"
-        });
-        cameraStream.getTracks().forEach((track) => {
-            cameraSender = pc.addTrack(track, cameraStream)
-        })
+        updateMicButtonState()
         syncLocalAvatarTile()
-    })
-    .catch(err => {
-    console.error("Error accessing camera: ", err);
-    });
+    } catch (error) {
+        console.error("Error accessing microphone: ", error);
     }
 }
 

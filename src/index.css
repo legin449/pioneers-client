@@ -1203,3 +1203,41 @@ video[hidden] {
 .main-video-tile .avatar-video-surface {
   background: radial-gradient(circle at 35% 20%, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.7));
 }
+
+/* Icon controls */
+.icon-button {
+  min-width: 44px !important;
+  width: 44px;
+  height: 44px;
+  padding: 0 !important;
+  border-radius: 12px;
+  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+#call.icon-button {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  font-size: 24px;
+}
+
+.icon-button.is-active {
+  background-color: var(--color-primary);
+  color: var(--color-secondary);
+  border-color: var(--color-primary);
+}
+
+.icon-button.danger-button {
+  border-color: #f44336;
+  color: #f44336;
+}
+
+.icon-button.danger-button:hover {
+  background-color: #f44336;
+  border-color: #f44336;
+  color: #fff;
+}

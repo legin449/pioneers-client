@@ -32,7 +32,7 @@ publish:
       artifacts: true
   before_script:
     - . build.env
-    - glab auth login --job-token "$CI_JOB_TOKEN" --hostname "$CI_SERVER_HOST"
+    - glab auth login --hostname "$CI_SERVER_HOST" --token "$GITLAB_TOKEN"
     - RELEASE_TAG="$CI_COMMIT_REF_NAME-$VERSION"
   script:
     - echo "Публикация ${PACKAGE_NAME}"
@@ -41,8 +41,9 @@ publish:
         echo "Релиз $RELEASE_TAG уже существует, удаляю..."
         glab release delete "$RELEASE_TAG" --yes
       fi
-    - >
+    - > 
       glab release create "$RELEASE_TAG" "./$PACKAGE_NAME"
+        --ref "$CI_COMMIT_SHA"
         --name "Релиз $CI_COMMIT_REF_NAME"
         --notes "Билд из ветки $CI_COMMIT_REF_NAME"
         --use-package-registry

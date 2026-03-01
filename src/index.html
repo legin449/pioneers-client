@@ -47,10 +47,14 @@
     <div id="App" class="hidden">
         <div class="main-window">
           <div class="left-panel" id="left-panel">
-            <p id="welcome">Welcome to Залупа ебанная</p>
-            <p>Who you gonna call!?</p>
+            <div class="sidebar-header">
+              <div class="sidebar-title">Pioneers</div>
+              <div id="welcome" class="sidebar-user">Guest</div>
+            </div>
+            <input type="text" id="user-search" placeholder="Search users">
+            <p class="sidebar-section-label">ONLINE</p>
             <ul id="user-list" class="selectable-list"></ul>
-            <input type="text" id="callTo" placeholder="CallTo">
+            <input type="text" id="callTo" placeholder="CallTo" class="hidden">
           </div>
           
           <div class="right-panel">

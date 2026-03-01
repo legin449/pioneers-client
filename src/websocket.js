@@ -12,6 +12,10 @@ var micSender
 var micStream
 var cameraTrack
 var micTrack
+var avatarVideoTrack
+var avatarCanvas
+var avatarCanvasCtx
+var avatarRenderHandle
 
 var incomingCallData = null;
 var activeCall = false;
@@ -20,6 +24,8 @@ var incomingCallerName = null;
 var acceptCallButton = null;
 var rejectCallButton = null;
 var pendingOffer = null;
+const userSearchInput = document.getElementById('user-search');
+let onlineUsersCache = [];
 
 function getAvatarInitial() {
     const source = (Caller || "").trim();
@@ -44,14 +50,13 @@ function syncLocalAvatarTile() {
 
     if (hasCallSession) {
         ensureLocalCameraTile();
+        ensureVideoTrackForCameraTile();
+    } else {
+        stopAvatarVideoTrack();
     }
 
     const name = (Caller || "").trim();
-    const showAvatar = Boolean(
-        hasCallSession &&
-        videoManager.streams.has("cameraVideo") &&
-        !videoManager.hasVideoTrack("cameraVideo")
-    );
+    const showAvatar = false;
 
     videoManager.setStreamAvatar(
         "cameraVideo",
@@ -73,6 +78,109 @@ function ensureLocalCameraTile() {
     }
 }
 
+function hasCallSessionNow() {
+    return Boolean(activeCall || (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState)));
+}
+
+function getActiveVideoTrack() {
+    if (cameraTrack && cameraTrack.readyState === 'live') return cameraTrack;
+    if (avatarVideoTrack && avatarVideoTrack.readyState === 'live') return avatarVideoTrack;
+    return null;
+}
+
+function renderAvatarFrame() {
+    if (!avatarCanvasCtx || !avatarCanvas) return;
+
+    const width = avatarCanvas.width;
+    const height = avatarCanvas.height;
+    const color = getAvatarColor((Caller || "user").trim() || "user");
+    const initial = getAvatarInitial();
+    const gradient = avatarCanvasCtx.createLinearGradient(0, 0, width, height);
+    gradient.addColorStop(0, '#1f2433');
+    gradient.addColorStop(1, '#141821');
+
+    avatarCanvasCtx.fillStyle = gradient;
+    avatarCanvasCtx.fillRect(0, 0, width, height);
+
+    const circleSize = Math.min(width, height) * 0.32;
+    avatarCanvasCtx.fillStyle = color;
+    avatarCanvasCtx.beginPath();
+    avatarCanvasCtx.arc(width / 2, height / 2, circleSize / 2, 0, Math.PI * 2);
+    avatarCanvasCtx.fill();
+
+    avatarCanvasCtx.fillStyle = '#ffffff';
+    avatarCanvasCtx.font = `700 ${Math.floor(circleSize * 0.46)}px system-ui, sans-serif`;
+    avatarCanvasCtx.textAlign = 'center';
+    avatarCanvasCtx.textBaseline = 'middle';
+    avatarCanvasCtx.fillText(initial, width / 2, height / 2 + 2);
+}
+
+function startAvatarVideoTrack() {
+    if (avatarVideoTrack && avatarVideoTrack.readyState === 'live') {
+        return avatarVideoTrack;
+    }
+
+    avatarCanvas = document.createElement('canvas');
+    avatarCanvas.width = 1920;
+    avatarCanvas.height = 1080;
+    avatarCanvasCtx = avatarCanvas.getContext('2d');
+
+    renderAvatarFrame();
+
+    const stream = avatarCanvas.captureStream(15);
+    avatarVideoTrack = stream.getVideoTracks()[0];
+
+    const renderLoop = () => {
+        renderAvatarFrame();
+        avatarRenderHandle = requestAnimationFrame(renderLoop);
+    };
+    avatarRenderHandle = requestAnimationFrame(renderLoop);
+
+    avatarVideoTrack.addEventListener('ended', () => {
+        stopAvatarVideoTrack();
+    });
+
+    return avatarVideoTrack;
+}
+
+function stopAvatarVideoTrack() {
+    if (avatarRenderHandle) {
+        cancelAnimationFrame(avatarRenderHandle);
+        avatarRenderHandle = null;
+    }
+
+    if (avatarVideoTrack && avatarVideoTrack.readyState === 'live') {
+        avatarVideoTrack.stop();
+    }
+    avatarVideoTrack = null;
+    avatarCanvas = null;
+    avatarCanvasCtx = null;
+}
+
+function ensureVideoTrackForCameraTile() {
+    ensureLocalCameraTile();
+
+    const shouldUseAvatar = hasCallSessionNow() && (!cameraTrack || cameraTrack.readyState !== 'live');
+    const desiredTrack = shouldUseAvatar ? startAvatarVideoTrack() : getActiveVideoTrack();
+
+    if (!desiredTrack || desiredTrack.readyState !== 'live') {
+        return;
+    }
+
+    const currentTracks = cameraStream.getVideoTracks();
+    currentTracks.forEach((track) => {
+        if (track !== desiredTrack) {
+            cameraStream.removeTrack(track);
+        }
+    });
+
+    if (!currentTracks.includes(desiredTrack)) {
+        cameraStream.addTrack(desiredTrack);
+    }
+
+    attachCameraTrackToPeer();
+}
+
 function attachMicTrackToPeer() {
     if (!pc || !micTrack || micTrack.readyState !== 'live') return;
 
@@ -90,19 +198,20 @@ function attachMicTrackToPeer() {
 }
 
 function attachCameraTrackToPeer() {
-    if (!pc || !cameraTrack || cameraTrack.readyState !== 'live') return;
+    const trackToSend = getActiveVideoTrack();
+    if (!pc || !trackToSend || trackToSend.readyState !== 'live') return;
 
     if (cameraSender && pc.getSenders().includes(cameraSender)) {
-        if (cameraSender.track !== cameraTrack) {
-            cameraSender.replaceTrack(cameraTrack).catch((error) => {
+        if (cameraSender.track !== trackToSend) {
+            cameraSender.replaceTrack(trackToSend).catch((error) => {
                 console.error('Failed to replace camera track:', error);
             });
         }
         return;
     }
 
-    const sourceStream = new MediaStream([cameraTrack]);
-    cameraSender = pc.addTrack(cameraTrack, sourceStream);
+    const sourceStream = new MediaStream([trackToSend]);
+    cameraSender = pc.addTrack(trackToSend, sourceStream);
 }
 
 function updateMicButtonState() {
@@ -173,7 +282,8 @@ async function startCameraTrack() {
     const [track] = stream.getVideoTracks();
     cameraTrack = track;
     ensureLocalCameraTile();
-    cameraStream.addTrack(track);
+    stopAvatarVideoTrack();
+    ensureVideoTrackForCameraTile();
     attachCameraTrackToPeer();
     updateCameraButtonState();
     syncLocalAvatarTile();
@@ -191,9 +301,8 @@ function stopCameraTrack() {
     }
 
     if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
-        pc.removeTrack(cameraSender);
+        cameraSender.replaceTrack(null).catch(() => {});
     }
-    cameraSender = null;
 
     if (cameraStream && cameraStream.getTracks().includes(cameraTrack)) {
         cameraStream.removeTrack(cameraTrack);
@@ -201,6 +310,7 @@ function stopCameraTrack() {
 
     cameraTrack.stop();
     cameraTrack = null;
+    ensureVideoTrackForCameraTile();
     updateCameraButtonState();
     syncLocalAvatarTile();
 }
@@ -215,8 +325,12 @@ function cleanupLocalMedia() {
         micTrack = null;
     }
 
+    if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
+        pc.removeTrack(cameraSender);
+    }
     cameraSender = null;
     micSender = null;
+    stopAvatarVideoTrack();
 
     if (cameraStream) {
         cameraStream.getTracks().forEach((track) => cameraStream.removeTrack(track));
@@ -234,6 +348,12 @@ function cleanupLocalMedia() {
 updateMicButtonState();
 updateCameraButtonState();
 updateStreamButtonState();
+
+if (userSearchInput) {
+    userSearchInput.addEventListener('input', () => {
+        renderUsersList();
+    });
+}
 
 async function Register() {
     sendCallSignal("connect", Caller)
@@ -440,41 +560,78 @@ function GetOnliners(){
     .then(response => response.json())
     .then(async data => {
         logger(data)
-        makeUL(data)
+        onlineUsersCache = normalizeUsers(data);
+        renderUsersList();
     })
     .catch(error => console.error('Error posting data:', error));
 }
 
-function makeUL(array) {
-   userList.innerHTML = ''
-    // Create the list element:
-    var list = document.createElement('ul');
-    
-    for (var i = 0; i < array.length; i++) {
-        // Create the list item:
-        var item = document.createElement('li');
-
-        // Set its contents:
-        item.appendChild(document.createTextNode(array[i].username));
-        if (item.innerText != Caller)
-        {
-            // Add it to the list:
-            userList.appendChild(item);
-        }
+function normalizeUsers(data) {
+    if (!Array.isArray(data)) {
+        return [];
     }
-    userList.appendChild(list)
-    
-    const listItems = document.querySelectorAll('.selectable-list li');
-    listItems.forEach(item => {
-    item.addEventListener('click', () => {
-        // Remove 'selected' class from any currently selected item
-        document.querySelectorAll('.selectable-list li.selected').forEach(selectedItem => {
-        selectedItem.classList.remove('selected');
+
+    return data
+        .map((entry) => {
+            if (typeof entry === 'string') {
+                return { username: entry, online: true };
+            }
+
+            if (entry && typeof entry === 'object') {
+                return {
+                    username: entry.username || entry.name || '',
+                    online: entry.online !== false
+                };
+            }
+
+            return { username: '', online: false };
+        })
+        .filter((user) => user.username && user.username !== Caller);
+}
+
+function renderUsersList() {
+    userList.innerHTML = '';
+    const query = (userSearchInput?.value || '').trim().toLowerCase();
+    const filtered = onlineUsersCache.filter((user) =>
+        user.username.toLowerCase().includes(query)
+    );
+
+    filtered.forEach((user) => {
+        const item = document.createElement('li');
+        item.className = 'user-item';
+        item.dataset.username = user.username;
+
+        const left = document.createElement('div');
+        left.className = 'user-item-main';
+
+        const status = document.createElement('span');
+        status.className = `user-status-dot ${user.online ? 'online' : 'offline'}`;
+        status.title = user.online ? 'Online' : 'Offline';
+
+        const name = document.createElement('span');
+        name.className = 'user-name';
+        name.textContent = user.username;
+
+        left.appendChild(status);
+        left.appendChild(name);
+
+        const state = document.createElement('span');
+        state.className = 'user-presence';
+        state.textContent = user.online ? 'online' : 'offline';
+
+        item.appendChild(left);
+        item.appendChild(state);
+
+        if (Callee === user.username) {
+            item.classList.add('selected');
+        }
+
+        item.addEventListener('click', () => {
+            Callee = user.username;
+            renderUsersList();
+            logger(user.username);
         });
-        // Add 'selected' class to the clicked item
-        item.classList.add('selected');
-        Callee = item.innerText
-        logger(item.innerText)
-    });
+
+        userList.appendChild(item);
     });
 }

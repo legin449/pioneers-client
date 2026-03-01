@@ -19,7 +19,7 @@ loginButton.addEventListener("click", async () => {
             loginPanel.hidden = true
             app.hidden = false
             Caller = loginField.value
-            welcome.innerText = welcome.innerText + " " + Caller
+            welcome.innerText = Caller
             await connectWS()
         })
         .catch(error => console.error('Error posting data:', error));

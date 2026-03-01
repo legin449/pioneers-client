@@ -1241,3 +1241,193 @@ video[hidden] {
   border-color: #f44336;
   color: #fff;
 }
+
+/* Discord-like sidebar refresh */
+.left-panel {
+  background: #1e1f22 !important;
+  border-right: 1px solid #2b2d31 !important;
+  padding: 12px 10px !important;
+  gap: 10px !important;
+}
+
+.sidebar-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #2b2d31;
+}
+
+.sidebar-title {
+  font-size: 13px;
+  color: #f2f3f5;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.sidebar-user {
+  font-size: 12px;
+  color: #b5bac1;
+  font-weight: 500;
+}
+
+#welcome.sidebar-user {
+  color: #b5bac1 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  border: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#welcome::before,
+#welcome::after {
+  content: none !important;
+}
+
+#user-search {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #1a1b1e;
+  border-radius: 6px;
+  background: #111214;
+  color: #dbdee1;
+  font-size: 13px;
+}
+
+#user-search:focus {
+  outline: none;
+  border-color: #5865f2;
+}
+
+#user-search::placeholder {
+  color: #949ba4;
+}
+
+.sidebar-section-label {
+  margin: 2px 2px 0;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  color: #949ba4;
+  font-weight: 700;
+}
+
+#user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#user-list .user-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #dbdee1;
+  transition: background-color 0.15s ease;
+}
+
+#user-list .user-item:hover {
+  background: #35373c;
+}
+
+#user-list .user-item.selected {
+  background: #404249;
+}
+
+.user-item-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.user-name {
+  font-size: 14px;
+  color: #f2f3f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-presence {
+  font-size: 11px;
+  color: #949ba4;
+  text-transform: lowercase;
+}
+
+.user-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid #1e1f22;
+  flex: 0 0 auto;
+}
+
+.user-status-dot.online {
+  background: #23a559;
+}
+
+.user-status-dot.offline {
+  background: #80848e;
+}
+
+/* Restore original left-panel color theme */
+.left-panel {
+  background-color: var(--color-secondary) !important;
+  border-right: 1px solid var(--color-primary) !important;
+}
+
+.sidebar-header {
+  background: rgba(0, 0, 0, 0.2) !important;
+  border: 1px solid rgba(238, 106, 89, 0.3);
+}
+
+.sidebar-title {
+  color: var(--color-primary) !important;
+}
+
+.sidebar-user,
+#welcome.sidebar-user {
+  color: var(--color-light) !important;
+  opacity: 0.9;
+}
+
+#user-search {
+  background-color: rgba(0, 0, 0, 0.2) !important;
+  border: 1px solid var(--color-primary) !important;
+  color: var(--color-light) !important;
+}
+
+#user-search:focus {
+  border-color: var(--color-accent) !important;
+}
+
+#user-search::placeholder,
+.sidebar-section-label,
+.user-presence {
+  color: rgba(236, 230, 205, 0.6) !important;
+}
+
+#user-list .user-item {
+  color: var(--color-light) !important;
+}
+
+#user-list .user-item:hover {
+  background-color: var(--color-hover) !important;
+}
+
+#user-list .user-item.selected {
+  background-color: var(--color-selected) !important;
+}
+
+.user-name {
+  color: var(--color-light) !important;
+}
+
+.user-status-dot {
+  border-color: var(--color-secondary) !important;
+}

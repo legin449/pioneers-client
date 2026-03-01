@@ -7,38 +7,37 @@ build:
   image: node
   before_script:
     - npm install -D electron-builder
+    - apt update
+    - apt install -y jq
   script:
     - npm run dist:linux
+    - VERSION=$(jq .version package.json | tr -d '"')
+    - PACKAGE_NAME="${CI_PROJECT_NAME}-${VERSION}-${CI_COMMIT_BRANCH}_${CI_COMMIT_SHORT_SHA}.AppImage"
+    - mv ./dist/*.AppImage "./${PACKAGE_NAME}"
+    - echo "PACKAGE_NAME=${PACKAGE_NAME}" > build.env
+    - echo "VERSION=${VERSION}" >> build.env
   artifacts:
     paths:
-      - ./dist/*.AppImage
+      - "*.AppImage"
+      - build.env
+    reports:
+      dotenv: build.env
     expire_in: 1 hour
 
 publish:
   stage: publish
-  dependencies:
-    - build
-  image: curlimages/curl:latest
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  needs:
+    - job: build
+      artifacts: true
   script:
-    - FILE="$(ls dist/*.AppImage | head -n1)"
-    - |
-      curl --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --upload-file "$FILE" \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/binaries/latest/$(basename "${FILE}")"
-    
-    - |
-      curl --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-           --header "Content-Type: application/json" \
-           --data "{
-             \"name\": \"Build ${CI_COMMIT_SHORT_SHA}\",
-             \"tag_name\": \"latest\",
-             \"assets\": {
-               \"links\": [
-                 {
-                   \"name\": \"$(basename "${FILE}")\",
-                   \"url\": \"${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/binaries/latest/$(basename "${FILE}")\"
-                 }
-               ]
-             }
-           }" \
-           "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"
+    - . build.env
+    - echo "Публикация ${PACKAGE_NAME}"
+    - glab auth login --job-token "$CI_JOB_TOKEN" --hostname "$CI_SERVER_HOST"
+
+    - >
+      glab release create "$CI_COMMIT_BRANCH-$VERSION" "./$PACKAGE_NAME"
+      --name "Релиз $CI_COMMIT_BRANCH"
+      --notes "Билд из ветки $CI_COMMIT_REF_NAME"
+      --use-package-registry
+      --package-name "$CI_PROJECT_NAME"

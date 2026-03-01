@@ -1,93 +1,137 @@
-# pioneers-client
+# Pioneers Client — техническая документация
 
+## 1. Назначение
+`pioneers-client` — desktop-клиент на Electron для:
+- авторизации пользователя;
+- отображения списка онлайн-пользователей;
+- p2p-звонков через WebRTC (аудио, камера, шаринг экрана);
+- базового чата (сейчас демо-история и локальное хранение в памяти);
+- управления раскладкой видео (grid / focus / fullscreen).
 
+## 2. Стек и запуск
+- Runtime: Electron (`electron@40.4.1`)
+- Signaling/Data API: HTTP + WebSocket (сервер `81.23.153.140:8080`)
+- RTC: WebRTC (`RTCPeerConnection`, `getUserMedia`, `getDisplayMedia`)
+- Дополнительно: `electron-audio-loopback`
 
-## Getting started
+Скрипты (`package.json`):
+- `npm run start` — dev запуск
+- `npm run package` / `npm run make` — упаковка
+- `npm run dist:mac` — сборка dmg
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## 3. Архитектура файлов
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### Main process
+- `src/index.js`
+  - Создает окно `BrowserWindow`
+  - Настраивает разрешения камеры/захвата экрана
+  - Обрабатывает ipc-события (`quit-app`, `toggle-fullscreen`, `second`)
 
-## Add your files
+### Renderer/UI
+- `src/index.html` — каркас: login, sidebar, video panel, chat, incoming call panel.
+- `src/index.css` — стиль интерфейса (Discord-like sidebar/chat + видео-режимы).
+- `src/renderer.js` — кэш DOM-ссылок и `logger`.
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+### Бизнес-логика
+- `src/login.js` — POST login, сохранение `apiKey`, инициализация WS.
+- `src/websocket.js` — WebSocket signaling + общий runtime state (Caller/Callee/track/sender).
+- `src/webrtc.js` — SDP/ICE обмен и состояние peer connection.
+- `src/mediaControls.js` — медиа-треки, кнопки mic/cam/share/end, локальный avatar-video.
+- `src/videoManager.js` — добавление/удаление стримов, layout режимы, fullscreen, меню громкости.
+- `src/incoming.js` — входящие вызовы (accept/reject + offer processing).
+- `src/usersPanel.js` — список онлайн-пользователей и поиск.
+- `src/chat.js` — локальный демо-чат и рендер сообщений.
 
-```
-cd existing_repo
-git remote add origin https://git.himozzza.ru/zloilegin/pioneers-client.git
-git branch -M main
-git push -uf origin main
-```
+## 4. Глобальное состояние
+Проект использует shared-глобалы между скриптами, подключенными в `index.html` в фиксированном порядке.
 
-## Integrate with your tools
+Ключевые переменные:
+- Идентичность: `Caller`, `Callee`, `apiKey`
+- Signaling: `socket`
+- RTC: `pc`, `cameraSender`, `micSender`, `displaySender`
+- Медиа: `cameraTrack`, `micTrack`, `cameraStream`, `micStream`, `displayStream`
+- UI-состояние: `activeCall`, `pendingOffer`
 
-* [Set up project integrations](https://git.himozzza.ru/zloilegin/pioneers-client/-/settings/integrations)
+Важно: корректность работы зависит от порядка загрузки `<script>` в `index.html`.
 
-## Collaborate with your team
+## 5. Сетевое взаимодействие
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### HTTP
+- `POST /api/v1/login`
+  - body: `{ username, password }`
+  - ответ: token
+- `GET /api/v1/getOnline`
+  - список online пользователей
 
-## Test and Deploy
+### WebSocket
+- URL: `ws://81.23.153.140:8080/ws`
+- outbound сигналы:
+  - `connect`
+  - `offer`
+  - `answer`
+  - `candidate`
+- inbound сигналы:
+  - `offer`, `answer`, `candidate`, `update`, `reject`
 
-Use the built-in continuous integration in GitLab.
+## 6. Поток работы (end-to-end)
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+### Авторизация
+1. Пользователь вводит логин/пароль.
+2. `login.js` отправляет login request.
+3. При успехе скрывается login-панель, показывается `App`, вызывается `connectWS()`.
 
-***
+### Инициация звонка
+1. Нажатие кнопки call в `mediaControls.js`.
+2. Создается `RTCPeerConnection` (если не создан).
+3. Запрашивается/подключается микрофон (`ensureMicTrack`).
+4. Отправляется `offer` через signaling.
+5. После `connected` отображаются in-call controls.
 
-# Editing this README
+### Входящий звонок
+1. `websocket.js` получает `offer`.
+2. `incoming.js` решает: показать входящую плашку или обработать сразу.
+3. При accept: поднимается локальное медиа, вызывается `getOffer()` -> `createAnswer()`.
+4. Ответ отправляется через signaling.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### Медиа-контролы
+- Mic: mute/unmute или запрос нового трека
+- Camera: старт/стоп видео-трека
+- Screen share: `getDisplayMedia` + addTrack в peer
+- End call: закрытие `pc`, очистка стримов и локальных треков
 
-## Suggestions for a good README
+## 7. Видео-менеджер
+`VideoStreamManager` отвечает за DOM-представление видео-потоков:
+- `addStream/removeStream/removeAllStreams`
+- Режимы:
+  - `grid` — сетка
+  - `pip` — один главный + превью
+  - `fullscreen` — полноэкранный фокус
+- Дополнительно:
+  - контекстное меню громкости на tile
+  - fullscreen button на каждом tile
+  - avatar overlay при аудио-only сценариях
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## 8. Чат
+`chat.js` пока не подключен к backend-истории/реальным сообщениям:
+- история строится локально (`buildDemoHistoryFor`)
+- отправка и «ответ» имитируются в памяти (`setTimeout`)
+- данные живут в `Map` до перезагрузки окна
 
-## Name
-Choose a self-explaining name for your project.
+## 9. UI-структура
+Экран состоит из 2-х основных панелей:
+- `left-panel`: пользователь, поиск, список online
+- `right-panel`: call header, video area, chat area
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+В CSS реализованы:
+- базовая тема цветов;
+- стили элементов списка пользователей;
+- стили chat bubble;
+- стили video-tile/focus/fullscreen/overlay controls.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## 10. Ограничения текущей реализации
+- Без модульной изоляции: скрипты разделяют общий global scope.
+- Чат не серверный (демо).
+- Нет persistent storage пользовательских настроек.
+- Нет логики реконнекта WebSocket/RTC.
+- Нет централизованной error handling/telemetry.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.

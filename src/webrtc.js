@@ -31,13 +31,7 @@ function syncRemoteStreamAvatar(stream) {
 }
 
 async function createOffer() {
-    const offer = await pc.createOffer({
-	mandatory: {
-		OfferToReceiveAudio: true,
-		OfferToReceiveVideo: true,
-		VoiceActivityDetection: true
-        }
-    });
+    const offer = await pc.createOffer();
     logger(offer)
     await pc.setLocalDescription(offer);
     sendCallSignal('offer', offer, Callee);

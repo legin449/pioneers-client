@@ -68,22 +68,6 @@ body {
   gap: 20px;
 }
 
-.left-panel p {
-  color: var(--color-light);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 10px;
-}
-
-.left-panel p:first-of-type {
-  font-size: 16px;
-  text-transform: none;
-  color: var(--color-primary);
-  font-weight: bold;
-  margin-bottom: 20px;
-}
-
 #user-list {
   list-style: none;
   margin: 0;
@@ -207,18 +191,6 @@ video[hidden] {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-
-.messages {
-  color: var(--color-light);
-  font-size: 14px;
-  margin-bottom: 10px;
-  max-height: 150px;
-  overflow-y: auto;
-  padding: 10px;
-  background-color: rgba(0, 0, 0, 0.3);
-  border-radius: 8px;
-  font-family: inherit;
 }
 
 .chat-header {
@@ -423,38 +395,6 @@ video[hidden] {
   background: var(--color-accent);
 }
 
-/* Убираем старые неиспользуемые классы */
-.messages,
-.call-button,
-#hover-menu {
-  /* Сохраняем для совместимости, но стилизуем через другие классы */
-}
-
-/* Приветственное сообщение с названием Pioneers */
-#welcome {
-  color: var(--color-primary) !important;
-  font-size: 18px !important;
-  text-transform: none !important;
-  font-weight: bold;
-  margin-bottom: 20px;
-  position: relative;
-  padding-bottom: 10px;
-  border-bottom: 2px solid var(--color-primary);
-}
-
-#welcome::before {
-  content: "⚡";
-  margin-right: 8px;
-  color: var(--color-accent);
-}
-
-/* Добавляем логотип Pioneers */
-.left-panel p:first-of-type::after {
-  content: " Pioneers";
-  color: var(--color-accent);
-  font-weight: 300;
-}
-
 /* Анимация для появления основного интерфейса */
 #App {
   transition: opacity 0.5s ease;
@@ -470,376 +410,44 @@ video[hidden] {
   pointer-events: all;
 }
 
-/* Добавьте в конец файла index.css */
-
-/* Стили для режима с основным видео */
+/* Focus layout (normal mode) */
 .main-video-container {
-    width: 100%;
-    height: 70%;
-    background-color: rgba(0, 0, 0, 0.3);
-    border-radius: 8px;
-    overflow: hidden;
-    border: 2px solid var(--color-primary);
-    transition: all 0.3s ease;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #2a2f45;
+  border: 2px solid var(--color-primary);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .thumbnails-container {
-    width: 100%;
-    height: 30%;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 8px;
-    overflow: hidden;
-    transition: all 0.3s ease;
+  width: 100%;
+  min-height: 0;
+  flex: 0 0 auto;
+  padding: 10px;
+  border-radius: 8px;
+  background-color: rgba(0, 0, 0, 0.2);
+  overflow: hidden;
 }
 
-.thumbnails-container video {
-    cursor: pointer;
-    border: 2px solid transparent;
-    transition: border-color 0.2s ease;
-    border-radius: 4px;
-}
-
-.thumbnails-container video:hover {
-    border-color: var(--color-accent);
-}
-
-/* Анимация для видео при переключении режимов */
-.resizable-container {
-    transition: all 0.3s ease;
-    cursor: pointer;
-}
-
-/* Индикатор для основного видео */
-.main-video-container video {
-    border: 3px solid var(--color-primary);
-    box-shadow: 0 0 20px rgba(238, 106, 89, 0.3);
-}
-
-/* Адаптация для мобильных устройств */
-@media (max-width: 768px) {
-    .main-video-container {
-        height: 60%;
-    }
-    
-    .thumbnails-container {
-        height: 40%;
-    }
-}
-
-/* Добавьте или обновите в index.css */
-
-/* Контейнер видео */
-.container-video {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: repeat(2, 1fr);
-    gap: 10px;
-    padding: 10px;
-    height: 100%;
-    min-height: 0; /* Важно для flex-контейнеров */
-    background-color: rgba(0, 0, 0, 0.3);
-    overflow: hidden;
-    transition: all 0.3s ease;
-}
-
-/* Стили для режима с основным видео */
-.main-video-container {
-    width: 100%;
-    flex-shrink: 0;
-    background-color: rgba(0, 0, 0, 0.3);
-    border-radius: 8px;
-    overflow: hidden;
-    border: 2px solid var(--color-primary);
-    transition: all 0.3s ease;
-    min-height: 0; /* Важно для flex-контейнеров */
-}
-
-.thumbnails-container {
-    width: 100%;
-    flex-shrink: 0;
-    display: grid;
-    gap: 8px;
-    padding: 5px;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 8px;
-    overflow: hidden;
-    transition: all 0.3s ease;
-    min-height: 0; /* Важно для flex-контейнеров */
-}
-
-.thumbnails-container video {
-    cursor: pointer;
-    border: 2px solid transparent;
-    transition: border-color 0.2s ease, transform 0.2s ease;
-    border-radius: 4px;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    min-height: 0; /* Важно для flex-контейнеров */
-}
-
-.thumbnails-container video:hover {
-    border-color: var(--color-accent);
-    transform: scale(1.02);
-    z-index: 10;
-}
-
-/* Анимация для видео при переключении режимов */
-.resizable-container {
-    transition: all 0.3s ease;
-    cursor: pointer;
-    background-color: #2a2f45;
-    border-radius: 8px;
-    overflow: hidden;
-}
-
-/* Индикатор для основного видео */
-.main-video-container video {
-    border: 3px solid var(--color-primary);
-    box-shadow: 0 0 20px rgba(238, 106, 89, 0.3);
-    object-fit: contain;
-    width: 100%;
-    height: 100%;
-}
-
-/* Адаптация для маленьких экранов */
-@media (max-width: 768px) {
-    .main-video-container {
-        height: 60% !important;
-    }
-    
-    .thumbnails-container {
-        height: 40% !important;
-    }
-    
-    .thumbnails-container {
-        grid-template-columns: repeat(2, 1fr) !important;
-    }
-}
-/* Добавьте или обновите в index.css */
-
-/* Контейнер для миниатюр */
-.thumbnails-container {
-    width: 100%;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 8px;
-    overflow-y: auto;
-    min-height: 0;
-    align-items: center;
-    justify-content: flex-start;
-}
-
-/* Обертка для миниатюры */
-.thumbnail-wrapper {
-    position: relative;
-    background-color: #2a2f45;
-    border-radius: 6px;
-    overflow: hidden;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    border: 2px solid transparent;
-    flex-shrink: 0;
-}
-
-.thumbnail-wrapper:hover {
-    transform: scale(1.05);
-    border-color: var(--color-accent);
-    z-index: 10;
-    box-shadow: 0 0 15px rgba(249, 172, 103, 0.3);
-}
-
-/* Видео внутри обертки */
-.thumbnail-wrapper video {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover !important;
-    border-radius: 4px;
-}
-
-/* Основное видео */
-.main-video-container {
-    width: 100%;
-    flex-shrink: 0;
-    background-color: #2a2f45;
-    border-radius: 8px;
-    overflow: hidden;
-    border: 2px solid var(--color-primary);
-    transition: all 0.3s ease;
-    min-height: 0;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-.main-video-container video {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    border: none;
-}
-
-/* Адаптация для разных размеров экрана */
-@media (max-width: 1200px) {
-    .thumbnail-wrapper {
-        width: 180px !important;
-        height: 101px !important; /* 180/16*9 ≈ 101 */
-    }
-}
-
-@media (max-width: 768px) {
-    .thumbnail-wrapper {
-        width: 140px !important;
-        height: 79px !important; /* 140/16*9 ≈ 79 */
-    }
-    
-    .thumbnails-container {
-        justify-content: center;
-    }
-}
-
-@media (max-width: 480px) {
-    .thumbnail-wrapper {
-        width: 120px !important;
-        height: 68px !important; /* 120/16*9 ≈ 68 */
-    }
-}
-
-/* Обновите в index.css */
-
-/* Контейнер для миниатюр */
-.thumbnails-container {
-    width: 100%;
-    height: calc(30% - 5px);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 8px;
-    overflow: hidden;
-    padding: 10px;
-    box-sizing: border-box;
-}
-
-/* Ряд с миниатюрами */
 .thumbnails-row {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    max-width: 100%;
-    padding: 5px;
-    box-sizing: border-box;
-}
-
-/* Обертка для миниатюры */
-.thumbnail-wrapper {
-    flex: 0 0 auto;
-    position: relative;
-    background-color: #2a2f45;
-    border-radius: 6px;
-    overflow: hidden;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    border: 2px solid transparent;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
-.thumbnail-wrapper:hover {
-    transform: scale(1.08);
-    border-color: var(--color-accent);
-    z-index: 10;
-    box-shadow: 0 4px 15px rgba(249, 172, 103, 0.4);
-}
-
-/* Видео внутри обертки */
-.thumbnail-wrapper video {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 4px;
-}
-
-/* Основное видео */
-.main-video-container {
-    width: 100%;
-    height: calc(70% - 5px);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background-color: #2a2f45;
-    border-radius: 8px;
-    overflow: hidden;
-    border: 2px solid var(--color-primary);
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-}
-
-.main-video-container video {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-}
-
-/* Адаптация для разных экранов */
-@media (max-width: 1200px) {
-    .thumbnail-wrapper {
-        width: 140px !important;
-        height: 79px !important;
-    }
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 5px;
 }
 
 @media (max-width: 768px) {
-    .thumbnail-wrapper {
-        width: 120px !important;
-        height: 68px !important;
-    }
-    
-    .thumbnails-row {
-        gap: 8px;
-    }
-}
-
-@media (max-width: 480px) {
-    .thumbnail-wrapper {
-        width: 100px !important;
-        height: 56px !important;
-    }
-    
-    .thumbnails-container {
-        padding: 5px;
-    }
-    
-    .thumbnails-row {
-        gap: 5px;
-    }
-}
-
-/* Для очень маленьких экранов */
-@media (max-width: 320px) {
-    .thumbnail-wrapper {
-        width: 80px !important;
-        height: 45px !important;
-    }
+  .thumbnails-row {
+    gap: 8px;
+  }
 }
 
 /* Стили для плашки входящего вызова */
@@ -1350,10 +958,10 @@ video[hidden] {
 
 /* Discord-like sidebar refresh */
 .left-panel {
-  background: #1e1f22 !important;
-  border-right: 1px solid #2b2d31 !important;
-  padding: 12px 10px !important;
-  gap: 10px !important;
+  background-color: var(--color-secondary);
+  border-right: 1px solid var(--color-primary);
+  padding: 12px 10px;
+  gap: 10px;
 }
 
 .sidebar-header {
@@ -1362,29 +970,30 @@ video[hidden] {
   gap: 4px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #2b2d31;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(238, 106, 89, 0.3);
 }
 
 .sidebar-title {
   font-size: 13px;
-  color: #f2f3f5;
   font-weight: 700;
   letter-spacing: 0.3px;
+  color: var(--color-primary);
 }
 
 .sidebar-user {
   font-size: 12px;
-  color: #b5bac1;
   font-weight: 500;
+  color: var(--color-light);
+  opacity: 0.9;
 }
 
 #welcome.sidebar-user {
-  color: #b5bac1 !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  border: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
+  font-size: 12px;
+  font-weight: 500;
+  border: none;
+  margin: 0;
+  padding: 0;
 }
 
 #welcome::before,
@@ -1395,28 +1004,28 @@ video[hidden] {
 #user-search {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid #1a1b1e;
   border-radius: 6px;
-  background: #111214;
-  color: #dbdee1;
   font-size: 13px;
+  background-color: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--color-primary);
+  color: var(--color-light);
 }
 
 #user-search:focus {
   outline: none;
-  border-color: #5865f2;
+  border-color: var(--color-accent);
 }
 
 #user-search::placeholder {
-  color: #949ba4;
+  color: rgba(236, 230, 205, 0.6);
 }
 
 .sidebar-section-label {
   margin: 2px 2px 0;
   font-size: 11px;
   letter-spacing: 0.4px;
-  color: #949ba4;
   font-weight: 700;
+  color: rgba(236, 230, 205, 0.6);
 }
 
 #user-list {
@@ -1432,16 +1041,16 @@ video[hidden] {
   padding: 8px 10px;
   border-radius: 6px;
   cursor: pointer;
-  color: #dbdee1;
   transition: background-color 0.15s ease;
+  color: var(--color-light);
 }
 
 #user-list .user-item:hover {
-  background: #35373c;
+  background-color: var(--color-hover);
 }
 
 #user-list .user-item.selected {
-  background: #404249;
+  background-color: var(--color-selected);
 }
 
 .user-item-main {
@@ -1453,23 +1062,23 @@ video[hidden] {
 
 .user-name {
   font-size: 14px;
-  color: #f2f3f5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--color-light);
 }
 
 .user-presence {
   font-size: 11px;
-  color: #949ba4;
   text-transform: lowercase;
+  color: rgba(236, 230, 205, 0.6);
 }
 
 .user-status-dot {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  border: 2px solid #1e1f22;
+  border: 2px solid var(--color-secondary);
   flex: 0 0 auto;
 }
 
@@ -1479,63 +1088,6 @@ video[hidden] {
 
 .user-status-dot.offline {
   background: #80848e;
-}
-
-/* Restore original left-panel color theme */
-.left-panel {
-  background-color: var(--color-secondary) !important;
-  border-right: 1px solid var(--color-primary) !important;
-}
-
-.sidebar-header {
-  background: rgba(0, 0, 0, 0.2) !important;
-  border: 1px solid rgba(238, 106, 89, 0.3);
-}
-
-.sidebar-title {
-  color: var(--color-primary) !important;
-}
-
-.sidebar-user,
-#welcome.sidebar-user {
-  color: var(--color-light) !important;
-  opacity: 0.9;
-}
-
-#user-search {
-  background-color: rgba(0, 0, 0, 0.2) !important;
-  border: 1px solid var(--color-primary) !important;
-  color: var(--color-light) !important;
-}
-
-#user-search:focus {
-  border-color: var(--color-accent) !important;
-}
-
-#user-search::placeholder,
-.sidebar-section-label,
-.user-presence {
-  color: rgba(236, 230, 205, 0.6) !important;
-}
-
-#user-list .user-item {
-  color: var(--color-light) !important;
-}
-
-#user-list .user-item:hover {
-  background-color: var(--color-hover) !important;
-}
-
-#user-list .user-item.selected {
-  background-color: var(--color-selected) !important;
-}
-
-.user-name {
-  color: var(--color-light) !important;
-}
-
-.user-status-dot {
-  border-color: var(--color-secondary) !important;
 }
 
 /* Context volume menu (right click on video) */

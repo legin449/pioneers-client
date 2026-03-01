@@ -183,6 +183,14 @@ function ensureVideoTrackForCameraTile() {
 
 function attachMicTrackToPeer() {
     if (!pc || !micTrack || micTrack.readyState !== 'live') return;
+    ensureLocalCameraTile();
+
+    if (!cameraStream.getAudioTracks().includes(micTrack)) {
+        cameraStream.getAudioTracks().forEach((track) => {
+            cameraStream.removeTrack(track);
+        });
+        cameraStream.addTrack(micTrack);
+    }
 
     if (micSender && pc.getSenders().includes(micSender)) {
         if (micSender.track !== micTrack) {
@@ -193,13 +201,22 @@ function attachMicTrackToPeer() {
         return;
     }
 
-    const sourceStream = micStream || new MediaStream([micTrack]);
-    micSender = pc.addTrack(micTrack, sourceStream);
+    micSender = pc.addTrack(micTrack, cameraStream);
 }
 
 function attachCameraTrackToPeer() {
     const trackToSend = getActiveVideoTrack();
     if (!pc || !trackToSend || trackToSend.readyState !== 'live') return;
+    ensureLocalCameraTile();
+
+    if (!cameraStream.getVideoTracks().includes(trackToSend)) {
+        cameraStream.getVideoTracks().forEach((track) => {
+            if (track !== trackToSend) {
+                cameraStream.removeTrack(track);
+            }
+        });
+        cameraStream.addTrack(trackToSend);
+    }
 
     if (cameraSender && pc.getSenders().includes(cameraSender)) {
         if (cameraSender.track !== trackToSend) {
@@ -210,8 +227,7 @@ function attachCameraTrackToPeer() {
         return;
     }
 
-    const sourceStream = new MediaStream([trackToSend]);
-    cameraSender = pc.addTrack(trackToSend, sourceStream);
+    cameraSender = pc.addTrack(trackToSend, cameraStream);
 }
 
 function updateMicButtonState() {
@@ -260,6 +276,9 @@ async function ensureMicTrack(startMuted = true) {
     updateMicButtonState();
 
     micTrack.addEventListener('ended', () => {
+        if (cameraStream && cameraStream.getAudioTracks().includes(micTrack)) {
+            cameraStream.removeTrack(micTrack);
+        }
         micTrack = null;
         micSender = null;
         updateMicButtonState();

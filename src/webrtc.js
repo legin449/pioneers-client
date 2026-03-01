@@ -84,12 +84,7 @@ function initListenersPeerConn(){
     pc.ontrack = ({ streams: [stream] }) => {
         logger("something happend with streams")
         videoManager.addStream(stream, stream.id)
-        syncRemoteStreamAvatar(stream)
-        stream.addEventListener('addtrack', () => {
-            syncRemoteStreamAvatar(stream)
-        });
         stream.addEventListener('removetrack', () => {
-            syncRemoteStreamAvatar(stream)
             const hasLiveTracks = stream.getTracks().some(track => track.readyState === 'live');
             if (!hasLiveTracks) {
                 videoManager.removeStream(stream.id);

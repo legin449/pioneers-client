@@ -115,11 +115,9 @@ async function processOffer(caller, offerData) {
         buttons.hidden = false;
         callButton2.hidden = true;
         activeCall = true;
-        syncLocalAvatarTile();
         logger("Offer обработан успешно");
     } catch (error) {
         console.error("Ошибка при обработке offer:", error);
         activeCall = false;
-        syncLocalAvatarTile();
     }
 }

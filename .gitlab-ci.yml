@@ -41,10 +41,10 @@ publish:
         echo "Релиз $RELEASE_TAG уже существует, удаляю..."
         glab release delete "$RELEASE_TAG" --yes
       fi
-    - > 
-      glab release create "$RELEASE_TAG" "./$PACKAGE_NAME"
-        --ref "$CI_COMMIT_SHA"
-        --name "Релиз $CI_COMMIT_REF_NAME"
-        --notes "Билд из ветки $CI_COMMIT_REF_NAME"
-        --use-package-registry
+    - |
+      glab release create "$RELEASE_TAG" "./$PACKAGE_NAME" \
+        --ref "$CI_COMMIT_SHA" \
+        --name "Релиз $CI_COMMIT_REF_NAME" \
+        --notes "Билд из ветки $CI_COMMIT_REF_NAME" \
+        --use-package-registry \
         --package-name "$CI_PROJECT_NAME"

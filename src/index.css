@@ -1154,12 +1154,42 @@ video[hidden] {
   min-width: 88px;
 }
 
+.stream-settings {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.stream-setting-input {
+  width: 78px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(238, 106, 89, 0.4);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-light);
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.stream-setting-input:focus {
+  outline: none;
+  border-color: rgba(238, 106, 89, 0.95);
+}
+
+.stream-setting-input::placeholder {
+  color: rgba(236, 230, 205, 0.6);
+}
+
 @media (max-width: 768px) {
   .video-panel > #buttons {
     width: calc(100% - 20px);
     justify-content: center;
     flex-wrap: wrap;
     bottom: 10px;
+  }
+
+  .stream-setting-input {
+    width: 70px;
   }
 }
 

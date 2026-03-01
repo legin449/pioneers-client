@@ -66,6 +66,11 @@
             <div class="video-panel" id="video-panel">
               <div id="video-container" class="container-video"></div>
               <div id="buttons" class="buttons" hidden>
+                <div class="stream-settings" aria-label="Screen share settings">
+                  <input id="streamWidth" class="stream-setting-input" type="number" min="1" step="1" placeholder="W 2560" aria-label="Screen share width">
+                  <input id="streamHeight" class="stream-setting-input" type="number" min="1" step="1" placeholder="H 1440" aria-label="Screen share height">
+                  <input id="streamFps" class="stream-setting-input" type="number" min="1" step="1" placeholder="FPS 120" aria-label="Screen share frame rate">
+                </div>
                 <button id="streamButton" class="button icon-button" title="Start screen share" aria-label="Screen share">🖥️</button>
                 <button id="camera" class="button icon-button" title="Turn camera on" aria-label="Camera">📹</button>
                 <button id="mic" class="button icon-button" title="Unmute microphone" aria-label="Microphone">🎤</button>

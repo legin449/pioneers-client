@@ -221,6 +221,37 @@ function updateStreamButtonState() {
     streamButton.title = sharing ? 'Stop screen share' : 'Start screen share';
 }
 
+const DEFAULT_SCREEN_SHARE_SETTINGS = {
+    width: 2560,
+    height: 1440,
+    fps: 120
+}
+
+function readPositiveNumber(input, fallback) {
+    if (!input || input.value.trim() === '') {
+        return fallback
+    }
+
+    const parsed = Number(input.value)
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+        return fallback
+    }
+
+    return Math.round(parsed)
+}
+
+function getScreenShareSettings() {
+    const width = readPositiveNumber(streamWidthInput, DEFAULT_SCREEN_SHARE_SETTINGS.width)
+    const height = readPositiveNumber(streamHeightInput, DEFAULT_SCREEN_SHARE_SETTINGS.height)
+    const fps = readPositiveNumber(streamFpsInput, DEFAULT_SCREEN_SHARE_SETTINGS.fps)
+
+    return {
+        width,
+        height,
+        fps
+    }
+}
+
 async function ensureMicTrack(startMuted = true) {
     if (micTrack && micTrack.readyState === 'live') {
         if (startMuted) {
@@ -366,12 +397,13 @@ streamButton.addEventListener('click', async () => {
         displaySender = null
         updateStreamButtonState()
     }else{
+        const settings = getScreenShareSettings()
         navigator.mediaDevices.getDisplayMedia({
     audio: false,
     video: {
-      width: 2560,
-      height: 1440,
-      frameRate: {ideal: 120}
+      width: settings.width,
+      height: settings.height,
+      frameRate: {ideal: settings.fps}
     }
   }).then(displayStream => {
     videoManager.addStream(displayStream, "displayVideo")

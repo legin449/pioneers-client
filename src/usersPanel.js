@@ -86,6 +86,9 @@ function renderUsersList() {
         item.addEventListener('click', () => {
             Callee = user.username;
             renderUsersList();
+            if (typeof onCalleeSelected === 'function') {
+                onCalleeSelected(user.username);
+            }
             logger(user.username);
         });
 

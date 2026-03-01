@@ -168,24 +168,6 @@ function changeDegradation(){
     }
 }
 
-fullscreenButton.addEventListener("click", () =>{
-    if (leftPanel.hidden){
-        leftPanel.hidden = false
-        messenger.hidden = false
-        //--template-rows: auto 80% auto
-        root.style.setProperty('--template-rows', 'auto 80% auto')
-        hoverMenu.className = "not-hover-menu"
-        document.exitFullscreen()
-    }else{
-        document.documentElement.requestFullscreen()
-        videoContainer.width = false
-        messenger.hidden = true
-        leftPanel.hidden = true
-        hoverMenu.className = "hover-menu"
-        root.style.setProperty('--template-rows', 'auto auto auto')
-    }
-})
-
 function toggleCam(){
     haveAudio = false
     haveVideo = false

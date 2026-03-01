@@ -1,325 +1,290 @@
-// videoManager.js (добавьте этот класс или дополните существующий VideoStreamManager)
-
 class VideoStreamManager {
     constructor(containerId) {
-    this.container = document.getElementById(containerId);
-    this.streams = new Map();
-    this.videoElements = new Map();
-    this.layoutMode = 'grid';
-    this.mainVideoId = null;
-    this.videoClickHandler = this.handleVideoClick.bind(this);
-    
-    // Добавляем обработчик изменения размера окна
-    window.addEventListener('resize', this.handleResize.bind(this));
+        this.container = document.getElementById(containerId);
+        this.streams = new Map();
+        this.videoElements = new Map();
+        this.tileElements = new Map();
+        this.layoutMode = 'grid';
+        this.mainVideoId = null;
+
+        this.videoClickHandler = this.handleVideoClick.bind(this);
+        this.resizeHandler = this.handleResize.bind(this);
+        this.fullscreenChangeHandler = this.handleDocumentFullscreenChange.bind(this);
+
+        window.addEventListener('resize', this.resizeHandler);
+        document.addEventListener('fullscreenchange', this.fullscreenChangeHandler);
     }
 
     destroy() {
-    window.removeEventListener('resize', this.handleResize.bind(this));
-    this.removeAllStreams();
+        window.removeEventListener('resize', this.resizeHandler);
+        document.removeEventListener('fullscreenchange', this.fullscreenChangeHandler);
+        this.removeAllStreams();
     }
-    
-    handleResize() {
-    if (this.layoutMode === 'pip' && this.mainVideoId) {
-        const thumbnailsContainer = this.container.querySelector('.thumbnails-container');
-        if (thumbnailsContainer) {
-            const thumbnails = thumbnailsContainer.children;
-            const thumbnailCount = thumbnails.length;
-            
-            if (thumbnailCount > 0) {
-                const containerWidth = thumbnailsContainer.offsetWidth;
-                const gap = 8;
-                const gapsWidth = (thumbnailCount - 1) * gap;
-                
-                // Рассчитываем оптимальный размер
-                let optimalWidth = Math.min(
-                    200,
-                    (containerWidth - gapsWidth) / Math.min(thumbnailCount, 4)
-                );
-                
-                // Обновляем размеры
-                Array.from(thumbnails).forEach(wrapper => {
-                    wrapper.style.width = `${optimalWidth}px`;
-                    wrapper.style.height = `${optimalWidth / (16/9)}px`;
-                });
-            }
-        }
-    }
-    }
-    /**
-     * Добавляет MediaStream в контейнер
-     * @param {MediaStream} stream - медиапоток
-     * @param {string} streamId - уникальный идентификатор потока
-     * @param {Object} options - дополнительные опции
-     */
+
     addStream(stream, streamId, options = {}) {
         if (this.videoElements.has(streamId)) {
-            console.warn(`Stream with id ${streamId} already exists. Use updateStream or removeStream first.`);
+            console.warn(`Stream with id ${streamId} already exists.`);
             return null;
         }
+
+        const tile = document.createElement('div');
+        tile.className = 'video-tile';
+        tile.dataset.streamId = streamId;
 
         const videoElement = document.createElement('video');
         videoElement.id = `stream-${streamId}`;
         videoElement.className = 'resizable-container';
         videoElement.autoplay = true;
         videoElement.playsInline = true;
-        
+
         if (options.muted) videoElement.muted = true;
         if (options.controls) videoElement.controls = true;
-        
+
         videoElement.srcObject = stream;
-        
-        // Добавляем обработчик клика для переключения режима отображения
         videoElement.addEventListener('click', this.videoClickHandler);
-        
-        this.container.appendChild(videoElement);
-        
-        this.videoElements.set(streamId, videoElement);
+
+        const fullscreenButton = document.createElement('button');
+        fullscreenButton.type = 'button';
+        fullscreenButton.className = 'video-fs-btn';
+        fullscreenButton.title = 'Fullscreen';
+        fullscreenButton.textContent = '⛶';
+        fullscreenButton.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            await this.openFullscreen(streamId);
+        });
+
+        tile.appendChild(videoElement);
+        tile.appendChild(fullscreenButton);
+
         this.streams.set(streamId, stream);
-        
-        videoElement.play().catch(e => console.warn('Autoplay failed:', e));
-        
-        this.updateGridLayout();
-        
+        this.videoElements.set(streamId, videoElement);
+        this.tileElements.set(streamId, tile);
+
+        videoElement.play().catch((error) => {
+            console.warn('Autoplay failed:', error);
+        });
+
+        if (this.layoutMode === 'fullscreen') {
+            this.enterFullscreenMode(this.mainVideoId || streamId);
+        } else if (this.layoutMode === 'pip') {
+            this.enterPipMode(this.mainVideoId || streamId);
+        } else {
+            this.container.appendChild(tile);
+            this.updateGridLayout();
+        }
+
         return videoElement;
     }
 
-    /**
-     * Обработчик клика по видео
-     */
+    async openFullscreen(streamId) {
+        if (!this.tileElements.has(streamId)) return;
+
+        this.mainVideoId = streamId;
+
+        if (document.fullscreenElement) {
+            this.enterFullscreenMode(streamId);
+            return;
+        }
+
+        try {
+            await document.documentElement.requestFullscreen();
+            this.enterFullscreenMode(streamId);
+        } catch (error) {
+            console.error('Failed to enter fullscreen:', error);
+        }
+    }
+
+    handleResize() {
+        if (this.layoutMode === 'pip' && this.mainVideoId) {
+            this.enterPipMode(this.mainVideoId);
+        }
+
+        if (this.layoutMode === 'fullscreen' && this.mainVideoId) {
+            this.enterFullscreenMode(this.mainVideoId);
+        }
+    }
+
+    handleDocumentFullscreenChange() {
+        if (!document.fullscreenElement && this.layoutMode === 'fullscreen') {
+            this.exitFullscreenMode();
+            return;
+        }
+
+        if (document.fullscreenElement && this.layoutMode !== 'fullscreen' && this.mainVideoId) {
+            this.enterFullscreenMode(this.mainVideoId);
+        }
+    }
+
     handleVideoClick(event) {
         const videoElement = event.currentTarget;
         const streamId = videoElement.id.replace('stream-', '');
-        
-        // Если это основное видео в режиме PIP и кликнули на него - возвращаем сетку
+
+        if (this.layoutMode === 'fullscreen') {
+            if (streamId !== this.mainVideoId) {
+                this.enterFullscreenMode(streamId);
+            }
+            return;
+        }
+
         if (this.layoutMode === 'pip' && this.mainVideoId === streamId) {
             this.exitPipMode();
-        } 
-        // Иначе переключаемся в режим PIP с этим видео как основным
-        else {
+        } else {
             this.enterPipMode(streamId);
         }
     }
 
-    /**
-     * Переключение в режим с основным видео
-     * @param {string} mainStreamId - ID потока, который станет основным
-     */
-    /**
- * Переключение в режим с основным видео
- * @param {string} mainStreamId - ID потока, который станет основным
- */
-/**
- * Переключение в режим с основным видео
- * @param {string} mainStreamId - ID потока, который станет основным
- */
-/**
- * Переключение в режим с основным видео
- * @param {string} mainStreamId - ID потока, который станет основным
- */
-enterPipMode(mainStreamId) {
-    if (!this.videoElements.has(mainStreamId)) {
-        console.warn(`Stream ${mainStreamId} not found`);
-        return;
+    enterPipMode(mainStreamId) {
+        if (!this.tileElements.has(mainStreamId)) {
+            console.warn(`Stream ${mainStreamId} not found`);
+            return;
+        }
+
+        this.layoutMode = 'pip';
+        this.mainVideoId = mainStreamId;
+        this.renderFocusLayout(mainStreamId, false);
     }
 
-    this.layoutMode = 'pip';
-    this.mainVideoId = mainStreamId;
-    
-    // Получаем все видео элементы
-    const allVideos = Array.from(this.videoElements.values());
-    const thumbnailCount = allVideos.length - 1;
-    
-    // Очищаем контейнер
-    while (this.container.firstChild) {
-        this.container.removeChild(this.container.firstChild);
+    exitPipMode() {
+        if (this.layoutMode !== 'pip') return;
+
+        this.layoutMode = 'grid';
+        this.mainVideoId = null;
+        this.restoreGridLayout();
     }
-    
-    // Настраиваем основной контейнер
-    this.container.style.display = 'flex';
-    this.container.style.flexDirection = 'column';
-    this.container.style.gap = '10px';
-    this.container.style.height = '100%';
-    this.container.style.padding = '5px';
-    
-    // Создаем контейнер для основного видео
-    const mainVideoContainer = document.createElement('div');
-    mainVideoContainer.className = 'main-video-container';
-    mainVideoContainer.style.width = '100%';
-    mainVideoContainer.style.display = 'flex';
-    mainVideoContainer.style.justifyContent = 'center';
-    mainVideoContainer.style.alignItems = 'center';
-    mainVideoContainer.style.backgroundColor = '#2a2f45';
-    
-    // Высота основного контейнера зависит от наличия миниатюр
-    if (thumbnailCount > 0) {
-        mainVideoContainer.style.height = 'calc(70% - 5px)';
-    } else {
-        mainVideoContainer.style.height = '100%';
+
+    enterFullscreenMode(mainStreamId = null) {
+        if (this.tileElements.size === 0) return;
+
+        const targetId = mainStreamId || this.mainVideoId || Array.from(this.tileElements.keys())[0];
+        if (!this.tileElements.has(targetId)) {
+            console.warn(`Stream ${targetId} not found`);
+            return;
+        }
+
+        this.layoutMode = 'fullscreen';
+        this.mainVideoId = targetId;
+        this.renderFocusLayout(targetId, true);
     }
-    
-    // Создаем контейнер для миниатюр
-    let thumbnailsContainer = null;
-    if (thumbnailCount > 0) {
-        thumbnailsContainer = document.createElement('div');
-        thumbnailsContainer.className = 'thumbnails-container';
-        thumbnailsContainer.style.width = '100%';
-        thumbnailsContainer.style.height = 'calc(30% - 5px)';
-        thumbnailsContainer.style.display = 'flex';
-        thumbnailsContainer.style.flexDirection = 'column';
-        thumbnailsContainer.style.justifyContent = 'center';
-        thumbnailsContainer.style.alignItems = 'center';
-        thumbnailsContainer.style.backgroundColor = 'rgba(0, 0, 0, 0.2)';
-        thumbnailsContainer.style.borderRadius = '8px';
-        thumbnailsContainer.style.overflow = 'hidden';
-        thumbnailsContainer.style.padding = '10px';
-        
-        // Внутренний контейнер для ряда миниатюр
+
+    exitFullscreenMode() {
+        if (this.layoutMode !== 'fullscreen') return;
+
+        this.layoutMode = 'grid';
+        this.mainVideoId = null;
+        this.restoreGridLayout();
+    }
+
+    renderFocusLayout(mainStreamId, isFullscreen) {
+        this.clearContainer();
+        this.container.classList.add('video-focus-mode');
+        this.container.classList.toggle('video-container-fullscreen', isFullscreen);
+
+        const mainContainer = document.createElement('div');
+        mainContainer.className = 'main-video-container';
+
+        const thumbnailsContainer = document.createElement('div');
+        thumbnailsContainer.className = `thumbnails-container ${isFullscreen ? 'fullscreen-thumbnails-dock' : ''}`.trim();
+
         const thumbnailsRow = document.createElement('div');
         thumbnailsRow.className = 'thumbnails-row';
-        thumbnailsRow.style.display = 'flex';
-        thumbnailsRow.style.flexDirection = 'row';
-        thumbnailsRow.style.flexWrap = 'wrap';
-        thumbnailsRow.style.justifyContent = 'center';
-        thumbnailsRow.style.alignItems = 'center';
-        thumbnailsRow.style.gap = '12px';
-        thumbnailsRow.style.width = '100%';
-        thumbnailsRow.style.maxWidth = '100%';
-        
-        // Добавляем видео в контейнер миниатюр
-        allVideos.forEach(video => {
-            const streamId = video.id.replace('stream-', '');
-            
-            // Сбрасываем предыдущие стили
+
+        Array.from(this.tileElements.entries()).forEach(([streamId, tile]) => {
+            this.resetTileStyles(tile);
+
+            if (streamId === mainStreamId) {
+                tile.classList.add('main-video-tile');
+                mainContainer.appendChild(tile);
+                return;
+            }
+
+            tile.classList.add('thumbnail-tile');
+            tile.onclick = (event) => {
+                if (event.target.closest('.video-fs-btn')) return;
+                if (this.layoutMode === 'fullscreen') {
+                    this.enterFullscreenMode(streamId);
+                } else {
+                    this.enterPipMode(streamId);
+                }
+            };
+
+            thumbnailsRow.appendChild(tile);
+        });
+
+        if (isFullscreen) {
+            const exitButton = document.createElement('button');
+            exitButton.type = 'button';
+            exitButton.className = 'fullscreen-exit-btn';
+            exitButton.textContent = 'Выход из fullscreen';
+            exitButton.addEventListener('click', async (event) => {
+                event.stopPropagation();
+                if (document.fullscreenElement) {
+                    await document.exitFullscreen();
+                } else {
+                    this.exitFullscreenMode();
+                }
+            });
+            mainContainer.appendChild(exitButton);
+        }
+
+        this.container.appendChild(mainContainer);
+
+        if (thumbnailsRow.childElementCount > 0) {
+            thumbnailsContainer.appendChild(thumbnailsRow);
+            this.container.appendChild(thumbnailsContainer);
+        }
+    }
+
+    resetTileStyles(tile) {
+        tile.className = 'video-tile';
+        tile.onclick = null;
+
+        const video = tile.querySelector('video');
+        if (video) {
+            video.className = 'resizable-container';
             video.style.width = '';
             video.style.height = '';
-            video.style.objectFit = '';
             video.style.maxWidth = '';
             video.style.maxHeight = '';
-            video.style.position = 'relative';
-            
-            if (streamId === mainStreamId) {
-                // Основное видео
-                video.style.maxWidth = '100%';
-                video.style.maxHeight = '100%';
-                video.style.width = 'auto';
-                video.style.height = 'auto';
-                video.style.objectFit = 'contain';
-                mainVideoContainer.appendChild(video);
-            } else {
-                // Миниатюры - создаем обертку
-                const thumbnailWrapper = document.createElement('div');
-                thumbnailWrapper.className = 'thumbnail-wrapper';
-                thumbnailWrapper.style.flex = '0 0 auto';
-                thumbnailWrapper.style.position = 'relative';
-                thumbnailWrapper.style.backgroundColor = '#2a2f45';
-                thumbnailWrapper.style.borderRadius = '6px';
-                thumbnailWrapper.style.overflow = 'hidden';
-                thumbnailWrapper.style.cursor = 'pointer';
-                thumbnailWrapper.style.transition = 'all 0.2s ease';
-                thumbnailWrapper.style.border = '2px solid transparent';
-                
-                // Рассчитываем размер миниатюры
-                const baseSize = 160; // Фиксированный базовый размер
-                const aspectRatio = 16/9;
-                thumbnailWrapper.style.width = `${baseSize}px`;
-                thumbnailWrapper.style.height = `${baseSize / aspectRatio}px`;
-                
-                // Добавляем видео в обертку
-                video.style.width = '100%';
-                video.style.height = '100%';
-                video.style.objectFit = 'cover';
-                video.style.position = 'absolute';
-                video.style.top = '0';
-                video.style.left = '0';
-                
-                thumbnailWrapper.appendChild(video);
-                
-                // Добавляем обработчик для клика по обертке
-                thumbnailWrapper.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    this.enterPipMode(streamId);
-                });
-                
-                thumbnailsRow.appendChild(thumbnailWrapper);
-            }
-        });
-        
-        thumbnailsContainer.appendChild(thumbnailsRow);
-    }
-    
-    // Добавляем контейнеры в основной контейнер
-    this.container.appendChild(mainVideoContainer);
-    if (thumbnailsContainer) {
-        this.container.appendChild(thumbnailsContainer);
-    }
-    
-    // Добавляем CSS классы для стилизации
-    this.container.style.transition = 'all 0.3s ease';
-}
-
-/**
- * Выход из режима с основным видео, возврат к сетке
- */
-exitPipMode() {
-    this.layoutMode = 'grid';
-    this.mainVideoId = null;
-    
-    // Сохраняем все видео элементы
-    const allVideos = Array.from(this.videoElements.values());
-    
-    // Очищаем контейнер
-    while (this.container.firstChild) {
-        this.container.removeChild(this.container.firstChild);
-    }
-    
-    // Возвращаем все видео обратно в сетку
-    allVideos.forEach(video => {
-        // Сбрасываем все inline-стили
-        video.style.width = '';
-        video.style.height = '';
-        video.style.maxWidth = '';
-        video.style.maxHeight = '';
-        video.style.objectFit = '';
-        video.style.position = '';
-        video.style.top = '';
-        video.style.left = '';
-        
-        // Удаляем из родительской обертки если есть
-        if (video.parentElement && 
-            (video.parentElement.classList.contains('thumbnail-wrapper') || 
-             video.parentElement.classList.contains('thumbnails-row'))) {
-            video.parentElement.removeEventListener('click', video.parentElement.clickHandler);
-            video.parentElement.remove();
+            video.style.objectFit = '';
+            video.style.position = '';
+            video.style.top = '';
+            video.style.left = '';
         }
-        
-        // Добавляем видео обратно в контейнер
-        this.container.appendChild(video);
-    });
-    
-    // Обновляем сетку
-    this.updateGridLayout();
-}
+    }
 
-    /**
-     * Обновляет grid layout в зависимости от количества потоков
-     */
+    clearContainer() {
+        while (this.container.firstChild) {
+            this.container.removeChild(this.container.firstChild);
+        }
+    }
+
+    restoreGridLayout() {
+        this.clearContainer();
+        this.container.classList.remove('video-focus-mode');
+        this.container.classList.remove('video-container-fullscreen');
+
+        this.tileElements.forEach((tile) => {
+            this.resetTileStyles(tile);
+            this.container.appendChild(tile);
+        });
+
+        this.updateGridLayout();
+    }
+
     updateGridLayout() {
-        const count = this.videoElements.size;
-        
+        const count = this.tileElements.size;
+
         if (count === 0) {
             this.container.style.display = 'none';
+            this.container.classList.remove('video-focus-mode');
+            this.container.classList.remove('video-container-fullscreen');
             return;
         }
-        
-        // Если мы в режиме PIP, не меняем layout
-        if (this.layoutMode === 'pip') {
-            return;
-        }
-        
+
+        if (this.layoutMode !== 'grid') return;
+
         this.container.style.display = 'grid';
-        this.container.style.flexDirection = '';
-        
-        // Настраиваем grid в зависимости от количества видео
+
         if (count === 1) {
             this.container.style.gridTemplateColumns = '1fr';
             this.container.style.gridTemplateRows = '1fr';
@@ -338,56 +303,55 @@ exitPipMode() {
         }
     }
 
-    /**
-     * Удаляет поток из контейнера
-     * @param {string} streamId 
-     */
     removeStream(streamId) {
         const videoElement = this.videoElements.get(streamId);
-        if (!videoElement) return false;
-        
-        // Если удаляем основное видео в PIP режиме, выходим из PIP
-        if (this.layoutMode === 'pip' && this.mainVideoId === streamId) {
-            this.exitPipMode();
-        }
-        
-        // Удаляем обработчик события
+        const tile = this.tileElements.get(streamId);
+        if (!videoElement || !tile) return false;
+
         videoElement.removeEventListener('click', this.videoClickHandler);
-        
+
         const stream = this.streams.get(streamId);
         if (stream) {
-            stream.getTracks().forEach(track => track.stop());
+            stream.getTracks().forEach((track) => track.stop());
         }
-        
+
         videoElement.srcObject = null;
-        videoElement.remove();
-        
+        tile.remove();
+
         this.videoElements.delete(streamId);
+        this.tileElements.delete(streamId);
         this.streams.delete(streamId);
-        
-        // Если в PIP режиме и основное видео удалили, выбираем новое основное
-        if (this.layoutMode === 'pip' && this.videoElements.size > 0) {
-            const firstVideoId = Array.from(this.videoElements.keys())[0];
-            this.enterPipMode(firstVideoId);
+
+        if (this.tileElements.size === 0) {
+            this.layoutMode = 'grid';
+            this.mainVideoId = null;
+            this.updateGridLayout();
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+            }
+            return true;
+        }
+
+        if (this.mainVideoId === streamId) {
+            this.mainVideoId = Array.from(this.tileElements.keys())[0] || null;
+        }
+
+        if (this.layoutMode === 'fullscreen' && this.mainVideoId) {
+            this.enterFullscreenMode(this.mainVideoId);
+        } else if (this.layoutMode === 'pip' && this.mainVideoId) {
+            this.enterPipMode(this.mainVideoId);
         } else {
             this.updateGridLayout();
         }
-        
+
         return true;
     }
 
-    /**
-     * Удаляет все потоки
-     */
     removeAllStreams() {
-        // Сбрасываем режим отображения
         this.layoutMode = 'grid';
         this.mainVideoId = null;
-        
+
         const streamIds = Array.from(this.videoElements.keys());
-        streamIds.forEach(id => this.removeStream(id));
+        streamIds.forEach((id) => this.removeStream(id));
     }
-
-    // ... остальные методы остаются без изменений
 }
-

@@ -41,29 +41,32 @@
   "build": {
     "appId": "ru.zloilegin.pioneers-client",
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "build"
     },
-
     "mac": {
       "target": [
         "dmg"
       ]
     },
-
     "linux": {
-      "category": "Utility",
+      "category": "Network",
+      "icon": "icons",
       "target": [
         {
           "target": "pacman",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "AppImage",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
-
     "pacman": {
       "depends": []
     }

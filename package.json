@@ -1,19 +1,11 @@
 {
-  "name": "electroneers-pioneers",
-  "productName": "electroneers-pioneers",
+  "name": "pioneers-client",
+  "productName": "pioneers-client",
   "version": "1.0.0",
-  "description": "Pioneers functionality with Electroneers UI",
+  "homepage": "https://git.himozzza.ru/zloilegin/pioneers-client",
+  "description": "My Electron application description",
   "main": "src/index.js",
   "private": true,
-  "scripts": {
-    "start": "electron-forge start",
-    "dist:mac": "electron-builder --mac dmg --publish=never",
-    "dist:linux": "electron-builder --linux AppImage --publish=never",
-    "package": "electron-forge package",
-    "make": "electron-forge make",
-    "publish": "electron-forge publish",
-    "lint": "echo \"No linting configured\""
-  },
   "keywords": [],
   "author": {
     "name": "Oleg Ilin",
@@ -36,20 +28,44 @@
     "electron": "40.4.1",
     "electron-builder": "^26.8.1"
   },
+  "scripts": {
+    "start": "electron-forge start",
+    "dist:mac": "electron-builder --mac dmg --publish=never",
+    "dist:appimage": "electron-builder --linux AppImage --publish=never",
+    "dist:archlinux": "electron-builder --linux pacman --publish=never",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "publish": "electron-forge publish",
+    "lint": "echo \"No linting configured\""
+  },
   "build": {
-    "appId": "com.electroneers.pioneers",
-    "linux": {
-      "target": [
-        "AppImage"
-      ]
+    "appId": "ru.zloilegin.pioneers-client",
+    "directories": {
+      "output": "dist"
     },
+
     "mac": {
       "target": [
         "dmg"
       ]
     },
-    "directories": {
-      "output": "dist"
+
+    "linux": {
+      "category": "Utility",
+      "target": [
+        {
+          "target": "pacman",
+          "arch": ["x64"]
+        },
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ]
+    },
+
+    "pacman": {
+      "depends": []
     }
   }
 }

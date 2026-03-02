@@ -96,9 +96,17 @@ async function processOffer(caller, offerData) {
     if (!pc) {
         pc = new RTCPeerConnection({
             iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' }
-            ]
-        });
+                { urls: [
+                        "turn:81.23.153.140:3478?transport=udp", // Приоритет UDP
+                        "turn:81.23.153.140:3478?transport=tcp", // Запасной TCP
+                        "turns:81.23.153.140:5349?transport=tcp" // Зашифрованный TLS (рекомендуется)
+                        ],
+                        username: "your-username",
+                        credential: "your-password"
+                        }
+                        ],
+                        iceCandidatePoolSize: 10 // Опционально: размер пула ICE-кандидатов
+    });
         initListenersPeerConn();
     }
     

@@ -1,8 +1,8 @@
 {
-  "name": "pioneers-client",
-  "productName": "pioneers-client",
+  "name": "electroneers-pioneers",
+  "productName": "electroneers-pioneers",
   "version": "1.0.0",
-  "description": "My Electron application description",
+  "description": "Pioneers functionality with Electroneers UI",
   "main": "src/index.js",
   "private": true,
   "scripts": {
@@ -37,7 +37,7 @@
     "electron-builder": "^26.8.1"
   },
   "build": {
-    "appId": "com.your.appid",
+    "appId": "com.electroneers.pioneers",
     "linux": {
       "target": [
         "AppImage"

@@ -1,100 +1,125 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Electroneers - Pioneers</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Electroneers Pioneers</title>
     <link rel="stylesheet" href="index.css" />
   </head>
   <body>
-    <!-- Логин панель (изначально видима) -->
-    <div id="login-panel-container" class="login-container">
-      <div id="login-panel">
-        <input id="username" type="text" placeholder="Username">
-        <input id="password" type="password" placeholder="Password">
-        <button id="login" class="button">Login</button>
-      </div>
-    </div>
-    
-    <!-- Основное приложение (изначально скрыто) -->
-     <!-- Плашка входящего вызова -->
-      <div id="incoming-call-container" class="incoming-call-container hidden">
-        <div class="incoming-call-panel">
-          <div class="incoming-call-header">
-            <span class="incoming-call-icon">📞</span>
-            <span class="incoming-call-title">Входящий вызов</span>
+    <div id="incoming-call-container" class="incoming-call-container hidden">
+      <div class="incoming-call-panel">
+        <div class="incoming-call-header">
+          <span class="incoming-call-icon">📞</span>
+          <span class="incoming-call-title">Incoming call</span>
+        </div>
+        <div class="incoming-call-content">
+          <div class="incoming-caller-info">
+            <div class="caller-avatar">👤</div>
+            <div class="caller-details">
+              <span class="caller-name" id="incoming-caller-name">Unknown</span>
+              <span class="caller-status">wants to connect</span>
+            </div>
           </div>
-          <div class="incoming-call-content">
-            <div class="incoming-caller-info">
-              <div class="caller-avatar">👤</div>
-              <div class="caller-details">
-                <span class="caller-name" id="incoming-caller-name">Неизвестный</span>
-                <span class="caller-status">хочет подключиться к звонку</span>
-              </div>
-            </div>
-            <div class="incoming-call-actions">
-              <button id="accept-call" class="call-action accept">
-                <span class="action-icon">✓</span>
-                Принять
-              </button>
-              <button id="reject-call" class="call-action reject">
-                <span class="action-icon">✗</span>
-                Отклонить
-              </button>
-            </div>
+          <div class="incoming-call-actions">
+            <button id="accept-call" class="call-action accept">
+              <span class="action-icon">✓</span>
+              Accept
+            </button>
+            <button id="reject-call" class="call-action reject">
+              <span class="action-icon">✗</span>
+              Reject
+            </button>
           </div>
         </div>
       </div>
-    <div id="App" class="hidden">
-        <div class="main-window">
-          <div class="left-panel" id="left-panel">
-            <div class="sidebar-header">
-              <div class="sidebar-title">Pioneers</div>
-              <div id="welcome" class="sidebar-user">Guest</div>
-            </div>
-            <input type="text" id="user-search" placeholder="Search users">
-            <p class="sidebar-section-label">ONLINE</p>
-            <ul id="user-list" class="selectable-list"></ul>
-            <input type="text" id="callTo" placeholder="CallTo" class="hidden">
+    </div>
+
+    <div id="login-panel" class="login-container">
+      <div class="login-box">
+        <h1>Electroneers</h1>
+        <div class="form-group">
+          <input type="text" id="username" placeholder="Username" required />
+        </div>
+        <div class="form-group">
+          <input type="password" id="password" placeholder="Password" required />
+        </div>
+        <button id="login" type="button">Login</button>
+      </div>
+    </div>
+
+    <div id="App" hidden>
+      <div id="main-container" class="active">
+        <aside class="sidebar">
+          <div class="server-list">
+            <div class="server-icon active">E</div>
+            <div class="server-icon">P</div>
+            <div class="server-icon">C</div>
           </div>
-          
-          <div class="right-panel">
-            <div id="call-button" class="call-button">
-              <div class="flexible" id="hover-menu">
-                <button id="call" class="button icon-button" title="Start call" aria-label="Start call">📞</button>
+        </aside>
+
+        <div class="channels-panel" id="left-panel">
+          <div class="panel-header">
+            <h3>Electroneers</h3>
+            <div id="welcome" class="sidebar-user">Guest</div>
+          </div>
+
+          <div class="friends-header">
+            <h3>Friends</h3>
+            <div id="call-button" class="call-controls">
+              <div id="hover-menu">
+              <button id="call" class="call-btn" title="Start call">📞</button>
               </div>
             </div>
+          </div>
+
+          <div class="friends-list-wrap">
+            <input type="text" id="user-search" class="friends-search" placeholder="Search users" />
+            <ul id="user-list" class="friends-list selectable-list"></ul>
+          </div>
+          <input id="callTo" type="text" hidden />
+        </div>
+
+        <main class="content">
+          <div class="video-panel-container">
+            <div class="video-panel-header">
+              <h3>Video Call</h3>
+            </div>
+
             <div class="video-panel" id="video-panel">
-              <div id="video-container" class="container-video"></div>
-              <div id="buttons" class="buttons" hidden>
+              <div id="video-container" class="video-grid container-video"></div>
+
+              <div id="buttons" hidden>
                 <div class="stream-settings" aria-label="Screen share settings">
-                  <input id="streamWidth" class="stream-setting-input" type="number" min="1" step="1" placeholder="W 2560" aria-label="Screen share width">
-                  <input id="streamHeight" class="stream-setting-input" type="number" min="1" step="1" placeholder="H 1440" aria-label="Screen share height">
-                  <input id="streamFps" class="stream-setting-input" type="number" min="1" step="1" placeholder="FPS 120" aria-label="Screen share frame rate">
+                  <input id="streamWidth" class="stream-setting-input" type="number" min="1" step="1" placeholder="W 2560" aria-label="Screen share width" />
+                  <input id="streamHeight" class="stream-setting-input" type="number" min="1" step="1" placeholder="H 1440" aria-label="Screen share height" />
+                  <input id="streamFps" class="stream-setting-input" type="number" min="1" step="1" placeholder="FPS 120" aria-label="Screen share frame rate" />
                 </div>
-                <button id="streamButton" class="button icon-button" title="Start screen share" aria-label="Screen share">🖥️</button>
-                <button id="camera" class="button icon-button" title="Turn camera on" aria-label="Camera">📹</button>
-                <button id="mic" class="button icon-button" title="Unmute microphone" aria-label="Microphone">🎤</button>
-                <button id="endCall" class="button icon-button danger-button" title="End call" aria-label="End call">📴</button>
-              </div>
-            </div>
-            
-            <div id="messenger">
-              <div class="chat-header">
-                <div id="chat-title" class="chat-title">Выберите собеседника</div>
-                <div id="chat-status" class="chat-status">История чата загрузится здесь</div>
-              </div>
-              <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
-              <div class="messenger">
-                <input id="chat-input" type="text" placeholder="Введите сообщение" disabled>
-                <button id="chat-send" class="button" disabled>Send</button>
+                <button id="streamButton" class="video-control-btn" title="Share Screen">🖥️</button>
+                <button id="camera" class="video-control-btn" title="Toggle Camera">📹</button>
+                <button id="mic" class="video-control-btn" title="Toggle Microphone">🎤</button>
+                <button id="endCall" class="video-control-btn end-call" title="End Call">📴</button>
               </div>
             </div>
           </div>
-        </div>
+
+          <div class="chat-header">
+            <div id="chat-title">Select a friend</div>
+            <div id="chat-status" class="chat-status">Chat history will be shown here</div>
+          </div>
+
+          <div class="chat-messages" id="chat-messages"></div>
+
+          <div id="messenger" class="chat-input">
+            <div class="messenger">
+              <input id="chat-input" type="text" placeholder="Type a message" disabled />
+              <button id="chat-send" class="send-btn" disabled>Send</button>
+            </div>
+          </div>
+        </main>
+      </div>
     </div>
-    
-    <!-- Кнопка для возврата к логину (опционально, для тестирования) -->
-    <button id="logout-button" class="hidden">Logout</button>
+
     <script src="videoManager.js"></script>
     <script src="incoming.js"></script>
     <script src="renderer.js"></script>
@@ -104,34 +129,5 @@
     <script src="mediaControls.js"></script>
     <script src="chat.js"></script>
     <script src="usersPanel.js"></script>
-    
-    <!-- Пример JavaScript для управления скрытием/показом -->
-    <script>
-      // Этот код демонстрирует, как можно управлять видимостью
-      // В реальном приложении эта логика должна быть в ваших JS файлах
-      
-      // Функция для показа основного приложения и скрытия логина
-      window.showApp = function() {
-        document.getElementById('login-panel-container').classList.add('hidden');
-        document.getElementById('App').classList.remove('hidden');
-      };
-      
-      // Функция для показа логина и скрытия приложения
-      window.showLogin = function() {
-        document.getElementById('login-panel-container').classList.remove('hidden');
-        document.getElementById('App').classList.add('hidden');
-      };
-      
-      // Пример обработчика для кнопки логина
-      document.getElementById('login').addEventListener('click', function(e) {
-        e.preventDefault();
-        // Здесь ваша логика аутентификации
-        showApp(); // Показываем основное приложение после успешного логина
-      });
-      
-      // Для тестирования - автоматически показываем приложение через 2 секунды
-      // (закомментируйте в реальном приложении)
-      // setTimeout(showApp, 2000);
-    </script>
   </body>
 </html>

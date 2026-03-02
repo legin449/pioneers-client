@@ -73,6 +73,7 @@ async function connectWS() {
         break;
     case "reject":
         logger("Вызов отклонен пользователем " + jsObject.from);
+        emptyStreams()
         break;
 }
       logger(jsObject.data);

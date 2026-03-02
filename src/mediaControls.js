@@ -410,6 +410,7 @@ streamButton.addEventListener('click', async () => {
     console.log(displayStream)
         displayStream.addEventListener('removetrack', () => {
             videoManager.removeStream("displayVideo");
+            pc.removeTrack(displaySender)
             displaySender = null
             updateStreamButtonState()
         });

@@ -316,7 +316,11 @@ async function startCameraTrack() {
     }
 
     const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
+        video: {
+            width: 1920,
+            height: 1080,
+            frameRate: {ideal: 60}
+        },
         audio: false
     });
 

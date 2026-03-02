@@ -82,7 +82,7 @@ const createSecondaryWindow = () => {
   secondary.loadFile(path.join(__dirname, 'index.html'));
   secondary.setMenu(null)
   // Open the DevTools.
-  secondary.webContents.openDevTools();
+  // secondary.webContents.openDevTools();
 };
 
 // This method will be called when Electron has finished

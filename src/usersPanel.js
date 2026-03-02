@@ -1,6 +1,12 @@
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
 
+function updateCallButtonAvailability() {
+    if (!callButton) return;
+    const hasCallee = typeof Callee === 'string' && Callee.trim() !== '';
+    callButton.disabled = !hasCallee;
+}
+
 if (userSearchInput) {
     userSearchInput.addEventListener('input', () => {
         renderUsersList();
@@ -47,6 +53,14 @@ function normalizeUsers(data) {
 }
 
 function renderUsersList() {
+    const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === Callee);
+    if (Callee && !selectedUserStillOnline) {
+        Callee = null;
+        if (typeof onCalleeSelected === 'function') {
+            onCalleeSelected(null);
+        }
+    }
+
     userList.innerHTML = '';
     const query = (userSearchInput?.value || '').trim().toLowerCase();
     const filtered = onlineUsersCache.filter((user) =>
@@ -94,4 +108,8 @@ function renderUsersList() {
 
         userList.appendChild(item);
     });
+
+    updateCallButtonAvailability();
 }
+
+updateCallButtonAvailability();

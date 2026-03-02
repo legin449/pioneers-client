@@ -366,6 +366,10 @@ function cleanupLocalMedia() {
 }
 
 callButton.addEventListener('click', async () => {
+    if (!Callee || !String(Callee).trim()) {
+        return;
+    }
+
     if (pc == null) {
     pc = new RTCPeerConnection({
         iceServers: [

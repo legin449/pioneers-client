@@ -70,5 +70,5 @@ release:
     - |
       glab release create "${CI_COMMIT_TAG}" "./${PACKAGE_NAME}" \
         --ref "${CI_COMMIT_SHA}" \
-        --name "Релиз ${CI_COMMIT_TAG} \
+        --name "Релиз ${CI_COMMIT_TAG}" \
         --notes "Релиз тега ${CI_COMMIT_TAG}"

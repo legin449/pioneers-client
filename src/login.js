@@ -6,7 +6,7 @@ loginButton.addEventListener("click", async () => {
         password: passwordField.value
     }
     logger(JSON.stringify(postData))
-    fetch('http://81.23.153.140:8080/api/v1/login', {
+    fetch('http://192.168.77.54:8080/api/v1/login', {
         method: 'POST', // Specify the method
         headers: {
         'Content-Type': 'application/json', // Declare the content type

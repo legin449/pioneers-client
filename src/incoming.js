@@ -101,8 +101,8 @@ async function processOffer(caller, offerData) {
                         "turn:81.23.153.140:3478?transport=tcp", // Запасной TCP
                         "turns:81.23.153.140:5349?transport=tcp" // Зашифрованный TLS (рекомендуется)
                         ],
-                        username: "your-username",
-                        credential: "your-password"
+                        username: turn_user,
+                        credential: turn_password
                         }
                         ],
                         iceCandidatePoolSize: 10 // Опционально: размер пула ICE-кандидатов

@@ -25,6 +25,9 @@ var acceptCallButton = null;
 var rejectCallButton = null;
 var pendingOffer = null;
 
+var turn_user
+var turn_password
+
 async function Register() {
     sendCallSignal("connect", Caller)
 }
@@ -41,7 +44,7 @@ function sendCallSignal(type, data, to) {
 }
 
 async function connectWS() {
-    socket = new WebSocket("ws://81.23.153.140:8080/ws");
+    socket = new WebSocket("ws://192.168.77.54:8080/ws");
     initIncomingCallUI();
 
     socket.addEventListener("open", () => {
@@ -75,6 +78,10 @@ async function connectWS() {
         logger("Вызов отклонен пользователем " + jsObject.from);
         emptyStreams()
         break;
+    case "turn_secret":
+        turn_user = jsObject.username
+        turn_password = jsObject.password
+
 }
       logger(jsObject.data);
     });

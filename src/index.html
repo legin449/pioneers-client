@@ -66,7 +66,13 @@
             <h3>Friends</h3>
             <div id="call-button" class="call-controls">
               <div id="hover-menu">
-              <button id="call" class="call-btn" title="Start call">📞</button>
+                  <button id="call" class="call-btn" title="Start call">
+                    <span class="btn-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M20 15.5C18.8 15.5 17.6 15.3 16.5 14.9C16.2 14.8 15.8 14.9 15.6 15.1L13.2 17.5C10.4 16 8 13.6 6.5 10.8L8.9 8.4C9.1 8.2 9.2 7.8 9.1 7.5C8.7 6.4 8.5 5.2 8.5 4C8.5 3.5 8 3 7.5 3H4C3.5 3 3 3.5 3 4C3 13.4 10.6 21 20 21C20.5 21 21 20.5 21 20V16.5C21 16 20.5 15.5 20 15.5Z" fill="currentColor"/>
+                      </svg>
+                    </span>
+                  </button>
               </div>
             </div>
           </div>
@@ -89,14 +95,44 @@
 
               <div id="buttons" hidden>
                 <div class="stream-settings" aria-label="Screen share settings">
-                  <input id="streamWidth" class="stream-setting-input" type="number" min="1" step="1" placeholder="W 2560" aria-label="Screen share width" />
-                  <input id="streamHeight" class="stream-setting-input" type="number" min="1" step="1" placeholder="H 1440" aria-label="Screen share height" />
-                  <input id="streamFps" class="stream-setting-input" type="number" min="1" step="1" placeholder="FPS 120" aria-label="Screen share frame rate" />
+                  <input id="streamWidth" class="stream-setting-input" type="number" min="1" step="1" placeholder="W" aria-label="Screen share width" />
+                  <input id="streamHeight" class="stream-setting-input" type="number" min="1" step="1" placeholder="H" aria-label="Screen share height" />
+                  <input id="streamFps" class="stream-setting-input" type="number" min="1" step="1" placeholder="FPS" aria-label="Screen share frame rate" />
                 </div>
-                <button id="streamButton" class="video-control-btn" title="Share Screen">🖥️</button>
-                <button id="camera" class="video-control-btn" title="Toggle Camera">📹</button>
-                <button id="mic" class="video-control-btn" title="Toggle Microphone">🎤</button>
-                <button id="endCall" class="video-control-btn end-call" title="End Call">📴</button>
+                
+                <button id="streamButton" class="video-control-btn" title="Share Screen">
+                  <span class="btn-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/>
+                      <rect x="8" y="8" width="8" height="8" fill="currentColor" fill-opacity="0.3"/>
+                    </svg>
+                  </span>
+                </button>
+                
+                <button id="camera" class="video-control-btn" title="Toggle Camera">
+                  <span class="btn-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M17 10.5V7C17 6.45 16.55 6 16 6H4C3.45 6 3 6.45 3 7V17C3 17.55 3.45 18 4 18H16C16.55 18 17 17.55 17 17V13.5L21 17V7L17 10.5Z" fill="currentColor"/>
+                    </svg>
+                  </span>
+                </button>
+                
+                <button id="mic" class="video-control-btn" title="Toggle Microphone">
+                  <span class="btn-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M12 15C13.66 15 15 13.66 15 12V6C15 4.34 13.66 3 12 3C10.34 3 9 4.34 9 6V12C9 13.66 10.34 15 12 15Z" fill="currentColor"/>
+                      <path d="M17 12C17 14.76 14.76 17 12 17C9.24 17 7 14.76 7 12H5C5 15.53 7.61 18.43 11 18.92V21H13V18.92C16.39 18.43 19 15.53 19 12H17Z" fill="currentColor"/>
+                    </svg>
+                  </span>
+                </button>
+                
+                <button id="endCall" class="video-control-btn end-call" title="End Call">
+                  <span class="btn-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 4C16.41 4 20 7.59 20 12C20 13.85 19.37 15.55 18.31 16.9L7.1 5.69C8.45 4.63 10.15 4 12 4ZM12 20C7.59 20 4 16.41 4 12C4 10.15 4.63 8.45 5.69 7.1L16.9 18.31C15.55 19.37 13.85 20 12 20Z" fill="currentColor"/>
+                    </svg>
+                  </span>
+                </button>
               </div>
             </div>
           </div>
@@ -111,7 +147,14 @@
           <div id="messenger" class="chat-input">
             <div class="messenger">
               <input id="chat-input" type="text" placeholder="Type a message" disabled />
-              <button id="chat-send" class="send-btn" disabled>Send</button>
+              <button id="chat-send" class="send-btn" disabled>
+                <span>Send</span>
+                <span class="btn-icon">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M2.01 21L23 12L2.01 3L2 10L17 12L2 14L2.01 21Z" fill="currentColor"/>
+                  </svg>
+                </span>
+              </button>
             </div>
           </div>
         </main>

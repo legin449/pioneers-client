@@ -1,6 +1,7 @@
 stages:
   - build
-  - publish
+  - publish_appimage
+  - publish_archlinux
   - release
 
 build:
@@ -8,57 +9,113 @@ build:
   image: node
   before_script:
     - apt update
-    - apt install -y jq
+    - apt install -y jq libarchive-tools
     - npm install -D electron-builder
   script:
-    - npm run dist:linux
+    # получить версию пакета из packages.json
     - VERSION=$(jq -r .version package.json)
-    - |
-      if [ -n "${CI_COMMIT_TAG}" ]; then
-        PACKAGE_NAME="${CI_PROJECT_NAME}-${VERSION}.AppImage"
-        PACKAGE_REGISTRY_NAME="${CI_PROJECT_NAME}"
-      else
-        PACKAGE_NAME="${CI_PROJECT_NAME}-${VERSION}_${CI_COMMIT_REF_SLUG}.AppImage"
-        PACKAGE_REGISTRY_NAME="${CI_PROJECT_NAME}_${CI_COMMIT_REF_SLUG}"
-      fi
-    - mv ./dist/*.AppImage "./${PACKAGE_NAME}"
-    - echo "PACKAGE_NAME=${PACKAGE_NAME}" > build.env
     - echo "VERSION=${VERSION}" >> build.env
-    - echo "PACKAGE_REGISTRY_NAME=${PACKAGE_REGISTRY_NAME}" >> build.env
+
+    - PACKAGE_BASENAME="${CI_PROJECT_NAME}-${VERSION}"
+    - mkdir pkg
+
+    # сборка archlinux пакета
+    - ARCHLINUX_NAME="$PACKAGE_BASENAME.pacman"
+    - npm run dist:archlinux
+    - mv "./dist/$ARCHLINUX_NAME" pkg/
+    - echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env
+
+    # сбока AppImage пакета
+    - APPIMAGE_NAME="$PACKAGE_BASENAME.AppImage"
+    - npm run dist:appimage
+    - mv "./dist/$APPIMAGE_NAME" pkg/
+    - echo "APPIMAGE_NAME=${APPIMAGE_NAME}" >> build.env
   artifacts:
     paths:
-      - "*.AppImage"
+      - ./pkg
       - build.env
     reports:
       dotenv: build.env
     expire_in: 1 hour
 
-publish:
-  stage: publish
+publish_appimage:
+  stage: publish_appimage
   image: curlimages/curl:latest
-  rules:
-    - if: '$CI_COMMIT_BRANCH'
-      when: on_success
-    - when: never
+  only: 
+    - main
   needs:
     - job: build
       artifacts: true
   before_script:
     - . build.env
   script:
-    - echo "Публикация ${PACKAGE_NAME} в Package Registry"
+    - echo "Публикация $APPIMAGE_NAME в Package Registry"
     - |
       curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        --upload-file "./${PACKAGE_NAME}" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${PACKAGE_REGISTRY_NAME}/${VERSION}/${PACKAGE_NAME}"
+        --upload-file "./pkg/${APPIMAGE_NAME}" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${APPIMAGE_NAME}"
+
+publish_archlinux:
+  stage: publish_archlinux
+  image: archlinux
+  only: 
+    - main
+  needs:
+    - job: build
+      artifacts: true
+  before_script:
+    - . build.env
+    - pacman -Sy --noconfirm git
+    - git config --global user.email "$GITLAB_USER_EMAIL"
+    - git config --global user.name "$GITLAB_USER_LOGIN"
+    - git clone https://${GITLAB_USER_LOGIN}:${GITLAB_TOKEN}@${ARCHLINUX_REPO}
+  script:
+    - echo "Публикация $ARCHLINUX_NAME в archlinux repo"
+    - PACKAGES_DIR="./archlinux-repo/repo/x86_64"
+    - mkdir -p "$PACKAGES_DIR" > /dev/null
+    
+    ## находим последнюю сборку и добавляем 1 к новой версии
+    - |
+      NEXT_RELEASE=$(
+        ls -1 "$PACKAGES_DIR/${CI_PROJECT_NAME}-${VERSION}-"*.pkg.tar.zst 2>/dev/null \
+        | sed -E "s|.*/${CI_PROJECT_NAME}-${VERSION}-([0-9]+)\.pkg\.tar\.zst|\1|" \
+        | sort -n \
+        | tail -1
+      )
+
+      NEXT_RELEASE=${NEXT_RELEASE:-0}
+      NEXT_RELEASE=$((NEXT_RELEASE + 1))
+
+    ## перемещаем новую сборку в репозиторий
+    - |
+      mv "./pkg/$ARCHLINUX_NAME" \
+      ./${PACKAGES_DIR}/${CI_PROJECT_NAME}-${VERSION}-${NEXT_RELEASE}.pkg.tar.zst
+    
+    ## входим в каталог репозитория
+    - cd ./archlinux-repo
+
+    ## индексируем новые пакеты в бд
+    - repo-add repo/x86_64/pioneers.db.tar.gz repo/x86_64/*.pkg.tar.zst
+    ## ВНИМАНИЕ! КОСТЫЛИ!
+    - cd repo/x86_64/
+    ## удаляем ссылку pioneers.db на pioneers.db.tar.gz
+    - rm pioneers.db
+    - cp pioneers.db.tar.gz pioneers.db
+    ## удаляем ссылку pioneers.files на pioneers.files.tar.gz
+    - rm pioneers.files
+    - cp pioneers.files.tar.gz pioneers.files
+
+    ## пушим в арч репчик
+    - |
+      git add .
+      git commit -m "bump $CI_PROJECT_NAME package"
+      git push https://${GITLAB_USER_LOGIN}:${GITLAB_TOKEN}@${ARCHLINUX_REPO}
 
 release:
   stage: release
   image: registry.gitlab.com/gitlab-org/cli:latest
   rules:
     - if: '$CI_COMMIT_TAG'
-      when: on_success
-    - when: never
   needs:
     - job: build
       artifacts: true
@@ -68,7 +125,7 @@ release:
   script:
     - echo "Публикация релиза для тега ${CI_COMMIT_TAG}"
     - |
-      glab release create "${CI_COMMIT_TAG}" "./${PACKAGE_NAME}" \
+      glab release create "${CI_COMMIT_TAG}" "./pkg/${APPIMAGE_NAME}" \
         --ref "${CI_COMMIT_SHA}" \
         --name "Релиз ${CI_COMMIT_TAG}" \
         --notes "Релиз тега ${CI_COMMIT_TAG}"

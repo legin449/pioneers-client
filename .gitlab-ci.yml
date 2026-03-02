@@ -1,6 +1,7 @@
 stages:
   - build
   - publish
+  - release
 
 build:
   stage: build
@@ -12,11 +13,18 @@ build:
   script:
     - npm run dist:linux
     - VERSION=$(jq -r .version package.json)
-    - PACKAGE_NAME="${CI_PROJECT_NAME}-${VERSION}.AppImage"
+    - |
+      if [ -n "${CI_COMMIT_TAG}" ]; then
+        PACKAGE_NAME="${CI_PROJECT_NAME}-${VERSION}.AppImage"
+        PACKAGE_REGISTRY_NAME="${CI_PROJECT_NAME}"
+      else
+        PACKAGE_NAME="${CI_PROJECT_NAME}-${VERSION}_${CI_COMMIT_REF_SLUG}.AppImage"
+        PACKAGE_REGISTRY_NAME="${CI_PROJECT_NAME}_${CI_COMMIT_REF_SLUG}"
+      fi
     - mv ./dist/*.AppImage "./${PACKAGE_NAME}"
-    - ls ./
     - echo "PACKAGE_NAME=${PACKAGE_NAME}" > build.env
     - echo "VERSION=${VERSION}" >> build.env
+    - echo "PACKAGE_REGISTRY_NAME=${PACKAGE_REGISTRY_NAME}" >> build.env
   artifacts:
     paths:
       - "*.AppImage"
@@ -27,25 +35,40 @@ build:
 
 publish:
   stage: publish
+  image: curlimages/curl:latest
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+      when: on_success
+    - when: never
+  needs:
+    - job: build
+      artifacts: true
+  before_script:
+    - . build.env
+  script:
+    - echo "Публикация ${PACKAGE_NAME} в Package Registry"
+    - |
+      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        --upload-file "./${PACKAGE_NAME}" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${PACKAGE_REGISTRY_NAME}/${VERSION}/${PACKAGE_NAME}"
+
+release:
+  stage: release
   image: registry.gitlab.com/gitlab-org/cli:latest
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      when: on_success
+    - when: never
   needs:
     - job: build
       artifacts: true
   before_script:
     - . build.env
     - glab auth login --hostname "$CI_SERVER_HOST" --token "$GITLAB_TOKEN"
-    - RELEASE_TAG="$CI_COMMIT_REF_NAME-$VERSION"
   script:
-    - echo "Публикация ${PACKAGE_NAME}"
+    - echo "Публикация релиза для тега ${CI_COMMIT_TAG}"
     - |
-      if glab release view "$RELEASE_TAG" >/dev/null 2>&1; then
-        echo "Релиз $RELEASE_TAG уже существует, удаляю..."
-        glab release delete "$RELEASE_TAG" --yes
-      fi
-    - |
-      glab release create "$RELEASE_TAG" "./$PACKAGE_NAME" \
-        --ref "$CI_COMMIT_SHA" \
-        --name "Релиз $CI_COMMIT_REF_NAME" \
-        --notes "Билд из ветки $CI_COMMIT_REF_NAME" \
-        --use-package-registry \
-        --package-name "$CI_PROJECT_NAME"
+      glab release create "${CI_COMMIT_TAG}" "./${PACKAGE_NAME}" \
+        --ref "${CI_COMMIT_SHA}" \
+        --name "Релиз ${CI_COMMIT_TAG} \
+        --notes "Релиз тега ${CI_COMMIT_TAG}"

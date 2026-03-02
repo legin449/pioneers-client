@@ -25,6 +25,7 @@ var acceptCallButton = null;
 var rejectCallButton = null;
 var pendingOffer = null;
 
+const url = "81.23.153.140"
 var turn_user
 var turn_password
 
@@ -44,7 +45,7 @@ function sendCallSignal(type, data, to) {
 }
 
 async function connectWS() {
-    socket = new WebSocket("ws://192.168.77.54:8080/ws");
+    socket = new WebSocket("ws://" + url + ":8080/ws");
     initIncomingCallUI();
 
     socket.addEventListener("open", () => {
@@ -79,8 +80,8 @@ async function connectWS() {
         emptyStreams()
         break;
     case "turn_secret":
-        turn_user = jsObject.username
-        turn_password = jsObject.password
+        turn_user = jsObject.data.username
+        turn_password = jsObject.data.password
 
 }
       logger(jsObject.data);

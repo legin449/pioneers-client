@@ -14,7 +14,7 @@ if (userSearchInput) {
 }
 
 function GetOnliners(){
-    fetch('http://81.23.153.140:8080/api/v1/getOnline', {
+    fetch('http://' + url + ':8080/api/v1/getOnline', {
         method: 'GET',
         headers: {
         'Content-Type': 'application/json',

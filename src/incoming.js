@@ -93,13 +93,16 @@ function handleIncomingOffer(caller, offerData) {
 
 // Обработка offer (создание peer connection и т.д.)
 async function processOffer(caller, offerData) {
+    logger(turn_user)
+    logger(turn_password)
     if (!pc) {
         pc = new RTCPeerConnection({
             iceServers: [
                 { urls: [
-                        "turn:81.23.153.140:3478?transport=udp", // Приоритет UDP
-                        "turn:81.23.153.140:3478?transport=tcp", // Запасной TCP
-                        "turns:81.23.153.140:5349?transport=tcp" // Зашифрованный TLS (рекомендуется)
+                        "turn:" + url + ":3478?transport=udp", // Приоритет UDP
+                        "turn:" + url + ":3478?transport=tcp", // Запасной TCP
+                        "turns:" + url + ":5349?transport=tcp", // Зашифрованный TLS (рекомендуется)
+                        "stun:stun.l.google.com:19302"
                         ],
                         username: turn_user,
                         credential: turn_password

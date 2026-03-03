@@ -1,0 +1,79 @@
+publish_appimage:
+  stage: publish
+  image: curlimages/curl:latest
+  only: 
+    - main
+  needs:
+    - job: build_linux
+      artifacts: true
+  before_script:
+    - . build.env
+  script:
+    - echo "Публикация $APPIMAGE_NAME в Package Registry"
+    - |
+      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        --upload-file "./pkg/${APPIMAGE_NAME}" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${APPIMAGE_NAME}"
+
+
+publish_archlinux:
+  stage: publish
+  image: archlinux
+  only: 
+    - main
+  needs:
+    - job: build_linux
+      artifacts: true
+  before_script:
+    - . build.env
+    - pacman -Sy --noconfirm git
+    - git config --global user.email "$GITLAB_USER_EMAIL"
+    - git config --global user.name "$GITLAB_USER_LOGIN"
+    - git clone https://${GITLAB_USER_LOGIN}:${GITLAB_TOKEN}@${ARCHLINUX_REPO}
+  script:
+    - echo "Публикация $ARCHLINUX_NAME в archlinux repo"
+    - PACKAGES_DIR="./archlinux-repo/repo/x86_64"
+
+    ## перемещаем новую сборку в репозиторий
+    - |
+      mv "./pkg/$ARCHLINUX_NAME" \
+      "./$PACKAGES_DIR/$ARCHLINUX_NAME"
+    
+    ## входим в каталог репозитория
+    - cd ./archlinux-repo
+
+    ## индексируем новые пакеты в бд
+    - repo-add repo/x86_64/pioneers.db.tar.gz repo/x86_64/*.pkg.tar.zst
+    ## ВНИМАНИЕ! КОСТЫЛИ!
+    - cd repo/x86_64/
+    ## удаляем ссылку pioneers.db на pioneers.db.tar.gz
+    - rm pioneers.db
+    - cp pioneers.db.tar.gz pioneers.db
+    ## удаляем ссылку pioneers.files на pioneers.files.tar.gz
+    - rm pioneers.files
+    - cp pioneers.files.tar.gz pioneers.files
+
+    ## пушим в арч репчик
+    - |
+      git add .
+      git commit -m "bump $CI_PROJECT_NAME package"
+      git push https://${GITLAB_USER_LOGIN}:${GITLAB_TOKEN}@${ARCHLINUX_REPO}
+
+
+publish_win:
+  stage: publish
+  image: curlimages/curl:latest
+  only: 
+    - main
+  needs:
+    - job: build_win
+      artifacts: true
+  before_script:
+    - . build.env
+  script:
+    - echo "Публикация $WIN_NAME в Package Registry"
+    - |
+      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        --upload-file "./pkg/${WIN_NAME}" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${WIN_NAME}"
+

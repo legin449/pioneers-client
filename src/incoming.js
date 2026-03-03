@@ -62,10 +62,8 @@ function rejectIncomingCall() {
     }
     
     // Закрываем peer connection если он был создан
-    if (pc && pc.connectionState === 'new') {
-        pc.close();
-        pc = null;
-        updatePeerConnectionStatus('disconnected');
+    if (pc) {
+        resetCallSession('incoming-call-rejected');
     }
     
     pendingOffer = null;

@@ -462,20 +462,7 @@ cameraButton.addEventListener('click', () =>{
 })
 
 endCall.addEventListener("click", () =>{
-    pc.close()
-    emptyStreams()
-    pc = null
-    updatePeerConnectionStatus('disconnected')
-    cleanupLocalMedia()
-    buttons.hidden = true
-    callButton2.hidden = false
-    activeCall = false;
-    syncLocalAvatarTile()
-
-    if (incomingCallContainer) {
-        incomingCallContainer.classList.add('hidden');
-    }
-    pendingOffer = null;
+    resetCallSession('ended-by-user')
 })
 
 async function emptyStreams(){

@@ -1,5 +1,81 @@
 var pc
 const videoManager = new VideoStreamManager('video-container');
+const PEER_CONNECTION_TIMEOUT_MS = 30000;
+var peerConnectionTimeoutId = null;
+var isResettingCallSession = false;
+
+function clearPeerConnectionConnectTimeout() {
+    if (peerConnectionTimeoutId) {
+        clearTimeout(peerConnectionTimeoutId);
+        peerConnectionTimeoutId = null;
+    }
+}
+
+function schedulePeerConnectionConnectTimeout() {
+    clearPeerConnectionConnectTimeout();
+
+    if (!pc) {
+        return;
+    }
+
+    const state = pc.connectionState;
+    if (state === 'connected' || state === 'closed' || state === 'failed' || state === 'disconnected') {
+        return;
+    }
+
+    peerConnectionTimeoutId = setTimeout(() => {
+        if (!pc || pc.connectionState === 'connected') {
+            return;
+        }
+
+        logger(`Peer connection timeout after ${PEER_CONNECTION_TIMEOUT_MS / 1000}s, dropping call`);
+        resetCallSession('connection-timeout');
+    }, PEER_CONNECTION_TIMEOUT_MS);
+}
+
+function resetCallSession(reason = 'unknown') {
+    if (isResettingCallSession) {
+        return;
+    }
+
+    isResettingCallSession = true;
+    clearPeerConnectionConnectTimeout();
+
+    try {
+        if (pc) {
+            try {
+                pc.close();
+            } catch (error) {
+                console.error('Failed to close peer connection:', error);
+            }
+            pc = null;
+        }
+
+        if (typeof emptyStreams === 'function') {
+            emptyStreams();
+        }
+        if (typeof cleanupLocalMedia === 'function') {
+            cleanupLocalMedia();
+        }
+
+        buttons.hidden = true;
+        callButton2.hidden = false;
+        activeCall = false;
+        updatePeerConnectionStatus('disconnected');
+
+        if (typeof syncLocalAvatarTile === 'function') {
+            syncLocalAvatarTile();
+        }
+
+        if (incomingCallContainer) {
+            incomingCallContainer.classList.add('hidden');
+        }
+        pendingOffer = null;
+        logger(`Call session reset: ${reason}`);
+    } finally {
+        isResettingCallSession = false;
+    }
+}
 
 function getRemoteAvatarInitial() {
     const source = (Callee || "").trim();
@@ -72,6 +148,7 @@ async function iceCandidate() {
 
 function initListenersPeerConn(){
     updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
+    schedulePeerConnectionConnectTimeout();
     pc.addEventListener("negotiationneeded", (ev) => {
         logger(ev)
         createOffer()
@@ -90,25 +167,22 @@ function initListenersPeerConn(){
     }
 
     pc.onconnectionstatechange = async (ev) => {
-        updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
-        logger(pc.connectionState)
-        if (pc.connectionState == 'connected') {
+        const state = pc ? pc.connectionState : 'disconnected';
+        updatePeerConnectionStatus(state);
+        logger(state)
+        if (state == 'connected') {
+        clearPeerConnectionConnectTimeout()
         activeCall = true
         buttons.hidden = false
         callButton2.hidden = true
         syncLocalAvatarTile()
         }
-        if (pc.connectionState == 'disconnected') {
-        console.log('Peer connection disconnected.');
-        emptyStreams()
-        buttons.hidden = true
-        callButton2.hidden = false
-        activeCall = false
-        syncLocalAvatarTile()
-        pc.close()
-        pc = null
-        updatePeerConnectionStatus('disconnected');
-        // Perform cleanup tasks here
+        if (state == 'new' || state == 'connecting') {
+        schedulePeerConnectionConnectTimeout()
+        }
+        if (state == 'disconnected' || state == 'failed' || state == 'closed') {
+        console.log(`Peer connection ${state}.`);
+        resetCallSession(`connection-${state}`)
     }
     };
     iceCandidate()

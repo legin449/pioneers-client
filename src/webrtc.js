@@ -71,6 +71,7 @@ async function iceCandidate() {
 }
 
 function initListenersPeerConn(){
+    updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
     pc.addEventListener("negotiationneeded", (ev) => {
         logger(ev)
         createOffer()
@@ -89,6 +90,7 @@ function initListenersPeerConn(){
     }
 
     pc.onconnectionstatechange = async (ev) => {
+        updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
         logger(pc.connectionState)
         if (pc.connectionState == 'connected') {
         activeCall = true
@@ -105,6 +107,7 @@ function initListenersPeerConn(){
         syncLocalAvatarTile()
         pc.close()
         pc = null
+        updatePeerConnectionStatus('disconnected');
         // Perform cleanup tasks here
     }
     };

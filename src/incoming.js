@@ -65,6 +65,7 @@ function rejectIncomingCall() {
     if (pc && pc.connectionState === 'new') {
         pc.close();
         pc = null;
+        updatePeerConnectionStatus('disconnected');
     }
     
     pendingOffer = null;
@@ -99,6 +100,7 @@ async function processOffer(caller, offerData) {
                 { urls: 'stun:stun.l.google.com:19302' }
             ]
         });
+        updatePeerConnectionStatus(pc.connectionState);
         initListenersPeerConn();
     }
     

@@ -99,10 +99,9 @@ async function processOffer(caller, offerData) {
         pc = new RTCPeerConnection({
             iceServers: [
                 { urls: [
-                        "turn:" + url + ":3478?transport=udp", // Приоритет UDP
-                        "turn:" + url + ":3478?transport=tcp", // Запасной TCP
                         "turns:" + url + ":5349?transport=tcp", // Зашифрованный TLS (рекомендуется)
-                        "stun:stun.l.google.com:19302"
+                        "turn:" + url + ":3478?transport=udp", // Приоритет UDP
+                        "turn:" + url + ":3478?transport=tcp" // Запасной TCP
                         ],
                         username: turn_user,
                         credential: turn_password

@@ -45,7 +45,7 @@ function sendCallSignal(type, data, to) {
 }
 
 async function connectWS() {
-    socket = new WebSocket("ws://" + url + ":8080/ws");
+    socket = new WebSocket("ws://" + url + ":8085/ws");
     initIncomingCallUI();
 
     socket.addEventListener("open", () => {

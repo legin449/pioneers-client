@@ -33,6 +33,7 @@
     "dist:mac": "electron-builder --mac dmg --publish=never",
     "dist:appimage": "electron-builder --linux AppImage --publish=never",
     "dist:archlinux": "electron-builder --linux pacman --publish=never",
+    "dist:win": "electron-builder --win portable --publish=never",
     "package": "electron-forge package",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
@@ -69,6 +70,14 @@
     },
     "pacman": {
       "depends": []
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
     }
   }
 }

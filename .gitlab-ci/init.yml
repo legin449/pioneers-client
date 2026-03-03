@@ -1,0 +1,22 @@
+init_vars:
+  stage: init
+  image: registry.himozzza.ru/docker/node-crossbuild:latest
+  script:
+    # получить версию пакета из packages.json
+    - PKGVER=$(jq -r .version package.json)
+    - PKGREL=${CI_PIPELINE_IID}
+    - VERSION="$PKGVER.r$PKGREL"
+    - PACKAGE_BASENAME="${CI_PROJECT_NAME}-${VERSION}"
+    - WIN_NAME="$PACKAGE_BASENAME.exe"
+    - ARCHLINUX_NAME="$PACKAGE_BASENAME.pkg.tar.zst"
+    - APPIMAGE_NAME="$PACKAGE_BASENAME.AppImage"
+    - echo "VERSION=${VERSION}" >> build.env
+    - echo "WIN_NAME=${WIN_NAME}" >> build.env
+    - echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env
+    - echo "APPIMAGE_NAME=${APPIMAGE_NAME}" >> build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+    paths:
+      - build.env
+    expire_in: 1 hour

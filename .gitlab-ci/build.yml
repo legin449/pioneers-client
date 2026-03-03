@@ -1,0 +1,52 @@
+build_appimage:
+  stage: build
+  image: registry.himozzza.ru/docker/node-crossbuild:latest
+  needs:
+    - init_vars
+  script:
+    - mkdir -p ./pkg
+
+    # сбока AppImage пакета
+    - npm run dist:appimage -- -c.extraMetadata.version="${VERSION}"
+    - APPIMAGE_SRC=$(find ./dist -maxdepth 1 -type f -name "*.AppImage" -printf "%f\n" | head -n 1)
+    - mv "./dist/$APPIMAGE_SRC" "./pkg/$APPIMAGE_NAME"
+  artifacts:
+    paths:
+      - ./pkg
+    expire_in: 1 hour
+
+
+build_archlinux:
+  stage: build
+  image: registry.himozzza.ru/docker/node-crossbuild:latest
+  needs:
+    - init_vars
+  script:
+    - mkdir -p ./pkg
+
+    # сборка archlinux пакета
+    - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}"
+    - ARCHLINUX_SRC=$(find ./dist -maxdepth 1 -type f -name "*.pacman" -printf "%f\n" | head -n 1)
+    - mv "./dist/$ARCHLINUX_SRC" "./pkg/$ARCHLINUX_NAME"
+  artifacts:
+    paths:
+      - ./pkg
+    expire_in: 1 hour
+
+
+build_win:
+  stage: build
+  image: registry.himozzza.ru/docker/node-crossbuild:latest
+  needs:
+    - init_vars
+  script:
+    - mkdir -p ./pkg
+
+    # сбока windows пакета
+    - npm run dist:win -- -c.extraMetadata.version="${VERSION}"
+    - WIN_SRC=$(find ./dist -maxdepth 1 -type f -name "*.exe" -printf "%f\n" | head -n 1)
+    - mv "./dist/$WIN_SRC" "./pkg/$WIN_NAME"
+  artifacts:
+    paths:
+      - ./pkg
+    expire_in: 1 hour

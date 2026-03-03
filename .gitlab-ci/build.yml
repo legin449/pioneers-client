@@ -1,0 +1,61 @@
+build_linux:
+  stage: build
+  image: registry.himozzza.ru/docker/node-crossbuild:latest
+  script:
+    # получить версию пакета из packages.json
+    - PKGVER=$(jq -r .version package.json)
+    - PKGREL=${CI_PIPELINE_IID}
+    - VERSION="$PKGVER.r$PKGREL"
+    - echo "VERSION=${VERSION}" >> build.env
+
+    - PACKAGE_BASENAME="${CI_PROJECT_NAME}-${VERSION}"
+    - mkdir pkg 2>/dev/null || true
+
+    # сборка archlinux пакета
+    - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}"
+    - ARCHLINUX_NAME="$PACKAGE_BASENAME.pkg.tar.zst"
+    - ARCHLINUX_SRC=$(find ./dist -maxdepth 1 -type f -name "*.pacman" -printf "%f\n" | head -n 1)
+    - mv "./dist/$ARCHLINUX_SRC" "./pkg/$ARCHLINUX_NAME"
+    - echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env
+
+    # сбока AppImage пакета
+    - npm run dist:appimage -- -c.extraMetadata.version="${VERSION}"
+    - APPIMAGE_NAME="$PACKAGE_BASENAME.AppImage"
+    - APPIMAGE_SRC=$(find ./dist -maxdepth 1 -type f -name "*.AppImage" -printf "%f\n" | head -n 1)
+    - mv "./dist/$APPIMAGE_SRC" "./pkg/$APPIMAGE_NAME"
+    - echo "APPIMAGE_NAME=${APPIMAGE_NAME}" >> build.env
+  artifacts:
+    paths:
+      - ./pkg
+      - build.env
+    reports:
+      dotenv: build.env
+    expire_in: 1 hour
+
+
+build_win:
+  stage: build
+  image: registry.himozzza.ru/docker/node-crossbuild:latest
+  script:
+    # получить версию пакета из packages.json
+    - PKGVER=$(jq -r .version package.json)
+    - PKGREL=${CI_PIPELINE_IID}
+    - VERSION="$PKGVER.r$PKGREL"
+    - echo "VERSION=${VERSION}" >> build.env
+
+    - PACKAGE_BASENAME="${CI_PROJECT_NAME}-${VERSION}"
+    - mkdir pkg 2>/dev/null || true
+
+    # сбока windows пакета
+    - npm run dist:win -- -c.extraMetadata.version="${VERSION}"
+    - WIN_NAME="$PACKAGE_BASENAME.exe"
+    - WIN_SRC=$(find ./dist -maxdepth 1 -type f -name "*.exe" -printf "%f\n" | head -n 1)
+    - mv "./dist/$WIN_SRC" "pkg/$WIN_NAME"
+    - echo "WIN_NAME=${WIN_NAME}" >> build.env
+  artifacts:
+    paths:
+      - ./pkg
+      - build.env
+    reports:
+      dotenv: build.env
+    expire_in: 1 hour

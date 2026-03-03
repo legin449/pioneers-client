@@ -1,9 +1,11 @@
 include:
+  - local: '.gitlab-ci/init.yml'
   - local: '.gitlab-ci/build.yml'
   - local: '.gitlab-ci/publish.yml'
   - local: '.gitlab-ci/release.yml'
 
 stages:
+  - init
   - build
   - publish
   - release

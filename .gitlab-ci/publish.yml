@@ -4,10 +4,9 @@ publish_appimage:
   only: 
     - main
   needs:
-    - job: build_linux
+    - job: init_vars
+    - job: build_appimage
       artifacts: true
-  before_script:
-    - . build.env
   script:
     - echo "Публикация $APPIMAGE_NAME в Package Registry"
     - |
@@ -22,36 +21,37 @@ publish_archlinux:
   only: 
     - main
   needs:
-    - job: build_linux
+    - job: init_vars
+    - job: build_archlinux
       artifacts: true
   before_script:
-    - . build.env
     - pacman -Sy --noconfirm git
     - git config --global user.email "$GITLAB_USER_EMAIL"
     - git config --global user.name "$GITLAB_USER_LOGIN"
     - git clone https://${GITLAB_USER_LOGIN}:${GITLAB_TOKEN}@${ARCHLINUX_REPO}
   script:
-    - echo "Публикация $ARCHLINUX_NAME в archlinux repo"
-    - PACKAGES_DIR="./archlinux-repo/repo/x86_64"
+    - echo "Публикация ${ARCHLINUX_NAME} в archlinux repo"
+    - PACKAGES_DIR="./$ARCHLINUX_REPO_NAME/repo/x86_64"
+    - mkdir -p "$PACKAGES_DIR"
 
     ## перемещаем новую сборку в репозиторий
     - |
       mv "./pkg/$ARCHLINUX_NAME" \
-      "./$PACKAGES_DIR/$ARCHLINUX_NAME"
+      "$PACKAGES_DIR/$ARCHLINUX_NAME"
     
     ## входим в каталог репозитория
-    - cd ./archlinux-repo
+    - cd "./$ARCHLINUX_REPO_NAME"
 
     ## индексируем новые пакеты в бд
-    - repo-add repo/x86_64/pioneers.db.tar.gz repo/x86_64/*.pkg.tar.zst
+    - repo-add ./repo/x86_64/pioneers.db.tar.gz "./repo/x86_64/$ARCHLINUX_NAME"
+
     ## ВНИМАНИЕ! КОСТЫЛИ!
-    - cd repo/x86_64/
     ## удаляем ссылку pioneers.db на pioneers.db.tar.gz
-    - rm pioneers.db
-    - cp pioneers.db.tar.gz pioneers.db
+    - rm ./repo/x86_64/pioneers.db
+    - cp ./repo/x86_64/pioneers.db.tar.gz ./repo/x86_64/pioneers.db
     ## удаляем ссылку pioneers.files на pioneers.files.tar.gz
-    - rm pioneers.files
-    - cp pioneers.files.tar.gz pioneers.files
+    - rm ./repo/x86_64/pioneers.files
+    - cp ./repo/x86_64/pioneers.files.tar.gz ./repo/x86_64/pioneers.files
 
     ## пушим в арч репчик
     - |
@@ -66,10 +66,9 @@ publish_win:
   only: 
     - main
   needs:
+    - job: init_vars
     - job: build_win
       artifacts: true
-  before_script:
-    - . build.env
   script:
     - echo "Публикация $WIN_NAME в Package Registry"
     - |

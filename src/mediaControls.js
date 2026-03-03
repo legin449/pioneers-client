@@ -401,6 +401,7 @@ callButton.addEventListener('click', async () => {
             { urls: 'stun:stun.l.google.com:19302' }
         ]
     });
+    updatePeerConnectionStatus(pc.connectionState);
     initListenersPeerConn()
     }
     ensureLocalCameraTile()
@@ -464,6 +465,7 @@ endCall.addEventListener("click", () =>{
     pc.close()
     emptyStreams()
     pc = null
+    updatePeerConnectionStatus('disconnected')
     cleanupLocalMedia()
     buttons.hidden = true
     callButton2.hidden = false

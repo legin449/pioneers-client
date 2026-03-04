@@ -239,6 +239,7 @@ function scheduleWsReconnect() {
  * @returns {Promise<void>}
  */
 async function connectWS() {
+<<<<<<< HEAD
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
         return;
     }
@@ -253,6 +254,9 @@ async function connectWS() {
     }
     const currentSocket = new WebSocket(resolveWsUrl());
     socket = currentSocket;
+=======
+    socket = new WebSocket("ws://" + url + ":8085/ws");
+>>>>>>> 7c15f138f56ef2994f3ce6c4456814560acb6bf0
     initIncomingCallUI();
 
     currentSocket.addEventListener("open", () => {
@@ -305,6 +309,7 @@ async function connectWS() {
         logger("Вызов отклонен пользователем " + jsObject.from);
         resetCallSession('ended-by-peer');
         break;
+<<<<<<< HEAD
     case "call_ended":
         logger("Звонок завершен пользователем " + jsObject.from);
         resetCallSession('ended-by-peer');
@@ -313,6 +318,12 @@ async function connectWS() {
         turn_user = jsObject.data.username
         turn_password = jsObject.data.password
         turn_urls = jsObject.data.urls
+=======
+    case "turn_secret":
+        turn_user = jsObject.data.username
+        turn_password = jsObject.data.password
+
+>>>>>>> 7c15f138f56ef2994f3ce6c4456814560acb6bf0
 }
       logger(jsObject.data);
     });

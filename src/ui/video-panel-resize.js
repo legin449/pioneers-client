@@ -11,6 +11,7 @@ function initVideoPanelResize() {
     let startY = 0;
     let startHeight = 0;
     let isResizing = false;
+    let savedHeightBeforeFullscreen = null;
     const EDGE_SIZE = 8;
 
     const onMouseMove = (event) => {
@@ -32,13 +33,39 @@ function initVideoPanelResize() {
         document.body.style.userSelect = '';
     };
 
+    const onFullscreenChange = () => {
+        if (document.fullscreenElement) {
+            savedHeightBeforeFullscreen = videoPanelContainer.style.height;
+            onMouseUp();
+            videoPanelContainer.style.cursor = '';
+            videoPanelContainer.style.height = '100%';
+            return;
+        }
+
+        if (savedHeightBeforeFullscreen === null || savedHeightBeforeFullscreen === '') {
+            videoPanelContainer.style.removeProperty('height');
+        } else {
+            videoPanelContainer.style.height = savedHeightBeforeFullscreen;
+        }
+        savedHeightBeforeFullscreen = null;
+    };
+
     videoPanelContainer.addEventListener('mousemove', (event) => {
+        if (document.fullscreenElement) {
+            videoPanelContainer.style.cursor = '';
+            return;
+        }
+
         const rect = videoPanelContainer.getBoundingClientRect();
         const nearBottom = rect.bottom - event.clientY <= EDGE_SIZE;
         videoPanelContainer.style.cursor = nearBottom ? 'ns-resize' : '';
     });
 
     videoPanelContainer.addEventListener('mousedown', (event) => {
+        if (document.fullscreenElement) {
+            return;
+        }
+
         const rect = videoPanelContainer.getBoundingClientRect();
         const nearBottom = rect.bottom - event.clientY <= EDGE_SIZE;
         if (!nearBottom) {
@@ -53,6 +80,8 @@ function initVideoPanelResize() {
         document.addEventListener('mouseup', onMouseUp);
         event.preventDefault();
     });
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
 }
 
 initVideoPanelResize();

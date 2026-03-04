@@ -14,17 +14,25 @@ class VideoStreamManager {
         this.mainVideoId = null;
         this.volumeContextMenu = null;
         this.videoContextMenuHandlers = new Map();
+        this.fullscreenThumbnailsPosition = null;
+        this.thumbnailsDockDrag = null;
+        this.suppressThumbnailClick = false;
 
         this.videoClickHandler = this.handleVideoClick.bind(this);
         this.resizeHandler = this.handleResize.bind(this);
         this.fullscreenChangeHandler = this.handleDocumentFullscreenChange.bind(this);
         this.documentPointerDownHandler = this.handleDocumentPointerDown.bind(this);
+        this.documentPointerMoveHandler = this.handleDocumentPointerMove.bind(this);
+        this.documentPointerUpHandler = this.handleDocumentPointerUp.bind(this);
         this.documentKeyDownHandler = this.handleDocumentKeyDown.bind(this);
 
         window.addEventListener('resize', this.resizeHandler);
         document.addEventListener('fullscreenchange', this.fullscreenChangeHandler);
         document.addEventListener('pointerdown', this.documentPointerDownHandler);
+        document.addEventListener('pointermove', this.documentPointerMoveHandler);
+        document.addEventListener('pointerup', this.documentPointerUpHandler);
         document.addEventListener('keydown', this.documentKeyDownHandler);
+        this.syncFullscreenUiState();
     }
 
     /**
@@ -36,7 +44,10 @@ class VideoStreamManager {
         window.removeEventListener('resize', this.resizeHandler);
         document.removeEventListener('fullscreenchange', this.fullscreenChangeHandler);
         document.removeEventListener('pointerdown', this.documentPointerDownHandler);
+        document.removeEventListener('pointermove', this.documentPointerMoveHandler);
+        document.removeEventListener('pointerup', this.documentPointerUpHandler);
         document.removeEventListener('keydown', this.documentKeyDownHandler);
+        document.body.classList.remove('app-video-only');
         this.closeVolumeMenu();
         this.removeAllStreams();
     }
@@ -101,16 +112,14 @@ class VideoStreamManager {
             console.warn('Autoplay failed:', error);
         });
 
-        if (this.layoutMode === 'fullscreen') {
-            this.enterFullscreenMode(this.mainVideoId || streamId);
-        } else if (this.layoutMode === 'pip') {
+        if (this.layoutMode === 'pip') {
             this.enterPipMode(this.mainVideoId || streamId);
         } else {
             this.container.appendChild(tile);
             this.updateGridLayout();
         }
 
-        this.syncFullscreenButtonsVisibility();
+        this.syncFullscreenUiState();
         return videoElement;
     }
 
@@ -300,9 +309,7 @@ class VideoStreamManager {
             return true;
         }
 
-        if (this.layoutMode === 'fullscreen' && this.mainVideoId) {
-            this.enterFullscreenMode(this.mainVideoId);
-        } else if (this.layoutMode === 'pip' && this.mainVideoId) {
+        if (this.layoutMode === 'pip' && this.mainVideoId) {
             this.enterPipMode(this.mainVideoId);
         } else {
             this.updateGridLayout();
@@ -312,7 +319,7 @@ class VideoStreamManager {
     }
 
     /**
-     * Requests browser fullscreen and switches manager to fullscreen layout.
+     * Requests browser fullscreen and keeps regular stream focus behavior.
      *
      * @param {string} streamId - Stream id to focus.
      * @returns {Promise<void>}
@@ -320,16 +327,17 @@ class VideoStreamManager {
     async openFullscreen(streamId) {
         if (!this.tileElements.has(streamId)) return;
 
-        this.mainVideoId = streamId;
+        if (this.layoutMode !== 'pip' || this.mainVideoId !== streamId) {
+            this.enterPipMode(streamId);
+        }
 
         if (document.fullscreenElement) {
-            this.enterFullscreenMode(streamId);
+            this.syncFullscreenUiState();
             return;
         }
 
         try {
             await document.documentElement.requestFullscreen();
-            this.enterFullscreenMode(streamId);
         } catch (error) {
             console.error('Failed to enter fullscreen:', error);
         }
@@ -345,8 +353,8 @@ class VideoStreamManager {
             this.enterPipMode(this.mainVideoId);
         }
 
-        if (this.layoutMode === 'fullscreen' && this.mainVideoId) {
-            this.enterFullscreenMode(this.mainVideoId);
+        if (document.fullscreenElement) {
+            this.keepThumbnailsDockInViewport();
         }
     }
 
@@ -356,25 +364,17 @@ class VideoStreamManager {
      * @returns {void}
      */
     handleDocumentFullscreenChange() {
-        this.syncFullscreenButtonsVisibility();
-
-        if (!document.fullscreenElement && this.layoutMode === 'fullscreen') {
-            this.exitFullscreenMode();
-            return;
-        }
-
-        if (document.fullscreenElement && this.layoutMode !== 'fullscreen' && this.mainVideoId) {
-            this.enterFullscreenMode(this.mainVideoId);
-        }
+        this.syncFullscreenUiState();
     }
 
     /**
-     * Hides fullscreen buttons while document is already in fullscreen mode.
+     * Syncs fullscreen-specific UI state in renderer.
      *
      * @returns {void}
      */
-    syncFullscreenButtonsVisibility() {
+    syncFullscreenUiState() {
         const isDocumentFullscreen = Boolean(document.fullscreenElement);
+        document.body.classList.toggle('app-video-only', isDocumentFullscreen);
 
         this.tileElements.forEach((tile) => {
             const fullscreenButton = tile.querySelector('.video-fs-btn');
@@ -382,10 +382,74 @@ class VideoStreamManager {
                 fullscreenButton.hidden = isDocumentFullscreen;
             }
         });
+
+        if (!isDocumentFullscreen) {
+            this.thumbnailsDockDrag = null;
+            this.suppressThumbnailClick = false;
+        }
     }
 
     /**
-     * Handles click on stream video and toggles focus/fullscreen modes.
+     * Handles pointer move events for dragging fullscreen thumbnails dock.
+     *
+     * @param {PointerEvent} event - Pointer event.
+     * @returns {void}
+     */
+    handleDocumentPointerMove(event) {
+        if (!this.thumbnailsDockDrag || !document.fullscreenElement) return;
+
+        const dock = this.container.querySelector('.thumbnails-container.fullscreen-thumbnails-dock');
+        if (!dock) return;
+
+        this.thumbnailsDockDrag.endX = event.clientX;
+        this.thumbnailsDockDrag.endY = event.clientY;
+
+        const distanceX = Math.abs(event.clientX - this.thumbnailsDockDrag.startX);
+        const distanceY = Math.abs(event.clientY - this.thumbnailsDockDrag.startY);
+        if (!this.thumbnailsDockDrag.moved && distanceX + distanceY >= 3) {
+            this.thumbnailsDockDrag.moved = true;
+            dock.classList.add('is-dragging');
+        }
+        if (!this.thumbnailsDockDrag.moved) return;
+
+        const margin = 12;
+        const maxX = window.innerWidth - this.thumbnailsDockDrag.width - margin;
+        const maxY = window.innerHeight - this.thumbnailsDockDrag.height - margin;
+        const nextX = Math.min(maxX, Math.max(margin, event.clientX - this.thumbnailsDockDrag.offsetX));
+        const nextY = Math.min(maxY, Math.max(margin, event.clientY - this.thumbnailsDockDrag.offsetY));
+
+        this.fullscreenThumbnailsPosition = { x: nextX, y: nextY };
+        this.applyFullscreenThumbnailsPosition(dock);
+    }
+
+    /**
+     * Stops dragging thumbnails dock when pointer is released.
+     *
+     * @returns {void}
+     */
+    handleDocumentPointerUp() {
+        const dock = this.container.querySelector('.thumbnails-container.fullscreen-thumbnails-dock');
+        if (dock) {
+            dock.classList.remove('is-dragging');
+        }
+
+        if (this.thumbnailsDockDrag && !this.thumbnailsDockDrag.moved) {
+            const distanceX = Math.abs(this.thumbnailsDockDrag.endX - this.thumbnailsDockDrag.startX);
+            const distanceY = Math.abs(this.thumbnailsDockDrag.endY - this.thumbnailsDockDrag.startY);
+            if (distanceX + distanceY >= 2) {
+                this.thumbnailsDockDrag.moved = true;
+            }
+        }
+
+        if (this.thumbnailsDockDrag && this.thumbnailsDockDrag.moved) {
+            this.suppressThumbnailClick = true;
+            this.snapFullscreenThumbnailsDockToEdge();
+        }
+        this.thumbnailsDockDrag = null;
+    }
+
+    /**
+     * Handles click on stream video and toggles focus mode.
      *
      * @param {MouseEvent} event - Click event.
      * @returns {void}
@@ -393,21 +457,6 @@ class VideoStreamManager {
     handleVideoClick(event) {
         const videoElement = event.currentTarget;
         const streamId = videoElement.id.replace('stream-', '');
-
-        if (this.layoutMode === 'fullscreen') {
-            if (streamId === this.mainVideoId) {
-                if (document.fullscreenElement) {
-                    document.exitFullscreen().catch(() => {
-                        this.exitFullscreenMode();
-                    });
-                } else {
-                    this.exitFullscreenMode();
-                }
-            } else {
-                this.enterFullscreenMode(streamId);
-            }
-            return;
-        }
 
         if (this.layoutMode === 'pip' && this.mainVideoId === streamId) {
             this.exitPipMode();
@@ -430,7 +479,7 @@ class VideoStreamManager {
 
         this.layoutMode = 'pip';
         this.mainVideoId = mainStreamId;
-        this.renderFocusLayout(mainStreamId, false);
+        this.renderFocusLayout(mainStreamId);
     }
 
     /**
@@ -447,55 +496,21 @@ class VideoStreamManager {
     }
 
     /**
-     * Switches layout to fullscreen focus mode.
-     *
-     * @param {string|null} [mainStreamId=null] - Stream id to focus.
-     * @returns {void}
-     */
-    enterFullscreenMode(mainStreamId = null) {
-        if (this.tileElements.size === 0) return;
-
-        const targetId = mainStreamId || this.mainVideoId || Array.from(this.tileElements.keys())[0];
-        if (!this.tileElements.has(targetId)) {
-            console.warn(`Stream ${targetId} not found`);
-            return;
-        }
-
-        this.layoutMode = 'fullscreen';
-        this.mainVideoId = targetId;
-        this.renderFocusLayout(targetId, true);
-    }
-
-    /**
-     * Exits fullscreen focus mode back to grid.
-     *
-     * @returns {void}
-     */
-    exitFullscreenMode() {
-        if (this.layoutMode !== 'fullscreen') return;
-
-        this.layoutMode = 'grid';
-        this.mainVideoId = null;
-        this.restoreGridLayout();
-    }
-
-    /**
      * Renders focus layout with one main tile and optional thumbnails row.
      *
      * @param {string} mainStreamId - Stream id for main tile.
-     * @param {boolean} isFullscreen - Whether fullscreen mode is active.
      * @returns {void}
      */
-    renderFocusLayout(mainStreamId, isFullscreen) {
+    renderFocusLayout(mainStreamId) {
         this.clearContainer();
         this.container.classList.add('video-focus-mode');
-        this.container.classList.toggle('video-container-fullscreen', isFullscreen);
+        const isDocumentFullscreen = Boolean(document.fullscreenElement);
 
         const mainContainer = document.createElement('div');
         mainContainer.className = 'main-video-container';
 
         const thumbnailsContainer = document.createElement('div');
-        thumbnailsContainer.className = `thumbnails-container ${isFullscreen ? 'fullscreen-thumbnails-dock' : ''}`.trim();
+        thumbnailsContainer.className = 'thumbnails-container';
 
         const thumbnailsRow = document.createElement('div');
         thumbnailsRow.className = 'thumbnails-row';
@@ -512,27 +527,28 @@ class VideoStreamManager {
             tile.classList.add('thumbnail-tile');
             tile.onclick = (event) => {
                 if (event.target.closest('.video-fs-btn')) return;
-                if (this.layoutMode === 'fullscreen') {
-                    this.enterFullscreenMode(streamId);
-                } else {
-                    this.enterPipMode(streamId);
+                if (this.suppressThumbnailClick) {
+                    this.suppressThumbnailClick = false;
+                    return;
                 }
+                this.enterPipMode(streamId);
             };
 
             thumbnailsRow.appendChild(tile);
         });
 
-        if (isFullscreen) {
+        if (isDocumentFullscreen) {
             const exitButton = document.createElement('button');
             exitButton.type = 'button';
             exitButton.className = 'fullscreen-exit-btn';
-            exitButton.textContent = 'Выход из fullscreen';
+            exitButton.textContent = 'Exit fullscreen';
             exitButton.addEventListener('click', async (event) => {
                 event.stopPropagation();
-                if (document.fullscreenElement) {
+                if (!document.fullscreenElement) return;
+                try {
                     await document.exitFullscreen();
-                } else {
-                    this.exitFullscreenMode();
+                } catch (error) {
+                    console.error('Failed to exit fullscreen:', error);
                 }
             });
             mainContainer.appendChild(exitButton);
@@ -541,9 +557,118 @@ class VideoStreamManager {
         this.container.appendChild(mainContainer);
 
         if (thumbnailsRow.childElementCount > 0) {
+            if (isDocumentFullscreen) {
+                this.configureFullscreenThumbnailsDock(thumbnailsContainer);
+            }
             thumbnailsContainer.appendChild(thumbnailsRow);
             this.container.appendChild(thumbnailsContainer);
         }
+    }
+
+    /**
+     * Applies fullscreen behavior to thumbnails dock.
+     *
+     * @param {HTMLElement} thumbnailsContainer - Thumbnails dock element.
+     * @returns {void}
+     */
+    configureFullscreenThumbnailsDock(thumbnailsContainer) {
+        thumbnailsContainer.classList.add('fullscreen-thumbnails-dock');
+        thumbnailsContainer.addEventListener('pointerdown', (event) => {
+            if (!document.fullscreenElement || event.button !== 0) return;
+
+            const rect = thumbnailsContainer.getBoundingClientRect();
+            this.thumbnailsDockDrag = {
+                width: rect.width,
+                height: rect.height,
+                offsetX: event.clientX - rect.left,
+                offsetY: event.clientY - rect.top,
+                startX: event.clientX,
+                startY: event.clientY,
+                endX: event.clientX,
+                endY: event.clientY,
+                moved: false
+            };
+            event.preventDefault();
+            event.stopPropagation();
+        });
+        this.applyFullscreenThumbnailsPosition(thumbnailsContainer);
+    }
+
+    /**
+     * Applies saved fullscreen thumbnails position, or default bottom-right.
+     *
+     * @param {HTMLElement} thumbnailsContainer - Thumbnails dock element.
+     * @returns {void}
+     */
+    applyFullscreenThumbnailsPosition(thumbnailsContainer) {
+        if (this.fullscreenThumbnailsPosition) {
+            thumbnailsContainer.style.left = `${this.fullscreenThumbnailsPosition.x}px`;
+            thumbnailsContainer.style.top = `${this.fullscreenThumbnailsPosition.y}px`;
+            thumbnailsContainer.style.right = 'auto';
+            thumbnailsContainer.style.bottom = 'auto';
+            thumbnailsContainer.style.transform = 'none';
+            return;
+        }
+
+        thumbnailsContainer.style.left = 'auto';
+        thumbnailsContainer.style.top = 'auto';
+        thumbnailsContainer.style.right = '14px';
+        thumbnailsContainer.style.bottom = '14px';
+        thumbnailsContainer.style.transform = 'none';
+    }
+
+    /**
+     * Keeps stored thumbnails dock position within viewport bounds.
+     *
+     * @returns {void}
+     */
+    keepThumbnailsDockInViewport() {
+        const dock = this.container.querySelector('.thumbnails-container.fullscreen-thumbnails-dock');
+        if (!dock || !this.fullscreenThumbnailsPosition) return;
+
+        const margin = 12;
+        const rect = dock.getBoundingClientRect();
+        const maxX = window.innerWidth - rect.width - margin;
+        const maxY = window.innerHeight - rect.height - margin;
+        this.fullscreenThumbnailsPosition = {
+            x: Math.min(maxX, Math.max(margin, this.fullscreenThumbnailsPosition.x)),
+            y: Math.min(maxY, Math.max(margin, this.fullscreenThumbnailsPosition.y))
+        };
+        this.applyFullscreenThumbnailsPosition(dock);
+    }
+
+    /**
+     * Snaps fullscreen thumbnails dock to the nearest viewport edges.
+     *
+     * @returns {void}
+     */
+    snapFullscreenThumbnailsDockToEdge() {
+        const dock = this.container.querySelector('.thumbnails-container.fullscreen-thumbnails-dock');
+        if (!dock || !this.fullscreenThumbnailsPosition) return;
+
+        const margin = 12;
+        const rect = dock.getBoundingClientRect();
+        const threshold = 40;
+        const distances = {
+            left: this.fullscreenThumbnailsPosition.x,
+            right: window.innerWidth - (this.fullscreenThumbnailsPosition.x + rect.width),
+            top: this.fullscreenThumbnailsPosition.y,
+            bottom: window.innerHeight - (this.fullscreenThumbnailsPosition.y + rect.height)
+        };
+
+        if (distances.left <= threshold) {
+            this.fullscreenThumbnailsPosition.x = margin;
+        } else if (distances.right <= threshold) {
+            this.fullscreenThumbnailsPosition.x = window.innerWidth - rect.width - margin;
+        }
+
+        if (distances.top <= threshold) {
+            this.fullscreenThumbnailsPosition.y = margin;
+        } else if (distances.bottom <= threshold) {
+            this.fullscreenThumbnailsPosition.y = window.innerHeight - rect.height - margin;
+        }
+
+        this.keepThumbnailsDockInViewport();
     }
 
     /**
@@ -589,7 +714,6 @@ class VideoStreamManager {
     restoreGridLayout() {
         this.clearContainer();
         this.container.classList.remove('video-focus-mode');
-        this.container.classList.remove('video-container-fullscreen');
 
         this.tileElements.forEach((tile) => {
             this.resetTileStyles(tile);
@@ -610,7 +734,6 @@ class VideoStreamManager {
         if (count === 0) {
             this.container.style.display = 'none';
             this.container.classList.remove('video-focus-mode');
-            this.container.classList.remove('video-container-fullscreen');
             return;
         }
 

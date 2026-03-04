@@ -3,6 +3,7 @@ init_vars:
   image: registry.himozzza.ru/docker/node-crossbuild:latest
   only:
     - main
+    - tags
   script:
     # получить версию пакета из packages.json
     - PKGVER=$(jq -r .version package.json)

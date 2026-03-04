@@ -30,13 +30,18 @@
 ### Renderer/UI
 - `src/index.html` — каркас: login, sidebar, video panel, chat, incoming call panel.
 - `src/index.css` — стиль интерфейса (Discord-like sidebar/chat + видео-режимы).
-- `src/renderer.js` — кэш DOM-ссылок и `logger`.
+- `src/ui/dom-elements.js` — кэш DOM-элементов.
+- `src/ui/app-status.js` — `logger` и статус peer connection.
+- `src/ui/video-panel-resize.js` — resize логика панели видео.
 
 ### Бизнес-логика
 - `src/login.js` — POST login, сохранение `apiKey`, инициализация WS.
 - `src/websocket.js` — WebSocket signaling + общий runtime state (Caller/Callee/track/sender).
 - `src/webrtc.js` — SDP/ICE обмен и состояние peer connection.
-- `src/mediaControls.js` — медиа-треки, кнопки mic/cam/share/end, локальный avatar-video.
+- `src/media/avatar.js` — локальный avatar/video tile + привязка локальных треков к peer.
+- `src/media/button-state.js` — состояние и иконки кнопок mic/cam/share + настройки screen share.
+- `src/media/local-tracks.js` — управление локальными camera/mic треками.
+- `src/media/call-controls.js` — обработчики call/mic/cam/share/end и служебные call-функции.
 - `src/videoManager.js` — добавление/удаление стримов, layout режимы, fullscreen, меню громкости.
 - `src/incoming.js` — входящие вызовы (accept/reject + offer processing).
 - `src/usersPanel.js` — список онлайн-пользователей и поиск.
@@ -44,6 +49,7 @@
 
 ## 4. Глобальное состояние
 Проект использует shared-глобалы между скриптами, подключенными в `index.html` в фиксированном порядке.
+После рефакторинга они сгруппированы по зонам ответственности в `src/ui/*` и `src/media/*`.
 
 Ключевые переменные:
 - Идентичность: `Caller`, `Callee`, `apiKey`
@@ -81,7 +87,7 @@
 3. При успехе скрывается login-панель, показывается `App`, вызывается `connectWS()`.
 
 ### Инициация звонка
-1. Нажатие кнопки call в `mediaControls.js`.
+1. Нажатие кнопки call в `media/call-controls.js`.
 2. Создается `RTCPeerConnection` (если не создан).
 3. Запрашивается/подключается микрофон (`ensureMicTrack`).
 4. Отправляется `offer` через signaling.
@@ -129,9 +135,13 @@
 - стили video-tile/focus/fullscreen/overlay controls.
 
 ## 10. Ограничения текущей реализации
-- Без модульной изоляции: скрипты разделяют общий global scope.
+- Без ESM/CommonJS модульной изоляции: скрипты всё ещё разделяют общий global scope.
 - Чат не серверный (демо).
 - Нет persistent storage пользовательских настроек.
 - Нет логики реконнекта WebSocket/RTC.
 - Нет централизованной error handling/telemetry.
 
+## 11. Изменения после рефакторинга
+- Удалены монолитные файлы `src/renderer.js` и `src/mediaControls.js`.
+- Добавлены папки `src/ui/` и `src/media/` с разбиением по функционалу.
+- Обновлён порядок подключения скриптов в `src/index.html` для новых модулей.

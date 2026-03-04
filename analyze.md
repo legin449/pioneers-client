@@ -28,7 +28,7 @@
 - Для production требуется HTTPS/WSS.
 
 3. Высокая связность через глобалы.
-- Состояние размазано между `websocket.js`, `mediaControls.js`, `webrtc.js`, `incoming.js`.
+- Состояние размазано между `websocket.js`, `media/*`, `webrtc.js`, `incoming.js`.
 - Ошибка в одном скрипте легко ломает весь runtime.
 
 4. Нет стратегии reconnect/heartbeat.
@@ -121,7 +121,7 @@
 5. Добавить unread + typing.
 
 ### Этап 2 (стабильность, 2-4 недели)
-1. Рефактор в модульное состояние (store/event bus).
+1. Продолжить рефактор в модульное состояние (store/event bus) поверх текущего разбиения `ui/*` и `media/*`.
 2. Переподключение RTC + обработка network transitions.
 3. Device settings modal + push-to-talk.
 4. Тесты на signaling flow и call lifecycle.
@@ -136,4 +136,3 @@
 - Максимальный прирост UX при минимальном риске: reconnect + real chat + unread/typing.
 - Максимальный прирост “ощущения Discord”: навигационная модель сервер/канал/DM + voice state panel.
 - Максимальный прирост production-готовности: security hardening Electron + HTTPS/WSS + тесты.
-

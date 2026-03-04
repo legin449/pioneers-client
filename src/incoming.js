@@ -135,11 +135,12 @@ async function processOffer(caller, offerData) {
     
     Callee = caller;
     ensureLocalCameraTile();
-    // try {
-    //     await ensureMicTrack(true);
-    // } catch (error) {
-    //     console.error("Microphone access failed:", error);
-    // }
+    // todo
+    try {
+        await ensureMicTrack(true);
+    } catch (error) {
+        console.error("Microphone access failed:", error);
+    }
     
     try {
         await getOffer(offerData);

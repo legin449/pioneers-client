@@ -77,7 +77,7 @@ function rejectIncomingCall() {
     // Если был offer, можно отправить сигнал об отклонении
     if (pendingOffer) {
         // Опционально: отправить сигнал об отклонении вызова
-        // sendCallSignal('reject', null, pendingOffer.caller);
+        sendCallSignal('reject', null, pendingOffer.caller);
     }
     
     // Закрываем peer connection если он был создан

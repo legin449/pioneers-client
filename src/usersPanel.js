@@ -38,11 +38,7 @@ if (userSearchInput) {
  * @returns {void}
  */
 function GetOnliners(){
-<<<<<<< HEAD
     fetch(resolveApiUrl('/api/v1/getOnline'), {
-=======
-    fetch('http://' + url + ':8085/api/v1/getOnline', {
->>>>>>> 7c15f138f56ef2994f3ce6c4456814560acb6bf0
         method: 'GET',
         headers: {
         'Content-Type': 'application/json',

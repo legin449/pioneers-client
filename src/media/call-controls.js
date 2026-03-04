@@ -18,6 +18,7 @@ callButton.addEventListener('click', async () => {
     } catch (error) {
         console.error('Microphone access failed:', error);
     }
+    beginOutgoingCallAttempt();
     createOffer();
     buttons.hidden = true;
     callButton2.hidden = true;

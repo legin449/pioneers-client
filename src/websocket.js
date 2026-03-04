@@ -1,4 +1,10 @@
 var socket
+const WS_URL = "ws://81.23.153.140:8080/ws";
+const WS_RECONNECT_BASE_DELAY_MS = 1000;
+const WS_RECONNECT_MAX_DELAY_MS = 10000;
+var wsReconnectTimeoutId = null;
+var wsReconnectAttempts = 0;
+var wsShouldReconnect = false;
 var Caller
 var Callee
 var displaySender
@@ -39,6 +45,11 @@ async function Register() {
  * @returns {void}
  */
 function sendCallSignal(type, data, to) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+        console.warn(`Skip signaling "${type}": WebSocket is not connected`);
+        return false;
+    }
+
     const json = JSON.stringify({
         type: type,
         from: Caller,
@@ -47,6 +58,44 @@ function sendCallSignal(type, data, to) {
         token: apiKey
     });
     socket.send(json);
+    return true;
+}
+
+/**
+ * Clears pending websocket reconnect timer.
+ *
+ * @returns {void}
+ */
+function clearWsReconnectTimer() {
+    if (!wsReconnectTimeoutId) {
+        return;
+    }
+
+    clearTimeout(wsReconnectTimeoutId);
+    wsReconnectTimeoutId = null;
+}
+
+/**
+ * Schedules websocket reconnect with exponential backoff.
+ *
+ * @returns {void}
+ */
+function scheduleWsReconnect() {
+    if (!wsShouldReconnect || !Caller || wsReconnectTimeoutId) {
+        return;
+    }
+
+    const delay = Math.min(
+        WS_RECONNECT_BASE_DELAY_MS * Math.pow(2, wsReconnectAttempts),
+        WS_RECONNECT_MAX_DELAY_MS
+    );
+    wsReconnectAttempts += 1;
+
+    logger(`WebSocket disconnected, reconnect in ${Math.round(delay / 1000)}s (attempt ${wsReconnectAttempts})`);
+    wsReconnectTimeoutId = setTimeout(() => {
+        wsReconnectTimeoutId = null;
+        connectWS();
+    }, delay);
 }
 
 /**
@@ -55,11 +104,17 @@ function sendCallSignal(type, data, to) {
  * @returns {Promise<void>}
  */
 async function connectWS() {
-    socket = new WebSocket("ws://81.23.153.140:8080/ws");
+    wsShouldReconnect = true;
+    clearWsReconnectTimer();
+    socket = new WebSocket(WS_URL);
     initIncomingCallUI();
 
     socket.addEventListener("open", () => {
+        wsReconnectAttempts = 0;
         Register()
+        if (typeof handleWebSocketReconnected === 'function') {
+            handleWebSocketReconnected();
+        }
     });
 
     socket.addEventListener("message", (event) => {
@@ -91,5 +146,13 @@ async function connectWS() {
         break;
 }
       logger(jsObject.data);
+    });
+
+    socket.addEventListener("error", (event) => {
+        console.error("WebSocket error:", event);
+    });
+
+    socket.addEventListener("close", () => {
+        scheduleWsReconnect();
     });
 }

@@ -22,6 +22,11 @@ ipcMain.on('quit-app', () => {
 
 initMain()
 
+/**
+ * Creates main Electron window, configures media permissions and loads renderer page.
+ *
+ * @returns {void}
+ */
 const createMainWindow = () => {
   // Create the browser window.
   mainWindow = new BrowserWindow({
@@ -65,6 +70,11 @@ const createMainWindow = () => {
   mainWindow.webContents.openDevTools();
 };
 
+/**
+ * Creates additional app window that loads the same renderer page.
+ *
+ * @returns {void}
+ */
 const createSecondaryWindow = () => {
   // Create the browser window.
   secondary = new BrowserWindow({

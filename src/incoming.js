@@ -1,3 +1,8 @@
+/**
+ * Initializes DOM references and handlers for incoming call panel.
+ *
+ * @returns {void}
+ */
 function initIncomingCallUI() {
     incomingCallContainer = document.getElementById('incoming-call-container');
     incomingCallerName = document.getElementById('incoming-caller-name');
@@ -13,7 +18,13 @@ function initIncomingCallUI() {
     }
 }
 
-// Показать плашку входящего вызова
+/**
+ * Shows incoming call banner and stores pending offer for further processing.
+ *
+ * @param {string} callerName - Display name of caller.
+ * @param {{caller: string, data: RTCSessionDescriptionInit|string}} offer - Deferred offer payload.
+ * @returns {void}
+ */
 function showIncomingCall(callerName, offer) {
     if (!incomingCallContainer || !incomingCallerName) {
         initIncomingCallUI();
@@ -31,7 +42,11 @@ function showIncomingCall(callerName, offer) {
     }, 30000);
 }
 
-// Принять входящий вызов
+/**
+ * Accepts pending incoming call and starts local media preparation.
+ *
+ * @returns {Promise<void>}
+ */
 async function acceptIncomingCall() {
     incomingCallContainer.classList.add('hidden');
     activeCall = true;
@@ -51,7 +66,11 @@ async function acceptIncomingCall() {
     pendingOffer = null;
 }
 
-// Отклонить входящий вызов
+/**
+ * Rejects pending incoming call and resets session state if needed.
+ *
+ * @returns {void}
+ */
 function rejectIncomingCall() {
     incomingCallContainer.classList.add('hidden');
     
@@ -69,12 +88,22 @@ function rejectIncomingCall() {
     pendingOffer = null;
 }
 
-// Проверка активного звонка
+/**
+ * Checks whether call is active from UI flag or peer connection state.
+ *
+ * @returns {boolean}
+ */
 function hasActiveCall() {
     return activeCall || (pc && pc.connectionState === 'connected');
 }
 
-// Обработка входящего offer с проверкой активного звонка
+/**
+ * Routes incoming offer either to auto-processing or to accept/reject banner.
+ *
+ * @param {string} caller - Caller username.
+ * @param {RTCSessionDescriptionInit|string} offerData - Offer SDP payload.
+ * @returns {void}
+ */
 function handleIncomingOffer(caller, offerData) {
     if (hasActiveCall()) {
         // Если есть активный звонок, принимаем offer без вопросов
@@ -90,7 +119,13 @@ function handleIncomingOffer(caller, offerData) {
     }
 }
 
-// Обработка offer (создание peer connection и т.д.)
+/**
+ * Processes offer SDP, creates peer connection when needed, and sends answer.
+ *
+ * @param {string} caller - Caller username.
+ * @param {RTCSessionDescriptionInit|string} offerData - Offer SDP payload.
+ * @returns {Promise<void>}
+ */
 async function processOffer(caller, offerData) {
     if (!pc) {
         pc = new RTCPeerConnection({

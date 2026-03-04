@@ -1,3 +1,8 @@
+/**
+ * Enables mouse-based resize for the video panel container by dragging its bottom edge.
+ *
+ * @returns {void}
+ */
 function initVideoPanelResize() {
     if (!videoPanelContainer) {
         return;

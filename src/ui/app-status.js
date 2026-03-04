@@ -1,7 +1,19 @@
+/**
+ * Logs diagnostic messages to the browser console.
+ *
+ * @param {unknown} logMessage - Message payload to log.
+ * @returns {void}
+ */
 function logger(logMessage) {
     console.log(logMessage);
 }
 
+/**
+ * Updates peer connection badge and label in the UI.
+ *
+ * @param {RTCPeerConnectionState|string|undefined} state - Current connection state.
+ * @returns {void}
+ */
 function updatePeerConnectionStatus(state) {
     if (!peerStatus || !peerStatusText) {
         return;

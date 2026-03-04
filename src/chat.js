@@ -7,6 +7,12 @@ const chatSend = document.getElementById('chat-send');
 const chatStore = new Map();
 let activeChatUser = null;
 
+/**
+ * Formats timestamp to HH:mm string for chat message metadata.
+ *
+ * @param {number|string|Date} timestamp - Input timestamp.
+ * @returns {string}
+ */
 function formatTime(timestamp) {
     const date = new Date(timestamp);
     const hours = String(date.getHours()).padStart(2, '0');
@@ -14,6 +20,12 @@ function formatTime(timestamp) {
     return `${hours}:${minutes}`;
 }
 
+/**
+ * Builds mock chat history for selected user.
+ *
+ * @param {string} user - Chat participant username.
+ * @returns {Array<{id: string, from: string, to: string, text: string, timestamp: number}>}
+ */
 function buildDemoHistoryFor(user) {
     const now = Date.now();
     const me = Caller || 'me';
@@ -43,6 +55,12 @@ function buildDemoHistoryFor(user) {
     ];
 }
 
+/**
+ * Simulates async history fetch from backend for selected user.
+ *
+ * @param {string} user - Chat participant username.
+ * @returns {Promise<Array<{id: string, from: string, to: string, text: string, timestamp: number}>>}
+ */
 function fetchChatHistoryMock(user) {
     return new Promise((resolve) => {
         setTimeout(() => {
@@ -51,6 +69,12 @@ function fetchChatHistoryMock(user) {
     });
 }
 
+/**
+ * Renders chat message list or empty state into chat container.
+ *
+ * @param {Array<{id: string, from: string, to: string, text: string, timestamp: number}>} messages - Messages to render.
+ * @returns {void}
+ */
 function renderChatMessages(messages) {
     chatMessages.innerHTML = '';
 
@@ -85,6 +109,12 @@ function renderChatMessages(messages) {
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
+/**
+ * Enables/disables chat input controls based on selected conversation.
+ *
+ * @param {boolean} enabled - Whether controls should be interactive.
+ * @returns {void}
+ */
 function setChatInputState(enabled) {
     chatInput.disabled = !enabled;
     chatSend.disabled = !enabled;
@@ -96,6 +126,12 @@ function setChatInputState(enabled) {
     }
 }
 
+/**
+ * Opens chat with target user and loads cached/mock history.
+ *
+ * @param {string|null} username - Selected chat user.
+ * @returns {Promise<void>}
+ */
 async function openChatWithUser(username) {
     activeChatUser = username || null;
 
@@ -121,6 +157,13 @@ async function openChatWithUser(username) {
     renderChatMessages(history);
 }
 
+/**
+ * Appends message to local in-memory store and re-renders active dialog.
+ *
+ * @param {string} user - Conversation key.
+ * @param {{id: string, from: string, to: string, text: string, timestamp: number}} message - Message payload.
+ * @returns {void}
+ */
 function appendMessage(user, message) {
     const history = chatStore.get(user) || [];
     history.push(message);
@@ -132,6 +175,11 @@ function appendMessage(user, message) {
     }
 }
 
+/**
+ * Sends current input as outgoing message and emits mock response.
+ *
+ * @returns {void}
+ */
 function sendCurrentMessage() {
     if (!activeChatUser) {
         return;
@@ -173,6 +221,12 @@ chatInput.addEventListener('keydown', (event) => {
     }
 });
 
+/**
+ * Handles user selection from users panel and opens related chat.
+ *
+ * @param {string|null} username - Selected username.
+ * @returns {void}
+ */
 function onCalleeSelected(username) {
     openChatWithUser(username);
 }

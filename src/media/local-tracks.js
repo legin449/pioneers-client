@@ -1,3 +1,9 @@
+/**
+ * Ensures microphone track exists and is connected to peer/local stream.
+ *
+ * @param {boolean} [startMuted=true] - Whether to keep the track muted after acquisition.
+ * @returns {Promise<MediaStreamTrack>}
+ */
 async function ensureMicTrack(startMuted = true) {
     if (micTrack && micTrack.readyState === 'live') {
         if (startMuted) {
@@ -34,6 +40,11 @@ async function ensureMicTrack(startMuted = true) {
     return micTrack;
 }
 
+/**
+ * Starts local camera track and binds it to local tile and peer connection.
+ *
+ * @returns {Promise<void>}
+ */
 async function startCameraTrack() {
     if (cameraTrack && cameraTrack.readyState === 'live') {
         updateCameraButtonState();
@@ -63,6 +74,11 @@ async function startCameraTrack() {
     });
 }
 
+/**
+ * Stops current camera track and switches local tile back to fallback state.
+ *
+ * @returns {void}
+ */
 function stopCameraTrack() {
     if (!cameraTrack) {
         updateCameraButtonState();
@@ -85,6 +101,11 @@ function stopCameraTrack() {
     syncLocalAvatarTile();
 }
 
+/**
+ * Stops and cleans up all local media resources and senders.
+ *
+ * @returns {void}
+ */
 function cleanupLocalMedia() {
     if (cameraTrack) {
         cameraTrack.stop();
@@ -115,6 +136,11 @@ function cleanupLocalMedia() {
     syncLocalAvatarTile();
 }
 
+/**
+ * Toggles local camera track on/off.
+ *
+ * @returns {Promise<void>}
+ */
 async function toggleCam() {
     ensureLocalCameraTile();
     if (cameraTrack && cameraTrack.readyState === 'live') {
@@ -128,6 +154,11 @@ async function toggleCam() {
     }
 }
 
+/**
+ * Toggles local microphone track enabled state.
+ *
+ * @returns {Promise<void>}
+ */
 async function toggleMic() {
     try {
         if (!micTrack || micTrack.readyState !== 'live') {

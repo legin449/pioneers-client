@@ -1,3 +1,8 @@
+/**
+ * Synchronizes microphone button appearance with current mic track state.
+ *
+ * @returns {void}
+ */
 function updateMicButtonState() {
     const micEnabled = Boolean(micTrack && micTrack.readyState === 'live' && micTrack.enabled);
     micButton.classList.toggle('is-active', micEnabled);
@@ -11,6 +16,11 @@ function updateMicButtonState() {
     micButton.title = micEnabled ? 'Mute microphone' : 'Unmute microphone';
 }
 
+/**
+ * Synchronizes camera button appearance with current camera track state.
+ *
+ * @returns {void}
+ */
 function updateCameraButtonState() {
     const cameraEnabled = Boolean(cameraTrack && cameraTrack.readyState === 'live');
     cameraButton.classList.toggle('is-active', cameraEnabled);
@@ -24,6 +34,11 @@ function updateCameraButtonState() {
     cameraButton.title = cameraEnabled ? 'Turn camera off' : 'Turn camera on';
 }
 
+/**
+ * Synchronizes screen share button appearance with current screen share state.
+ *
+ * @returns {void}
+ */
 function updateStreamButtonState() {
     const sharing = videoManager.streams.has("displayVideo");
     streamButton.classList.toggle('is-active', sharing);
@@ -43,6 +58,13 @@ const DEFAULT_SCREEN_SHARE_SETTINGS = {
     fps: 120
 };
 
+/**
+ * Reads positive integer from an input element and falls back when invalid.
+ *
+ * @param {HTMLInputElement|null} input - Input that may contain a numeric value.
+ * @param {number} fallback - Default value when input is empty or invalid.
+ * @returns {number}
+ */
 function readPositiveNumber(input, fallback) {
     if (!input || input.value.trim() === '') {
         return fallback;
@@ -56,6 +78,11 @@ function readPositiveNumber(input, fallback) {
     return Math.round(parsed);
 }
 
+/**
+ * Builds screen share constraints based on UI fields and defaults.
+ *
+ * @returns {{width: number, height: number, fps: number}}
+ */
 function getScreenShareSettings() {
     const width = readPositiveNumber(streamWidthInput, DEFAULT_SCREEN_SHARE_SETTINGS.width);
     const height = readPositiveNumber(streamHeightInput, DEFAULT_SCREEN_SHARE_SETTINGS.height);

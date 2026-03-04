@@ -1,5 +1,10 @@
 var apiKey
 
+/**
+ * Handles login button click: authorizes user, stores token and starts WS session.
+ *
+ * @returns {Promise<void>}
+ */
 loginButton.addEventListener("click", async () => {
     postData = {
         username: loginField.value,

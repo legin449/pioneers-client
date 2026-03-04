@@ -25,10 +25,23 @@ var acceptCallButton = null;
 var rejectCallButton = null;
 var pendingOffer = null;
 
+/**
+ * Registers current user in signaling backend after WebSocket connection opens.
+ *
+ * @returns {Promise<void>}
+ */
 async function Register() {
     sendCallSignal("connect", Caller)
 }
 
+/**
+ * Sends signaling payload through active WebSocket connection.
+ *
+ * @param {string} type - Signal type (offer/answer/candidate/connect/reject).
+ * @param {unknown} data - Signal data payload.
+ * @param {string|undefined} to - Target username.
+ * @returns {void}
+ */
 function sendCallSignal(type, data, to) {
     json = JSON.stringify({
         type: type,
@@ -40,6 +53,11 @@ function sendCallSignal(type, data, to) {
     socket.send(json);
 }
 
+/**
+ * Creates signaling WebSocket and subscribes to server events.
+ *
+ * @returns {Promise<void>}
+ */
 async function connectWS() {
     socket = new WebSocket("ws://81.23.153.140:8080/ws");
     initIncomingCallUI();

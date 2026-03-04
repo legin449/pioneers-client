@@ -73,6 +73,11 @@ endCall.addEventListener("click", () => {
     resetCallSession('ended-by-user');
 });
 
+/**
+ * Clears all streams from video manager and updates call-related UI flags.
+ *
+ * @returns {Promise<void>}
+ */
 async function emptyStreams() {
     videoManager.removeAllStreams();
     activeCall = false;
@@ -80,6 +85,11 @@ async function emptyStreams() {
     syncLocalAvatarTile();
 }
 
+/**
+ * Sets preferred outgoing video codec order on current video transceiver.
+ *
+ * @returns {void}
+ */
 function changeCodec() {
     const transceiver = pc.getTransceivers().find((t) => t.sender.track.kind === 'video');
     const codecs = RTCRtpSender.getCapabilities('video').codecs;
@@ -89,6 +99,11 @@ function changeCodec() {
     }
 }
 
+/**
+ * Adjusts sender degradation preference for better frame rate stability.
+ *
+ * @returns {void}
+ */
 function changeDegradation() {
     sender = pc.getSenders()[1];
     const params = sender.getParameters();

@@ -310,9 +310,16 @@ async function connectWS() {
         resetCallSession('ended-by-peer');
         break;
     case "turn_secret":
-        turn_user = jsObject.data.username
-        turn_password = jsObject.data.password
-        turn_urls = jsObject.data.urls
+        turn_config = {
+            iceServers: [
+                { urls: jsObject.data.urls,
+                    username: jsObject.data.username,
+                    password: jsObject.data.password
+                 }
+
+            ]
+        }
+        logger(turn_config)
 }
       logger(jsObject.data);
     });

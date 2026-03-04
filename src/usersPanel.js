@@ -1,6 +1,11 @@
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
 
+/**
+ * Enables call button only when a valid callee is selected.
+ *
+ * @returns {void}
+ */
 function updateCallButtonAvailability() {
     if (!callButton) return;
     const hasCallee = typeof Callee === 'string' && Callee.trim() !== '';
@@ -13,6 +18,11 @@ if (userSearchInput) {
     });
 }
 
+/**
+ * Fetches online users list from backend and refreshes users panel cache.
+ *
+ * @returns {void}
+ */
 function GetOnliners(){
     fetch('http://81.23.153.140:8080/api/v1/getOnline', {
         method: 'GET',
@@ -29,6 +39,12 @@ function GetOnliners(){
     .catch(error => console.error('Error posting data:', error));
 }
 
+/**
+ * Normalizes raw backend users payload to unified shape.
+ *
+ * @param {unknown} data - Raw API response.
+ * @returns {Array<{username: string, online: boolean}>}
+ */
 function normalizeUsers(data) {
     if (!Array.isArray(data)) {
         return [];
@@ -52,6 +68,11 @@ function normalizeUsers(data) {
         .filter((user) => user.username && user.username !== Caller);
 }
 
+/**
+ * Renders users list with filtering and selected user highlighting.
+ *
+ * @returns {void}
+ */
 function renderUsersList() {
     const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === Callee);
     if (Callee && !selectedUserStillOnline) {

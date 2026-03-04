@@ -4,6 +4,11 @@ const PEER_CONNECTION_TIMEOUT_MS = 30000;
 var peerConnectionTimeoutId = null;
 var isResettingCallSession = false;
 
+/**
+ * Clears pending peer connection timeout timer.
+ *
+ * @returns {void}
+ */
 function clearPeerConnectionConnectTimeout() {
     if (peerConnectionTimeoutId) {
         clearTimeout(peerConnectionTimeoutId);
@@ -11,6 +16,11 @@ function clearPeerConnectionConnectTimeout() {
     }
 }
 
+/**
+ * Schedules timeout for non-connected peer connection states.
+ *
+ * @returns {void}
+ */
 function schedulePeerConnectionConnectTimeout() {
     clearPeerConnectionConnectTimeout();
 
@@ -33,6 +43,12 @@ function schedulePeerConnectionConnectTimeout() {
     }, PEER_CONNECTION_TIMEOUT_MS);
 }
 
+/**
+ * Resets current call session, closes peer connection and cleans related UI/media state.
+ *
+ * @param {string} [reason='unknown'] - Diagnostic reset reason.
+ * @returns {void}
+ */
 function resetCallSession(reason = 'unknown') {
     if (isResettingCallSession) {
         return;
@@ -77,35 +93,11 @@ function resetCallSession(reason = 'unknown') {
     }
 }
 
-function getRemoteAvatarInitial() {
-    const source = (Callee || "").trim();
-    if (!source) return "U";
-    return source[0].toUpperCase();
-}
-
-function getRemoteAvatarColor(seed) {
-    const palette = ["#42A5F5", "#26A69A", "#FF7043", "#AB47BC", "#7E57C2", "#66BB6A"];
-    let hash = 0;
-    for (let i = 0; i < seed.length; i += 1) {
-        hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-    }
-    return palette[Math.abs(hash) % palette.length];
-}
-
-function syncRemoteStreamAvatar(stream) {
-    const streamId = stream.id;
-    const hasAudio = stream.getAudioTracks().some(track => track.readyState === 'live');
-    const hasVideo = stream.getVideoTracks().some(track => track.readyState === 'live');
-    const showAvatar = hasAudio && !hasVideo;
-
-    videoManager.setStreamAvatar(
-        streamId,
-        getRemoteAvatarInitial(),
-        getRemoteAvatarColor(`${Callee || "remote"}:${streamId}`),
-        showAvatar
-    );
-}
-
+/**
+ * Creates local SDP offer and sends it through signaling.
+ *
+ * @returns {Promise<void>}
+ */
 async function createOffer() {
     const offer = await pc.createOffer();
     logger(offer)
@@ -113,6 +105,12 @@ async function createOffer() {
     sendCallSignal('offer', offer, Callee);
 }
 
+/**
+ * Applies remote SDP answer received from signaling.
+ *
+ * @param {RTCSessionDescriptionInit} answer - Remote answer.
+ * @returns {Promise<void>}
+ */
 async function getAnswer(answer) {
     const value = answer
     await pc.setRemoteDescription(
@@ -120,6 +118,12 @@ async function getAnswer(answer) {
     );
 }
 
+/**
+ * Applies incoming offer, generates local answer and sends it.
+ *
+ * @param {RTCSessionDescriptionInit} offer - Remote offer.
+ * @returns {Promise<void>}
+ */
 async function getOffer(offer) {
     try {
         const value = JSON.parse(offer)
@@ -137,6 +141,11 @@ async function getOffer(offer) {
     sendCallSignal('answer', answer, Callee); 
 }
 
+/**
+ * Subscribes to ICE candidate events and forwards candidates to signaling.
+ *
+ * @returns {Promise<void>}
+ */
 async function iceCandidate() {
     pc.addEventListener('icecandidate', event => {
     if (event.candidate) {
@@ -146,6 +155,11 @@ async function iceCandidate() {
     });
 }
 
+/**
+ * Initializes all peer connection event listeners for call lifecycle handling.
+ *
+ * @returns {void}
+ */
 function initListenersPeerConn(){
     updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
     schedulePeerConnectionConnectTimeout();
@@ -162,7 +176,6 @@ function initListenersPeerConn(){
                 videoManager.removeStream(stream.id);
             }
         });
-        test = stream
         logger(stream.getTracks())
     }
 
@@ -186,14 +199,4 @@ function initListenersPeerConn(){
     }
     };
     iceCandidate()
-}
-
-function sortByMimeTypes(codecs, preferredOrder) {
-  return codecs.sort((a, b) => {
-    const indexA = preferredOrder.indexOf(a.mimeType);
-    const indexB = preferredOrder.indexOf(b.mimeType);
-    const orderA = indexA >= 0 ? indexA : Number.MAX_VALUE;
-    const orderB = indexB >= 0 ? indexB : Number.MAX_VALUE;
-    return orderA - orderB;
-  });
 }

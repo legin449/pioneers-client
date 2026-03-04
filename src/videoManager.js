@@ -1,4 +1,10 @@
+/**
+ * Manages video stream tiles and layout modes in the call panel.
+ */
 class VideoStreamManager {
+    /**
+     * @param {string} containerId - DOM id of video container element.
+     */
     constructor(containerId) {
         this.container = document.getElementById(containerId);
         this.streams = new Map();
@@ -21,6 +27,11 @@ class VideoStreamManager {
         document.addEventListener('keydown', this.documentKeyDownHandler);
     }
 
+    /**
+     * Detaches global listeners and removes all managed streams.
+     *
+     * @returns {void}
+     */
     destroy() {
         window.removeEventListener('resize', this.resizeHandler);
         document.removeEventListener('fullscreenchange', this.fullscreenChangeHandler);
@@ -30,6 +41,14 @@ class VideoStreamManager {
         this.removeAllStreams();
     }
 
+    /**
+     * Adds media stream tile to the UI and keeps manager maps in sync.
+     *
+     * @param {MediaStream} stream - Stream to render.
+     * @param {string} streamId - Unique stream id.
+     * @param {{muted?: boolean, controls?: boolean}} [options={}] - Video element options.
+     * @returns {HTMLVideoElement|null}
+     */
     addStream(stream, streamId, options = {}) {
         if (this.videoElements.has(streamId)) {
             console.warn(`Stream with id ${streamId} already exists.`);
@@ -88,6 +107,12 @@ class VideoStreamManager {
         return videoElement;
     }
 
+    /**
+     * Handles context-menu click on video element.
+     *
+     * @param {MouseEvent} event - Context menu event.
+     * @returns {void}
+     */
     handleVideoContextMenu(event) {
         event.preventDefault();
         event.stopPropagation();
@@ -95,6 +120,14 @@ class VideoStreamManager {
         this.openVolumeMenu(videoElement, event.clientX, event.clientY);
     }
 
+    /**
+     * Opens custom volume popup near pointer for given video element.
+     *
+     * @param {HTMLVideoElement} videoElement - Target video element.
+     * @param {number} x - Pointer X coordinate.
+     * @param {number} y - Pointer Y coordinate.
+     * @returns {void}
+     */
     openVolumeMenu(videoElement, x, y) {
         this.closeVolumeMenu();
 
@@ -160,6 +193,11 @@ class VideoStreamManager {
         syncUi();
     }
 
+    /**
+     * Closes and removes currently opened volume popup.
+     *
+     * @returns {void}
+     */
     closeVolumeMenu() {
         if (this.volumeContextMenu) {
             this.volumeContextMenu.remove();
@@ -167,24 +205,39 @@ class VideoStreamManager {
         }
     }
 
+    /**
+     * Closes volume popup when user clicks outside it.
+     *
+     * @param {PointerEvent} event - Pointer event.
+     * @returns {void}
+     */
     handleDocumentPointerDown(event) {
         if (!this.volumeContextMenu) return;
         if (this.volumeContextMenu.contains(event.target)) return;
         this.closeVolumeMenu();
     }
 
+    /**
+     * Closes volume popup on Escape key.
+     *
+     * @param {KeyboardEvent} event - Keyboard event.
+     * @returns {void}
+     */
     handleDocumentKeyDown(event) {
         if (event.key === 'Escape') {
             this.closeVolumeMenu();
         }
     }
 
-    hasVideoTrack(streamId) {
-        const stream = this.streams.get(streamId);
-        if (!stream) return false;
-        return stream.getVideoTracks().some((track) => track.readyState === 'live');
-    }
-
+    /**
+     * Sets avatar overlay content and visibility for a stream tile.
+     *
+     * @param {string} streamId - Target stream id.
+     * @param {string} letter - Avatar letter.
+     * @param {string} color - Avatar background color.
+     * @param {boolean} visible - Whether overlay should be visible.
+     * @returns {boolean}
+     */
     setStreamAvatar(streamId, letter, color, visible) {
         const tile = this.tileElements.get(streamId);
         if (!tile) return false;
@@ -216,6 +269,12 @@ class VideoStreamManager {
         return true;
     }
 
+    /**
+     * Removes tile element and updates current layout mode if needed.
+     *
+     * @param {string} tileId - Tile/stream id.
+     * @returns {boolean}
+     */
     removeTile(tileId) {
         const tile = this.tileElements.get(tileId);
         if (!tile) return false;
@@ -245,6 +304,12 @@ class VideoStreamManager {
         return true;
     }
 
+    /**
+     * Requests browser fullscreen and switches manager to fullscreen layout.
+     *
+     * @param {string} streamId - Stream id to focus.
+     * @returns {Promise<void>}
+     */
     async openFullscreen(streamId) {
         if (!this.tileElements.has(streamId)) return;
 
@@ -263,6 +328,11 @@ class VideoStreamManager {
         }
     }
 
+    /**
+     * Re-renders focus layouts on viewport resize.
+     *
+     * @returns {void}
+     */
     handleResize() {
         if (this.layoutMode === 'pip' && this.mainVideoId) {
             this.enterPipMode(this.mainVideoId);
@@ -273,6 +343,11 @@ class VideoStreamManager {
         }
     }
 
+    /**
+     * Keeps internal layout mode in sync with document fullscreen state.
+     *
+     * @returns {void}
+     */
     handleDocumentFullscreenChange() {
         if (!document.fullscreenElement && this.layoutMode === 'fullscreen') {
             this.exitFullscreenMode();
@@ -284,6 +359,12 @@ class VideoStreamManager {
         }
     }
 
+    /**
+     * Handles click on stream video and toggles focus/fullscreen modes.
+     *
+     * @param {MouseEvent} event - Click event.
+     * @returns {void}
+     */
     handleVideoClick(event) {
         const videoElement = event.currentTarget;
         const streamId = videoElement.id.replace('stream-', '');
@@ -310,6 +391,12 @@ class VideoStreamManager {
         }
     }
 
+    /**
+     * Switches layout to picture-in-picture style focus mode.
+     *
+     * @param {string} mainStreamId - Stream id to focus.
+     * @returns {void}
+     */
     enterPipMode(mainStreamId) {
         if (!this.tileElements.has(mainStreamId)) {
             console.warn(`Stream ${mainStreamId} not found`);
@@ -321,6 +408,11 @@ class VideoStreamManager {
         this.renderFocusLayout(mainStreamId, false);
     }
 
+    /**
+     * Exits picture-in-picture focus mode back to grid.
+     *
+     * @returns {void}
+     */
     exitPipMode() {
         if (this.layoutMode !== 'pip') return;
 
@@ -329,6 +421,12 @@ class VideoStreamManager {
         this.restoreGridLayout();
     }
 
+    /**
+     * Switches layout to fullscreen focus mode.
+     *
+     * @param {string|null} [mainStreamId=null] - Stream id to focus.
+     * @returns {void}
+     */
     enterFullscreenMode(mainStreamId = null) {
         if (this.tileElements.size === 0) return;
 
@@ -343,6 +441,11 @@ class VideoStreamManager {
         this.renderFocusLayout(targetId, true);
     }
 
+    /**
+     * Exits fullscreen focus mode back to grid.
+     *
+     * @returns {void}
+     */
     exitFullscreenMode() {
         if (this.layoutMode !== 'fullscreen') return;
 
@@ -351,6 +454,13 @@ class VideoStreamManager {
         this.restoreGridLayout();
     }
 
+    /**
+     * Renders focus layout with one main tile and optional thumbnails row.
+     *
+     * @param {string} mainStreamId - Stream id for main tile.
+     * @param {boolean} isFullscreen - Whether fullscreen mode is active.
+     * @returns {void}
+     */
     renderFocusLayout(mainStreamId, isFullscreen) {
         this.clearContainer();
         this.container.classList.add('video-focus-mode');
@@ -411,6 +521,12 @@ class VideoStreamManager {
         }
     }
 
+    /**
+     * Resets CSS classes and inline styles of a tile to base state.
+     *
+     * @param {HTMLElement} tile - Tile element.
+     * @returns {void}
+     */
     resetTileStyles(tile) {
         tile.className = 'video-tile';
         tile.onclick = null;
@@ -429,12 +545,22 @@ class VideoStreamManager {
         }
     }
 
+    /**
+     * Removes all children from manager container.
+     *
+     * @returns {void}
+     */
     clearContainer() {
         while (this.container.firstChild) {
             this.container.removeChild(this.container.firstChild);
         }
     }
 
+    /**
+     * Restores classic grid layout with all existing tiles.
+     *
+     * @returns {void}
+     */
     restoreGridLayout() {
         this.clearContainer();
         this.container.classList.remove('video-focus-mode');
@@ -448,6 +574,11 @@ class VideoStreamManager {
         this.updateGridLayout();
     }
 
+    /**
+     * Applies grid template based on active tile count.
+     *
+     * @returns {void}
+     */
     updateGridLayout() {
         const count = this.tileElements.size;
 
@@ -480,6 +611,12 @@ class VideoStreamManager {
         }
     }
 
+    /**
+     * Removes stream tile, stops stream tracks and cleans manager maps.
+     *
+     * @param {string} streamId - Stream id to remove.
+     * @returns {boolean}
+     */
     removeStream(streamId) {
         const videoElement = this.videoElements.get(streamId);
         const tile = this.tileElements.get(streamId);
@@ -507,6 +644,11 @@ class VideoStreamManager {
         return removed;
     }
 
+    /**
+     * Removes all registered streams from manager.
+     *
+     * @returns {void}
+     */
     removeAllStreams() {
         this.layoutMode = 'grid';
         this.mainVideoId = null;

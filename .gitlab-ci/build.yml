@@ -6,6 +6,9 @@ build_appimage:
   script:
     - mkdir -p ./pkg
 
+    # обновление версии сборки
+    - sed -i "s|APPVERSIONPLACEHOLDER|${CI_PROJECT_NAME}-${VERSION}|g" src/index.html
+
     # сбока AppImage пакета
     - npm run dist:appimage -- -c.extraMetadata.version="${VERSION}"
     - APPIMAGE_SRC=$(find ./dist -maxdepth 1 -type f -name "*.AppImage" -printf "%f\n" | head -n 1)
@@ -24,6 +27,9 @@ build_archlinux:
   script:
     - mkdir -p ./pkg
 
+    # обновление версии сборки
+    - sed -i "s|APPVERSIONPLACEHOLDER|${CI_PROJECT_NAME}-${VERSION}|g" src/index.html
+
     # сборка archlinux пакета
     - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}"
     - ARCHLINUX_SRC=$(find ./dist -maxdepth 1 -type f -name "*.pacman" -printf "%f\n" | head -n 1)
@@ -41,6 +47,9 @@ build_win:
     - init_vars
   script:
     - mkdir -p ./pkg
+
+    # обновление версии сборки
+    - sed -i "s|APPVERSIONPLACEHOLDER|${CI_PROJECT_NAME}-${VERSION}|g" src/index.html
 
     # сбока windows пакета
     - npm run dist:win -- -c.extraMetadata.version="${VERSION}"

@@ -82,8 +82,14 @@
             <ul id="user-list" class="friends-list selectable-list"></ul>
           </div>
           <div id="peer-status" class="peer-status">
-            <span id="peer-status-indicator" class="peer-status-indicator"></span>
-            <span id="peer-status-text">Не подключено</span>
+            <div class="status-line">
+              <span id="peer-status-indicator" class="peer-status-indicator"></span>
+              <span id="peer-status-text">WebRTC: Не подключено</span>
+            </div>
+            <div class="status-line">
+              <span id="ws-status-indicator" class="peer-status-indicator"></span>
+              <span id="ws-status-text">WebSocket: Не подключено</span>
+            </div>
           </div>
         </div>
 

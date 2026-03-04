@@ -18,7 +18,7 @@ function logger(logMessage) {
  * @returns {void}
  */
 function updatePeerConnectionStatus(state) {
-    if (!peerStatus || !peerStatusText) {
+    if (!peerStatus || !peerStatusText || !peerStatusIndicator) {
         return;
     }
 
@@ -32,8 +32,33 @@ function updatePeerConnectionStatus(state) {
         failed: 'Ошибка подключения',
         closed: 'Соединение закрыто'
     };
-    peerStatus.classList.toggle('connected', isConnected);
-    peerStatusText.textContent = statusLabels[normalizedState] || `Состояние: ${normalizedState}`;
+    peerStatusIndicator.classList.toggle('connected', isConnected);
+    peerStatusText.textContent = `WebRTC: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
+}
+
+/**
+ * Updates websocket badge and label in the UI.
+ *
+ * @param {'connecting'|'connected'|'disconnected'|'failed'|string|undefined} state - Current websocket state.
+ * @returns {void}
+ */
+function updateWebSocketStatus(state) {
+    if (!wsStatusText || !wsStatusIndicator) {
+        return;
+    }
+
+    const normalizedState = state || 'disconnected';
+    const isConnected = normalizedState === 'connected';
+    const statusLabels = {
+        connecting: 'Подключение...',
+        connected: 'Подключено',
+        disconnected: 'Не подключено',
+        failed: 'Ошибка подключения'
+    };
+
+    wsStatusIndicator.classList.toggle('connected', isConnected);
+    wsStatusText.textContent = `WebSocket: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
 }
 
 updatePeerConnectionStatus('disconnected');
+updateWebSocketStatus('disconnected');

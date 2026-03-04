@@ -106,11 +106,17 @@ function scheduleWsReconnect() {
 async function connectWS() {
     wsShouldReconnect = true;
     clearWsReconnectTimer();
+    if (typeof updateWebSocketStatus === 'function') {
+        updateWebSocketStatus('connecting');
+    }
     socket = new WebSocket(WS_URL);
     initIncomingCallUI();
 
     socket.addEventListener("open", () => {
         wsReconnectAttempts = 0;
+        if (typeof updateWebSocketStatus === 'function') {
+            updateWebSocketStatus('connected');
+        }
         Register()
         if (typeof handleWebSocketReconnected === 'function') {
             handleWebSocketReconnected();
@@ -149,10 +155,16 @@ async function connectWS() {
     });
 
     socket.addEventListener("error", (event) => {
+        if (typeof updateWebSocketStatus === 'function') {
+            updateWebSocketStatus('failed');
+        }
         console.error("WebSocket error:", event);
     });
 
     socket.addEventListener("close", () => {
+        if (typeof updateWebSocketStatus === 'function') {
+            updateWebSocketStatus('disconnected');
+        }
         scheduleWsReconnect();
     });
 }

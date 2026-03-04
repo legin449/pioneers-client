@@ -249,12 +249,19 @@ body {
 
 .peer-status {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   padding: 10px 12px 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   color: #b9bbbe;
   font-size: 0.8rem;
+}
+
+.status-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .peer-status-indicator {
@@ -266,6 +273,11 @@ body {
 }
 
 .peer-status.connected .peer-status-indicator {
+  background: #3ba55d;
+  box-shadow: 0 0 0 2px rgba(59, 165, 93, 0.22);
+}
+
+.peer-status-indicator.connected {
   background: #3ba55d;
   box-shadow: 0 0 0 2px rgba(59, 165, 93, 0.22);
 }

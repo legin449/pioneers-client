@@ -314,7 +314,7 @@ async function connectWS() {
             iceServers: [
                 { urls: jsObject.data.urls,
                     username: jsObject.data.username,
-                    password: jsObject.data.password
+                    credential: jsObject.data.password
                  }
 
             ]

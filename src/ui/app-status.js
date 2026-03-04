@@ -12,6 +12,43 @@ function logger(logMessage) {
 }
 
 /**
+ * Captures current microphone runtime state for diagnostics.
+ *
+ * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, hasSender: boolean, streamTracks: number, peerState: string|null}}
+ */
+function getMicStateSnapshot() {
+    const track = globalThis.micTrack || null;
+    const sender = globalThis.micSender || null;
+    const stream = globalThis.micStream || null;
+    const peer = globalThis.pc || null;
+
+    return {
+        hasTrack: Boolean(track),
+        readyState: track ? track.readyState : null,
+        enabled: Boolean(track && track.enabled),
+        hasSender: Boolean(sender),
+        streamTracks: stream ? stream.getTracks().length : 0,
+        peerState: peer ? peer.connectionState : null
+    };
+}
+
+/**
+ * Logs microphone state with source function name.
+ *
+ * @param {string} functionName - Function that produced the log.
+ * @param {Record<string, unknown>} [details={}] - Extra context payload.
+ * @returns {void}
+ */
+function logMicrophoneState(functionName, details = {}) {
+    logger({
+        scope: 'microphone',
+        functionName,
+        micState: getMicStateSnapshot(),
+        details
+    });
+}
+
+/**
  * Updates peer connection badge and label in the UI.
  *
  * @param {RTCPeerConnectionState|string|undefined} state - Current connection state.

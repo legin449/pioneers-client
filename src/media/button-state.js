@@ -14,6 +14,7 @@ function updateMicButtonState() {
             : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 11H17C17 13.76 14.76 16 12 16C9.24 16 7 13.76 7 11H5C5 14.53 7.61 17.43 11 17.92V21H13V17.92C16.39 17.43 19 14.53 19 11Z" fill="currentColor"/><path d="M15 6V11C15 12.66 13.66 14 12 14C10.34 14 9 12.66 9 11V6C9 4.34 10.34 3 12 3C13.66 3 15 4.34 15 6Z" fill="currentColor"/><path d="M21 4L4 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
     }
     micButton.title = micEnabled ? 'Mute microphone' : 'Unmute microphone';
+    logMicrophoneState('updateMicButtonState', { micEnabled });
 }
 
 /**

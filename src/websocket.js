@@ -9,6 +9,7 @@ var micSender
 var micStream
 var cameraTrack
 var micTrack
+var quickMuteSnapshot
 var avatarVideoTrack
 var avatarCanvas
 var avatarCanvasCtx

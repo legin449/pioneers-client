@@ -52,6 +52,28 @@ function updateStreamButtonState() {
     streamButton.title = sharing ? 'Stop screen share' : 'Start screen share';
 }
 
+/**
+ * Synchronizes quick mute button appearance with current quick mute mode state.
+ *
+ * @returns {void}
+ */
+function updateQuickMuteAllButtonState() {
+    if (!quickMuteAllButton) {
+        return;
+    }
+
+    const quickMuted = Boolean(quickMuteSnapshot);
+    quickMuteAllButton.classList.toggle('is-active', quickMuted);
+
+    const icon = quickMuteAllButton.querySelector('.btn-icon');
+    if (icon) {
+        icon.innerHTML = quickMuted
+            ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 5.5C14.5 4.12 13.38 3 12 3C10.62 3 9.5 4.12 9.5 5.5V12C9.5 13.38 10.62 14.5 12 14.5C13.38 14.5 14.5 13.38 14.5 12V5.5Z" fill="currentColor"/><path d="M17 11.5C17 14.26 14.76 16.5 12 16.5C9.24 16.5 7 14.26 7 11.5H5C5 14.79 7.39 17.54 10.5 18.1V21H13.5V18.1C16.61 17.54 19 14.79 19 11.5H17Z" fill="currentColor"/><path d="M20.49 3.51L3.51 20.49" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+            : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 15C13.66 15 15 13.66 15 12V6C15 4.34 13.66 3 12 3C10.34 3 9 4.34 9 6V12C9 13.66 10.34 15 12 15Z" fill="currentColor"/><path d="M17 12C17 14.76 14.76 17 12 17C9.24 17 7 14.76 7 12H5C5 15.53 7.61 18.43 11 18.92V21H13V18.92C16.39 18.43 19 15.53 19 12H17Z" fill="currentColor"/></svg>';
+    }
+    quickMuteAllButton.title = quickMuted ? 'Restore previous media state' : 'Quick mute all streams';
+}
+
 const DEFAULT_SCREEN_SHARE_SETTINGS = {
     width: 2560,
     height: 1440,

@@ -67,6 +67,12 @@ class VideoStreamManager {
 
         if (options.muted) videoElement.muted = true;
         if (options.controls) videoElement.controls = true;
+        if (typeof quickMuteSnapshot !== 'undefined' && quickMuteSnapshot) {
+            if (typeof registerQuickMuteVideoState === 'function') {
+                registerQuickMuteVideoState(streamId, videoElement);
+            }
+            videoElement.muted = true;
+        }
 
         videoElement.srcObject = stream;
         videoElement.addEventListener('click', this.videoClickHandler);

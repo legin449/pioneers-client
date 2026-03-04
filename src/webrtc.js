@@ -1,46 +1,165 @@
 var pc
 const videoManager = new VideoStreamManager('video-container');
-const PEER_CONNECTION_TIMEOUT_MS = 30000;
-var peerConnectionTimeoutId = null;
+const OUTGOING_CALL_CONNECT_TIMEOUT_MS = 30000;
+const WEBRTC_RECONNECT_DELAY_MS = 2000;
+const WEBRTC_RECONNECT_TIMEOUT_MS = 30000;
+var outgoingCallTimeoutId = null;
+var webrtcReconnectTimeoutId = null;
+var webrtcReconnectWindowTimeoutId = null;
+var webrtcReconnectAttempts = 0;
+var isOutgoingCallAttempt = false;
 var isResettingCallSession = false;
 
 /**
- * Clears pending peer connection timeout timer.
+ * Clears pending outgoing call timeout timer.
  *
  * @returns {void}
  */
-function clearPeerConnectionConnectTimeout() {
-    if (peerConnectionTimeoutId) {
-        clearTimeout(peerConnectionTimeoutId);
-        peerConnectionTimeoutId = null;
+function clearOutgoingCallConnectTimeout() {
+    if (outgoingCallTimeoutId) {
+        clearTimeout(outgoingCallTimeoutId);
+        outgoingCallTimeoutId = null;
     }
 }
 
 /**
- * Schedules timeout for non-connected peer connection states.
+ * Clears pending WebRTC reconnect timer.
  *
  * @returns {void}
  */
-function schedulePeerConnectionConnectTimeout() {
-    clearPeerConnectionConnectTimeout();
-
-    if (!pc) {
+function clearWebRtcReconnectTimer() {
+    if (!webrtcReconnectTimeoutId) {
         return;
     }
 
-    const state = pc.connectionState;
-    if (state === 'connected' || state === 'closed' || state === 'failed' || state === 'disconnected') {
+    clearTimeout(webrtcReconnectTimeoutId);
+    webrtcReconnectTimeoutId = null;
+}
+
+/**
+ * Clears pending WebRTC reconnect window timeout.
+ *
+ * @returns {void}
+ */
+function clearWebRtcReconnectWindowTimeout() {
+    if (!webrtcReconnectWindowTimeoutId) {
         return;
     }
 
-    peerConnectionTimeoutId = setTimeout(() => {
+    clearTimeout(webrtcReconnectWindowTimeoutId);
+    webrtcReconnectWindowTimeoutId = null;
+}
+
+/**
+ * Starts 30s reconnect window for interrupted peer connection.
+ *
+ * @param {string} reason - Diagnostic reconnect reason.
+ * @returns {void}
+ */
+function startWebRtcReconnectWindow(reason) {
+    if (webrtcReconnectWindowTimeoutId) {
+        return;
+    }
+
+    logger(`WebRTC reconnect window started (${WEBRTC_RECONNECT_TIMEOUT_MS / 1000}s) due to ${reason}`);
+    webrtcReconnectWindowTimeoutId = setTimeout(() => {
+        webrtcReconnectWindowTimeoutId = null;
+        if (!pc || pc.connectionState === 'connected') {
+            return;
+        }
+        resetCallSession(`webrtc-reconnect-timeout-${reason}`);
+    }, WEBRTC_RECONNECT_TIMEOUT_MS);
+}
+
+/**
+ * Starts 30s timeout for outgoing calls when connection is not established.
+ *
+ * @returns {void}
+ */
+function scheduleOutgoingCallConnectTimeout() {
+    clearOutgoingCallConnectTimeout();
+
+    if (!pc || !isOutgoingCallAttempt) {
+        return;
+    }
+
+    outgoingCallTimeoutId = setTimeout(() => {
         if (!pc || pc.connectionState === 'connected') {
             return;
         }
 
-        logger(`Peer connection timeout after ${PEER_CONNECTION_TIMEOUT_MS / 1000}s, dropping call`);
-        resetCallSession('connection-timeout');
-    }, PEER_CONNECTION_TIMEOUT_MS);
+        logger(`Outgoing call timeout after ${OUTGOING_CALL_CONNECT_TIMEOUT_MS / 1000}s, dropping call`);
+        resetCallSession('outgoing-call-timeout');
+    }, OUTGOING_CALL_CONNECT_TIMEOUT_MS);
+}
+
+/**
+ * Marks that local user initiated call and starts timeout countdown.
+ *
+ * @returns {void}
+ */
+function beginOutgoingCallAttempt() {
+    isOutgoingCallAttempt = true;
+    scheduleOutgoingCallConnectTimeout();
+}
+
+/**
+ * Tries to restore peer connection with ICE restart and re-offer.
+ *
+ * @param {string} reason - Diagnostic reconnect reason.
+ * @returns {Promise<void>}
+ */
+async function attemptWebRtcReconnect(reason) {
+    if (!pc || !Callee) {
+        return;
+    }
+
+    if (pc.connectionState === 'connected') {
+        return;
+    }
+
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+        logger('WebRTC reconnect paused: signaling websocket is offline');
+        return;
+    }
+
+    webrtcReconnectAttempts += 1;
+    logger(`Attempting WebRTC reconnect #${webrtcReconnectAttempts} due to ${reason}`);
+
+    try {
+        if (typeof pc.restartIce === 'function') {
+            pc.restartIce();
+        }
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        sendCallSignal('offer', offer, Callee);
+        scheduleOutgoingCallConnectTimeout();
+    } catch (error) {
+        console.error('WebRTC reconnect attempt failed:', error);
+    }
+
+    if (pc && pc.connectionState !== 'connected' && webrtcReconnectWindowTimeoutId) {
+        scheduleWebRtcReconnect(reason);
+    }
+}
+
+/**
+ * Schedules next WebRTC reconnect attempt.
+ *
+ * @param {string} reason - Diagnostic reconnect reason.
+ * @returns {void}
+ */
+function scheduleWebRtcReconnect(reason) {
+    if (!pc || webrtcReconnectTimeoutId) {
+        return;
+    }
+
+    startWebRtcReconnectWindow(reason);
+
+    webrtcReconnectTimeoutId = setTimeout(async () => {
+        webrtcReconnectTimeoutId = null;
+        await attemptWebRtcReconnect(reason);
+    }, WEBRTC_RECONNECT_DELAY_MS);
 }
 
 /**
@@ -55,7 +174,11 @@ function resetCallSession(reason = 'unknown') {
     }
 
     isResettingCallSession = true;
-    clearPeerConnectionConnectTimeout();
+    clearOutgoingCallConnectTimeout();
+    clearWebRtcReconnectTimer();
+    clearWebRtcReconnectWindowTimeout();
+    webrtcReconnectAttempts = 0;
+    isOutgoingCallAttempt = false;
 
     try {
         if (pc) {
@@ -119,6 +242,7 @@ async function getAnswer(answer) {
     await pc.setRemoteDescription(
         new RTCSessionDescription(value),
     );
+    scheduleOutgoingCallConnectTimeout();
 }
 
 /**
@@ -165,7 +289,6 @@ async function iceCandidate() {
  */
 function initListenersPeerConn(){
     updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
-    schedulePeerConnectionConnectTimeout();
     pc.addEventListener("negotiationneeded", (ev) => {
         logger(ev)
         createOffer()
@@ -187,19 +310,45 @@ function initListenersPeerConn(){
         updatePeerConnectionStatus(state);
         logger(state)
         if (state == 'connected') {
-        clearPeerConnectionConnectTimeout()
+        clearOutgoingCallConnectTimeout();
+        clearWebRtcReconnectTimer();
+        clearWebRtcReconnectWindowTimeout();
+        webrtcReconnectAttempts = 0;
+        isOutgoingCallAttempt = false;
         activeCall = true
         buttons.hidden = false
         callButton2.hidden = true
         syncLocalAvatarTile()
         }
         if (state == 'new' || state == 'connecting') {
-        schedulePeerConnectionConnectTimeout()
+        scheduleOutgoingCallConnectTimeout();
         }
-        if (state == 'disconnected' || state == 'failed' || state == 'closed') {
-        console.log(`Peer connection ${state}.`);
-        resetCallSession(`connection-${state}`)
-    }
+        if (state == 'disconnected' || state == 'failed') {
+        console.log(`Peer connection ${state}, scheduling reconnect.`);
+        scheduleWebRtcReconnect(`connection-${state}`);
+        return;
+        }
+        if (state == 'closed') {
+        resetCallSession(`connection-${state}`);
+        }
     };
     iceCandidate()
+}
+
+/**
+ * Kicks WebRTC restore flow when signaling websocket gets connected again.
+ *
+ * @returns {void}
+ */
+function handleWebSocketReconnected() {
+    if (!pc) {
+        return;
+    }
+
+    const state = pc.connectionState;
+    if (state === 'connected') {
+        return;
+    }
+
+    scheduleWebRtcReconnect('websocket-reconnected');
 }

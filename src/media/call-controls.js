@@ -255,6 +255,7 @@ callButton.addEventListener('click', async () => {
     } catch (error) {
         console.error('Microphone access failed:', error);
     }
+    beginOutgoingCallAttempt();
     createOffer();
     buttons.hidden = true;
     callButton2.hidden = true;
@@ -288,6 +289,9 @@ if (quickMuteAllButton) {
 }
 
 endCall.addEventListener("click", () => {
+    if (Callee) {
+        sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
+    }
     resetCallSession('ended-by-user');
 });
 

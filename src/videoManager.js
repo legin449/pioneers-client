@@ -110,6 +110,7 @@ class VideoStreamManager {
             this.updateGridLayout();
         }
 
+        this.syncFullscreenButtonsVisibility();
         return videoElement;
     }
 
@@ -355,6 +356,8 @@ class VideoStreamManager {
      * @returns {void}
      */
     handleDocumentFullscreenChange() {
+        this.syncFullscreenButtonsVisibility();
+
         if (!document.fullscreenElement && this.layoutMode === 'fullscreen') {
             this.exitFullscreenMode();
             return;
@@ -363,6 +366,22 @@ class VideoStreamManager {
         if (document.fullscreenElement && this.layoutMode !== 'fullscreen' && this.mainVideoId) {
             this.enterFullscreenMode(this.mainVideoId);
         }
+    }
+
+    /**
+     * Hides fullscreen buttons while document is already in fullscreen mode.
+     *
+     * @returns {void}
+     */
+    syncFullscreenButtonsVisibility() {
+        const isDocumentFullscreen = Boolean(document.fullscreenElement);
+
+        this.tileElements.forEach((tile) => {
+            const fullscreenButton = tile.querySelector('.video-fs-btn');
+            if (fullscreenButton) {
+                fullscreenButton.hidden = isDocumentFullscreen;
+            }
+        });
     }
 
     /**

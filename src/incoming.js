@@ -127,12 +127,10 @@ function handleIncomingOffer(caller, offerData) {
  * @returns {Promise<void>}
  */
 async function processOffer(caller, offerData) {
+    logger(turn_user)
+    logger(turn_password)
     if (!pc) {
-        pc = new RTCPeerConnection({
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' }
-            ]
-        });
+        pc = new RTCPeerConnection(turn_config);
         updatePeerConnectionStatus(pc.connectionState);
         initListenersPeerConn();
     }

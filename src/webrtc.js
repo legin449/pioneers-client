@@ -9,6 +9,7 @@ var webrtcReconnectWindowTimeoutId = null;
 var webrtcReconnectAttempts = 0;
 var isOutgoingCallAttempt = false;
 var isResettingCallSession = false;
+var turn_config
 
 /**
  * Clears pending outgoing call timeout timer.

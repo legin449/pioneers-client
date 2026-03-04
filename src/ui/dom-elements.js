@@ -10,6 +10,7 @@ const streamFpsInput = document.getElementById('streamFps');
 const loginPanel = document.getElementById('login-panel');
 const loginField = document.getElementById('username');
 const passwordField = document.getElementById('password');
+const serverUrlField = document.getElementById('server-url');
 const loginButton = document.getElementById('login');
 const app = document.getElementById('App');
 const welcome = document.getElementById('welcome');

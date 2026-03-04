@@ -2,20 +2,6 @@ const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
 
 /**
- * Resolves API URL using current login server settings.
- *
- * @param {string} path - API path.
- * @returns {string}
- */
-function resolveApiUrl(path) {
-    if (typeof getApiUrl === 'function') {
-        return getApiUrl(path);
-    }
-    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-    return `http://81.23.153.140:8080${normalizedPath}`;
-}
-
-/**
  * Enables call button only when a valid callee is selected.
  *
  * @returns {void}
@@ -38,7 +24,7 @@ if (userSearchInput) {
  * @returns {void}
  */
 function GetOnliners(){
-    fetch(resolveApiUrl('/api/v1/getOnline'), {
+    fetch(getApiUrl('/api/v1/getOnline'), {
         method: 'GET',
         headers: {
         'Content-Type': 'application/json',

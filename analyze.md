@@ -1,138 +1,52 @@
-# Анализ и рекомендации: как сделать приложение ближе к Discord
+# Технический анализ и roadmap
 
-## 1. Краткий вывод
-Сейчас приложение уже имеет базу Discord-подобного UX (левая панель, онлайн-список, встроенный чат, call controls, видео-раскладки), но не хватает:
-- продвинутой навигационной модели (сервера/каналы/DM);
-- устойчивости real-time транспорта;
-- полноценных social-фич (статусы, typing, unread, notifications);
-- слоя качества/безопасности, характерного для production Discord-like клиентов.
+Документ отражает текущее состояние проекта после последнего рефакторинга и служит ориентиром для следующих итераций.
 
-Ниже — практичный roadmap без изменения текущего кода в этом шаге.
+## 1. Что уже улучшено
+- Вынесена единая конфигурация сервера в `src/config/server-config.js`.
+- Устранены дубли URL-логики (`getApiUrl/getWsUrl`) в `login.js`, `usersPanel.js`, `websocket.js`.
+- Убрана устаревшая дублирующая реализация `src/mediaControls.js`.
+- В `media/call-controls.js` выделен общий синхронизатор UI-состояний кнопок.
+- В `webrtc.js` сокращены повторы в управлении reconnect-таймерами.
+- Для WebSocket уже реализован heartbeat + backoff reconnect + ручной reconnect fallback.
 
-## 2. Что уже хорошо
-- Разделение логики на файлы по зонам ответственности.
-- Есть signaling-пайплайн `offer/answer/candidate`.
-- Есть входящий call-баннер.
-- Есть `VideoStreamManager` с несколькими layout режимами.
-- Есть UX-элементы для камеры/микрофона/screen share.
+## 2. Актуальные риски
+### P0
+1. Безопасность Electron:
+- `contextIsolation: false`
+- `nodeIntegration: true`
 
-## 3. Технические проблемы (по коду)
+2. Нешифрованный транспорт по умолчанию:
+- базовый адрес в проекте сейчас `http://...` / `ws://...`.
 
-### P0 (критично)
-1. Небезопасная конфигурация Electron.
-- `contextIsolation: false` и `nodeIntegration: true` в `src/index.js`.
-- Для Discord-like клиента это слишком рискованно: XSS -> RCE сценарии.
+### P1
+1. Shared global scope в renderer.
+- Состояние размазано по файлам и связано через глобальные переменные.
 
-2. Нешифрованные endpoint-ы.
-- HTTP и WS в явном виде (`http://...`, `ws://...`) в `src/login.js`, `src/websocket.js`, `src/usersPanel.js`.
-- Для production требуется HTTPS/WSS.
+2. Непоследовательный async-стиль.
+- В коде одновременно используются `then/catch` и `async/await`.
 
-3. Высокая связность через глобалы.
-- Состояние размазано между `websocket.js`, `media/*`, `webrtc.js`, `incoming.js`.
-- Ошибка в одном скрипте легко ломает весь runtime.
+3. Чат пока демо.
+- Сообщения и история не синхронизируются с сервером.
 
-4. Нет стратегии reconnect/heartbeat.
-- В `src/websocket.js` отсутствуют `close/error/retry` механизмы.
-- При потере сети клиент не восстанавливается автоматически.
+### P2
+1. Нет CI-проверок качества.
+- Нет линтера/форматтера/автотестов.
 
-### P1 (существенно)
-1. Смешение callback/async стилей.
-- В коде есть и `then/catch`, и `async/await`.
-- Усложняет отладку и унифицированный error handling.
+2. Нет версионирования signaling-контракта.
 
-2. Недоделанные/неиспользуемые куски логики.
-- `getOffer()` содержит неиспользуемый `try/catch` parse-блок (`src/webrtc.js`).
-- `toggleFullscreen` функция объявлена и не используется (`src/index.js`).
+## 3. Рекомендуемый порядок работ
+### Этап 1: Безопасность и стабильность
+1. Перевести Electron на безопасную конфигурацию (`contextIsolation: true`, `nodeIntegration: false`).
+2. Перейти на `https/wss` окружения и валидацию URL на уровне конфигурации.
+3. Ввести централизованный обработчик ошибок UI/transport.
 
-3. Риски в обработке входящих звонков.
-- `showIncomingCall` создает `setTimeout` без отмены предыдущих таймеров (`src/incoming.js`).
-- При серии вызовов возможны гонки/ложные reject.
+### Этап 2: Управляемость кода
+1. Вынести runtime-state в единый store/event bus.
+2. Унифицировать async-стиль на `async/await`.
+3. Добавить lint + formatter + базовые unit/integration тесты.
 
-4. Чат пока полностью mock.
-- `src/chat.js` хранит историю только в памяти и имитирует ответы.
-
-### P2 (улучшения качества)
-1. Нет линтинга/форматтера/тестов.
-2. Нет централизованного логгера и user-facing ошибок.
-3. Нет feature flags и явной версии клиентского протокола signaling.
-
-## 4. Что добавить, чтобы ощущалось как Discord
-
-### Навигация и информационная архитектура
-1. Добавить 3-колоночную модель:
-- Колонка 1: серверы (иконки)
-- Колонка 2: каналы/DM
-- Колонка 3: контент (чат/звонок)
-
-2. Разделить типы каналов:
-- Text channels
-- Voice channels
-- DM/Group DM
-
-3. Постоянная нижняя user-плашка:
-- аватар, username, статус, quick mute/deafen/settings.
-
-### Real-time social UX
-1. Typing indicators.
-2. Unread badges и mention counters.
-3. Last seen / presence состояния (online, idle, dnd, offline).
-4. Toast-notifications для входящих call/message.
-5. Звуковые события (join/leave, incoming call, mention).
-
-### Voice/Video UX
-1. Отдельный voice state panel:
-- список участников в voice,
-- активный speaker,
-- кто muted/deafened.
-
-2. Push-to-talk + хоткеи.
-3. Device selector:
-- вход/выход аудио,
-- камера,
-- тест микрофона.
-
-4. Улучшение call reliability:
-- ICE restart,
-- reconnection в фоне,
-- индикация network quality (RTT/packet loss).
-
-### Chat UX
-1. Реальная история с пагинацией.
-2. Reply/quote, edit/delete, reactions.
-3. Attachment upload + превью изображений.
-4. Поиск по сообщениям.
-5. Локальный draft на канал/DM.
-
-## 5. UX/UI улучшения под Discord-стиль
-1. Уплотнить левую панель (строки пользователей/каналов меньше по высоте).
-2. Добавить hover actions (call, message, invite) у элементов списка.
-3. Добавить контекстные меню (пользователь/сообщение/канал).
-4. Добавить consistent spacing scale (4/8/12/16/24).
-5. Добавить skeleton loaders в online list/chat history.
-6. Добавить состояния empty/error/loading во всех основных блоках.
-
-## 6. Рекомендуемая поэтапная реализация
-
-### Этап 1 (быстрый win, 1-2 недели)
-1. Вынести конфиг API/WS URL в единый `config`.
-2. Добавить reconnect для WebSocket + UI-статус соединения.
-3. Убрать глобальные утечки (`json`, `value`, и т.п.) и включить строгий lint.
-4. Сделать чат не mock: history + send через backend.
-5. Добавить unread + typing.
-
-### Этап 2 (стабильность, 2-4 недели)
-1. Продолжить рефактор в модульное состояние (store/event bus) поверх текущего разбиения `ui/*` и `media/*`.
-2. Переподключение RTC + обработка network transitions.
-3. Device settings modal + push-to-talk.
-4. Тесты на signaling flow и call lifecycle.
-
-### Этап 3 (Discord-like polish, 4+ недель)
-1. Серверы/каналы/DM-модель и routing.
-2. Message actions (reply/edit/delete/reactions).
-3. Продвинутые voice features (active speaker, quality HUD, stage mode).
-4. Desktop notifications + sounds + user preferences persistence.
-
-## 7. Приоритеты с учетом ценности
-- Максимальный прирост UX при минимальном риске: reconnect + real chat + unread/typing.
-- Максимальный прирост “ощущения Discord”: навигационная модель сервер/канал/DM + voice state panel.
-- Максимальный прирост production-готовности: security hardening Electron + HTTPS/WSS + тесты.
+### Этап 3: Продуктовые улучшения
+1. Реализовать настоящий backend-чат (history/send/read states).
+2. Добавить unread/typing/presence.
+3. Ввести версионирование signaling protocol + контрактные тесты.

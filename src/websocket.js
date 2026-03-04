@@ -4,7 +4,6 @@ const WS_RECONNECT_MAX_DELAY_MS = 10000;
 const WS_AUTO_RECONNECT_TIMEOUT_MS = 30000;
 const WS_PING_CHECK_INTERVAL_MS = 5000;
 const WS_CONNECTING_STALE_TIMEOUT_MS = 10000;
-const DEFAULT_WS_URL = "ws://81.23.153.140:8080/ws";
 var wsReconnectTimeoutId = null;
 var wsReconnectAttempts = 0;
 var wsShouldReconnect = false;
@@ -35,22 +34,6 @@ var incomingCallerName = null;
 var acceptCallButton = null;
 var rejectCallButton = null;
 var pendingOffer = null;
-
-/**
- * Resolves current websocket URL from login settings.
- *
- * @returns {string}
- */
-function resolveWsUrl() {
-    if (typeof getWsUrl === 'function') {
-        try {
-            return getWsUrl();
-        } catch (error) {
-            console.warn('Failed to build WebSocket URL from server URL, fallback to default:', error);
-        }
-    }
-    return DEFAULT_WS_URL;
-}
 
 /**
  * Registers current user in signaling backend after WebSocket connection opens.
@@ -251,7 +234,7 @@ async function connectWS() {
     if (typeof updateWebSocketStatus === 'function') {
         updateWebSocketStatus('connecting');
     }
-    const currentSocket = new WebSocket(resolveWsUrl());
+    const currentSocket = new WebSocket(getWsUrl());
     socket = currentSocket;
     initIncomingCallUI();
 

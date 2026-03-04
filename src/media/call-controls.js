@@ -128,6 +128,19 @@ function restoreAllVideoPlayback(states = {}) {
 }
 
 /**
+ * Synchronizes media buttons and local avatar tile with current media state.
+ *
+ * @returns {void}
+ */
+function syncMediaControlStates() {
+    updateMicButtonState();
+    updateCameraButtonState();
+    updateStreamButtonState();
+    updateQuickMuteAllButtonState();
+    syncLocalAvatarTile();
+}
+
+/**
  * Applies current quick mute snapshot if available.
  *
  * @returns {Promise<void>}
@@ -176,11 +189,7 @@ async function restoreQuickMuteSnapshot() {
     }
 
     quickMuteSnapshot = restored ? null : snapshot;
-    updateMicButtonState();
-    updateCameraButtonState();
-    updateStreamButtonState();
-    updateQuickMuteAllButtonState();
-    syncLocalAvatarTile();
+    syncMediaControlStates();
     logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'done', restored });
 }
 
@@ -217,11 +226,7 @@ async function toggleQuickMuteAll() {
         logMicrophoneState('toggleQuickMuteAll', { stage: 'mic-muted-by-quick-mute' });
     }
 
-    updateMicButtonState();
-    updateCameraButtonState();
-    updateStreamButtonState();
-    updateQuickMuteAllButtonState();
-    syncLocalAvatarTile();
+    syncMediaControlStates();
     logMicrophoneState('toggleQuickMuteAll', { stage: 'done' });
 }
 
@@ -256,10 +261,7 @@ callButton.addEventListener('click', async () => {
     buttons.hidden = true;
     callButton2.hidden = true;
     activeCall = false;
-    updateMicButtonState();
-    updateCameraButtonState();
-    updateStreamButtonState();
-    syncLocalAvatarTile();
+    syncMediaControlStates();
 });
 
 streamButton.addEventListener('click', async () => {
@@ -302,11 +304,7 @@ async function emptyStreams() {
     displayStream = null;
     resetQuickMuteState();
     activeCall = false;
-    updateStreamButtonState();
-    syncLocalAvatarTile();
+    syncMediaControlStates();
 }
 
-updateMicButtonState();
-updateCameraButtonState();
-updateStreamButtonState();
-updateQuickMuteAllButtonState();
+syncMediaControlStates();

@@ -157,7 +157,7 @@ async function restoreQuickMuteSnapshot() {
 
     restoreAllVideoPlayback(snapshot.videoPlaybackStates);
 
-    if (snapshot.screenWasSharing) {
+    if (snapshot.screenWasSharing && !videoManager.streams.has("displayVideo")) {
         const didStart = await startScreenShare();
         if (!didStart) {
             restored = false;
@@ -215,9 +215,6 @@ async function toggleQuickMuteAll() {
 
     muteAllVideoPlayback();
 
-    if (quickMuteSnapshot.screenWasSharing) {
-        stopScreenShare();
-    }
     if (quickMuteSnapshot.cameraWasEnabled) {
         stopCameraTrack();
     }

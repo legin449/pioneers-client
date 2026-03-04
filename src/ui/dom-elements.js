@@ -21,3 +21,4 @@ const peerStatusIndicator = document.getElementById('peer-status-indicator');
 const peerStatusText = document.getElementById('peer-status-text');
 const wsStatusIndicator = document.getElementById('ws-status-indicator');
 const wsStatusText = document.getElementById('ws-status-text');
+const wsReconnectButton = document.getElementById('ws-reconnect-button');

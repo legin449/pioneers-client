@@ -282,6 +282,21 @@ body {
   box-shadow: 0 0 0 2px rgba(59, 165, 93, 0.22);
 }
 
+.ws-reconnect-btn {
+  height: 30px;
+  border: 1px solid rgba(238, 106, 89, 0.58);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: rgba(238, 106, 89, 0.14);
+  color: var(--color-light);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.ws-reconnect-btn:hover {
+  background: rgba(238, 106, 89, 0.26);
+}
+
 .user-item-main {
   display: inline-flex;
   align-items: center;

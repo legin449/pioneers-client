@@ -39,7 +39,7 @@ function updatePeerConnectionStatus(state) {
 /**
  * Updates websocket badge and label in the UI.
  *
- * @param {'connecting'|'connected'|'disconnected'|'failed'|string|undefined} state - Current websocket state.
+ * @param {'connecting'|'connected'|'disconnected'|'failed'|'reconnect-timeout'|string|undefined} state - Current websocket state.
  * @returns {void}
  */
 function updateWebSocketStatus(state) {
@@ -53,7 +53,8 @@ function updateWebSocketStatus(state) {
         connecting: 'Подключение...',
         connected: 'Подключено',
         disconnected: 'Не подключено',
-        failed: 'Ошибка подключения'
+        failed: 'Ошибка подключения',
+        'reconnect-timeout': 'Автопереподключение не удалось'
     };
 
     wsStatusIndicator.classList.toggle('connected', isConnected);

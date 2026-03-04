@@ -2,9 +2,13 @@ var socket
 const WS_URL = "ws://81.23.153.140:8080/ws";
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
+const WS_AUTO_RECONNECT_TIMEOUT_MS = 30000;
 var wsReconnectTimeoutId = null;
 var wsReconnectAttempts = 0;
 var wsShouldReconnect = false;
+var wsReconnectStartedAt = null;
+var wsManualReconnectRequired = false;
+var wsReconnectButtonBound = false;
 var Caller
 var Callee
 var displaySender
@@ -76,18 +80,71 @@ function clearWsReconnectTimer() {
 }
 
 /**
+ * Shows/hides manual websocket reconnect button.
+ *
+ * @param {boolean} visible - Whether button should be visible.
+ * @returns {void}
+ */
+function setManualWsReconnectVisibility(visible) {
+    if (!wsReconnectButton) {
+        return;
+    }
+
+    wsReconnectButton.hidden = !visible;
+}
+
+/**
+ * Binds manual websocket reconnect click handler once.
+ *
+ * @returns {void}
+ */
+function initManualWsReconnectButton() {
+    if (!wsReconnectButton || wsReconnectButtonBound) {
+        return;
+    }
+
+    wsReconnectButton.addEventListener('click', () => {
+        wsManualReconnectRequired = false;
+        wsReconnectStartedAt = null;
+        wsReconnectAttempts = 0;
+        wsShouldReconnect = true;
+        setManualWsReconnectVisibility(false);
+        connectWS();
+    });
+    wsReconnectButtonBound = true;
+}
+
+/**
  * Schedules websocket reconnect with exponential backoff.
  *
  * @returns {void}
  */
 function scheduleWsReconnect() {
-    if (!wsShouldReconnect || !Caller || wsReconnectTimeoutId) {
+    if (!wsShouldReconnect || !Caller || wsReconnectTimeoutId || wsManualReconnectRequired) {
+        return;
+    }
+
+    if (!wsReconnectStartedAt) {
+        wsReconnectStartedAt = Date.now();
+    }
+
+    const elapsed = Date.now() - wsReconnectStartedAt;
+    const remaining = WS_AUTO_RECONNECT_TIMEOUT_MS - elapsed;
+    if (remaining <= 0) {
+        wsShouldReconnect = false;
+        wsManualReconnectRequired = true;
+        if (typeof updateWebSocketStatus === 'function') {
+            updateWebSocketStatus('reconnect-timeout');
+        }
+        setManualWsReconnectVisibility(true);
+        logger(`WebSocket reconnect timed out after ${Math.round(WS_AUTO_RECONNECT_TIMEOUT_MS / 1000)}s`);
         return;
     }
 
     const delay = Math.min(
         WS_RECONNECT_BASE_DELAY_MS * Math.pow(2, wsReconnectAttempts),
-        WS_RECONNECT_MAX_DELAY_MS
+        WS_RECONNECT_MAX_DELAY_MS,
+        remaining
     );
     wsReconnectAttempts += 1;
 
@@ -104,16 +161,31 @@ function scheduleWsReconnect() {
  * @returns {Promise<void>}
  */
 async function connectWS() {
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+        return;
+    }
+
     wsShouldReconnect = true;
     clearWsReconnectTimer();
+    initManualWsReconnectButton();
+    setManualWsReconnectVisibility(false);
     if (typeof updateWebSocketStatus === 'function') {
         updateWebSocketStatus('connecting');
     }
-    socket = new WebSocket(WS_URL);
+    const currentSocket = new WebSocket(WS_URL);
+    socket = currentSocket;
     initIncomingCallUI();
 
-    socket.addEventListener("open", () => {
+    currentSocket.addEventListener("open", () => {
+        if (socket !== currentSocket) {
+            return;
+        }
+
         wsReconnectAttempts = 0;
+        wsReconnectStartedAt = null;
+        wsManualReconnectRequired = false;
+        wsShouldReconnect = true;
+        setManualWsReconnectVisibility(false);
         if (typeof updateWebSocketStatus === 'function') {
             updateWebSocketStatus('connected');
         }
@@ -123,7 +195,10 @@ async function connectWS() {
         }
     });
 
-    socket.addEventListener("message", (event) => {
+    currentSocket.addEventListener("message", (event) => {
+      if (socket !== currentSocket) {
+          return;
+      }
       console.log("Message from server ", event.data);
       const jsObject = JSON.parse(event.data);
       switch (jsObject.type){
@@ -150,21 +225,34 @@ async function connectWS() {
         logger("Вызов отклонен пользователем " + jsObject.from);
         emptyStreams()
         break;
+    case "call_ended":
+        logger("Звонок завершен пользователем " + jsObject.from);
+        resetCallSession('ended-by-peer');
+        break;
 }
       logger(jsObject.data);
     });
 
-    socket.addEventListener("error", (event) => {
+    currentSocket.addEventListener("error", (event) => {
+        if (socket !== currentSocket) {
+            return;
+        }
+
         if (typeof updateWebSocketStatus === 'function') {
             updateWebSocketStatus('failed');
         }
         console.error("WebSocket error:", event);
     });
 
-    socket.addEventListener("close", () => {
+    currentSocket.addEventListener("close", () => {
+        if (socket !== currentSocket) {
+            return;
+        }
+
         if (typeof updateWebSocketStatus === 'function') {
             updateWebSocketStatus('disconnected');
         }
+        socket = null;
         scheduleWsReconnect();
     });
 }

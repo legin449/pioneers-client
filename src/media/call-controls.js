@@ -71,6 +71,9 @@ cameraButton.addEventListener('click', () => {
 });
 
 endCall.addEventListener("click", () => {
+    if (Callee) {
+        sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
+    }
     resetCallSession('ended-by-user');
 });
 

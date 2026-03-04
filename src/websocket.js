@@ -3,12 +3,16 @@ const WS_URL = "ws://81.23.153.140:8080/ws";
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
 const WS_AUTO_RECONNECT_TIMEOUT_MS = 30000;
+const WS_PING_CHECK_INTERVAL_MS = 5000;
+const WS_CONNECTING_STALE_TIMEOUT_MS = 10000;
 var wsReconnectTimeoutId = null;
 var wsReconnectAttempts = 0;
 var wsShouldReconnect = false;
 var wsReconnectStartedAt = null;
 var wsManualReconnectRequired = false;
 var wsReconnectButtonBound = false;
+var wsPingCheckIntervalId = null;
+var wsConnectingSince = null;
 var Caller
 var Callee
 var displaySender
@@ -115,6 +119,63 @@ function initManualWsReconnectButton() {
 }
 
 /**
+ * Runs periodic websocket heartbeat check and triggers reconnect when socket is unavailable.
+ *
+ * @returns {void}
+ */
+function runWsPingCheck() {
+    if (!wsShouldReconnect || !Caller || wsManualReconnectRequired) {
+        return;
+    }
+
+    if (!socket) {
+        scheduleWsReconnect();
+        return;
+    }
+
+    if (socket.readyState === WebSocket.OPEN) {
+        wsConnectingSince = null;
+        return;
+    }
+
+    if (socket.readyState === WebSocket.CONNECTING) {
+        if (!wsConnectingSince) {
+            wsConnectingSince = Date.now();
+            return;
+        }
+
+        if (Date.now() - wsConnectingSince >= WS_CONNECTING_STALE_TIMEOUT_MS) {
+            logger(`WebSocket stuck in connecting for ${Math.round(WS_CONNECTING_STALE_TIMEOUT_MS / 1000)}s, forcing reconnect`);
+            try {
+                socket.close();
+            } catch (error) {
+                console.warn('Failed to close stale websocket connection:', error);
+            }
+            socket = null;
+            wsConnectingSince = null;
+            scheduleWsReconnect();
+        }
+        return;
+    }
+
+    wsConnectingSince = null;
+    scheduleWsReconnect();
+}
+
+/**
+ * Starts websocket heartbeat loop once.
+ *
+ * @returns {void}
+ */
+function ensureWsPingCheck() {
+    if (wsPingCheckIntervalId) {
+        return;
+    }
+
+    wsPingCheckIntervalId = setInterval(runWsPingCheck, WS_PING_CHECK_INTERVAL_MS);
+}
+
+/**
  * Schedules websocket reconnect with exponential backoff.
  *
  * @returns {void}
@@ -168,6 +229,7 @@ async function connectWS() {
     wsShouldReconnect = true;
     clearWsReconnectTimer();
     initManualWsReconnectButton();
+    ensureWsPingCheck();
     setManualWsReconnectVisibility(false);
     if (typeof updateWebSocketStatus === 'function') {
         updateWebSocketStatus('connecting');
@@ -184,6 +246,7 @@ async function connectWS() {
         wsReconnectAttempts = 0;
         wsReconnectStartedAt = null;
         wsManualReconnectRequired = false;
+        wsConnectingSince = null;
         wsShouldReconnect = true;
         setManualWsReconnectVisibility(false);
         if (typeof updateWebSocketStatus === 'function') {
@@ -253,6 +316,7 @@ async function connectWS() {
             updateWebSocketStatus('disconnected');
         }
         socket = null;
+        wsConnectingSince = null;
         scheduleWsReconnect();
     });
 }

@@ -72,6 +72,71 @@ function stopScreenShare() {
 }
 
 /**
+ * Captures current playback states for all managed video elements.
+ *
+ * @returns {Object<string, {muted: boolean, volume: number}>}
+ */
+function captureAllVideoPlaybackStates() {
+    const states = {};
+    Array.from(videoManager.videoElements.entries()).forEach(([streamId, videoElement]) => {
+        if (!videoElement) return;
+        states[streamId] = {
+            muted: Boolean(videoElement.muted),
+            volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1
+        };
+    });
+    return states;
+}
+
+/**
+ * Registers stream playback state in quick mute snapshot before force-muting it.
+ *
+ * @param {string} streamId
+ * @param {HTMLVideoElement} videoElement
+ * @returns {void}
+ */
+function registerQuickMuteVideoState(streamId, videoElement) {
+    if (!quickMuteSnapshot || !quickMuteSnapshot.videoPlaybackStates || !videoElement) {
+        return;
+    }
+
+    if (!quickMuteSnapshot.videoPlaybackStates[streamId]) {
+        quickMuteSnapshot.videoPlaybackStates[streamId] = {
+            muted: Boolean(videoElement.muted),
+            volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1
+        };
+    }
+}
+
+/**
+ * Force-mutes playback for all managed videos (remote camera/screen included).
+ *
+ * @returns {void}
+ */
+function muteAllVideoPlayback() {
+    Array.from(videoManager.videoElements.values()).forEach((videoElement) => {
+        if (!videoElement) return;
+        videoElement.muted = true;
+    });
+}
+
+/**
+ * Restores playback state for all videos previously captured before quick mute.
+ *
+ * @param {Object<string, {muted: boolean, volume: number}>} states
+ * @returns {void}
+ */
+function restoreAllVideoPlayback(states = {}) {
+    Array.from(videoManager.videoElements.entries()).forEach(([streamId, videoElement]) => {
+        if (!videoElement) return;
+        const state = states[streamId];
+        if (!state) return;
+        videoElement.volume = state.volume;
+        videoElement.muted = state.muted;
+    });
+}
+
+/**
  * Applies current quick mute snapshot if available.
  *
  * @returns {Promise<void>}
@@ -83,6 +148,8 @@ async function restoreQuickMuteSnapshot() {
 
     const snapshot = quickMuteSnapshot;
     let restored = true;
+
+    restoreAllVideoPlayback(snapshot.videoPlaybackStates);
 
     if (snapshot.screenWasSharing) {
         const didStart = await startScreenShare();
@@ -135,8 +202,11 @@ async function toggleQuickMuteAll() {
     quickMuteSnapshot = {
         micWasEnabled: Boolean(micTrack && micTrack.readyState === 'live' && micTrack.enabled),
         cameraWasEnabled: Boolean(cameraTrack && cameraTrack.readyState === 'live'),
-        screenWasSharing: videoManager.streams.has("displayVideo")
+        screenWasSharing: videoManager.streams.has("displayVideo"),
+        videoPlaybackStates: captureAllVideoPlaybackStates()
     };
+
+    muteAllVideoPlayback();
 
     if (quickMuteSnapshot.screenWasSharing) {
         stopScreenShare();

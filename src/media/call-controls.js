@@ -7,14 +7,7 @@ async function startScreenShare() {
     const settings = getScreenShareSettings();
 
     try {
-        const nextDisplayStream = await navigator.mediaDevices.getDisplayMedia({
-            audio: false,
-            video: {
-                width: settings.width,
-                height: settings.height,
-                frameRate: { ideal: settings.fps }
-            }
-        });
+        const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
 
         displayStream = nextDisplayStream;
         videoManager.addStream(displayStream, "displayVideo");
@@ -50,9 +43,7 @@ function stopScreenShare() {
         return;
     }
 
-    if (displaySender && pc && pc.getSenders().includes(displaySender)) {
-        pc.removeTrack(displaySender);
-    }
+    removeDisplayTracksFromPeer(pc, displayStream);
 
     if (displayStream) {
         displayStream.getTracks().forEach((track) => {

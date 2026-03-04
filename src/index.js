@@ -12,6 +12,50 @@ app.commandLine.appendSwitch('use-angle=vulkan');
 let mainWindow;
 let secondaryWindow;
 
+const WINDOW_BOUNDS = {
+  width: 800,
+  height: 600,
+  minWidth: 800,
+  minHeight: 600,
+};
+
+function buildWindowWebPreferences() {
+  return {
+    contextIsolation: false,
+    nodeIntegration: true,
+    preload: path.join(__dirname, 'preload.js'),
+    hardwareAcceleration: true,
+  };
+}
+
+function createAppWindow() {
+  return new BrowserWindow({
+    ...WINDOW_BOUNDS,
+    webPreferences: buildWindowWebPreferences(),
+  });
+}
+
+function setupCommonWindowState(targetWindow) {
+  targetWindow.loadFile(path.join(__dirname, 'index.html'));
+  targetWindow.setMenu(null);
+}
+
+function buildDisplayGrant(request, sources) {
+  const screenSource = sources.find((source) => source.id.startsWith('screen:'));
+  const selectedSource = screenSource || sources[0];
+
+  if (!selectedSource) {
+    return {};
+  }
+
+  const grant = { video: selectedSource };
+  if (request.audio !== false) {
+    grant.audio = 'loopback';
+  }
+
+  return grant;
+}
+
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
   app.quit();
@@ -29,29 +73,18 @@ initMain()
  * @returns {void}
  */
 const createMainWindow = () => {
-  // Create the browser window.
-  mainWindow = new BrowserWindow({
-    width: 800,
-    height: 600,
-    minWidth: 800,
-    minHeight: 600,
-    webPreferences: {
-      contextIsolation: false,
-      nodeIntegration: true,
-      preload: path.join(__dirname, 'preload.js'),
-      hardwareAcceleration: true,
-    },
-  });
+  mainWindow = createAppWindow();
+  const useSystemPicker = process.platform !== 'linux';
+
   session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
     desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
-      // Grant access to the first screen found.
-      callback({ video: sources[0], audio: 'loopback' })
-    })
+      callback(buildDisplayGrant(request, sources));
+    });
     // If true, use the system picker if available.
     // Note: this is currently experimental. If the system picker
     // is available, it will be used and the media request handler
     // will not be invoked.
-  }, { useSystemPicker: true })
+  }, { useSystemPicker })
   session.defaultSession.setDevicePermissionHandler((details) => {
   if (details.deviceType === 'camera') {
     // Return true to grant permission automatically, 
@@ -60,9 +93,7 @@ const createMainWindow = () => {
   }
   return false;
 });
-  // and load the index.html of the app.
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
-  mainWindow.setMenu(null)
+  setupCommonWindowState(mainWindow);
   // Open the DevTools.
   mainWindow.webContents.openDevTools();
 };
@@ -73,21 +104,8 @@ const createMainWindow = () => {
  * @returns {void}
  */
 const createSecondaryWindow = () => {
-  // Create the browser window.
-  secondaryWindow = new BrowserWindow({
-    width: 800,
-    height: 600,
-    minWidth: 800,
-    minHeight: 600,
-    webPreferences: {
-      contextIsolation: false,
-      nodeIntegration: true,
-      preload: path.join(__dirname, 'preload.js'),
-      hardwareAcceleration: true,
-    },
-  });
-  secondaryWindow.loadFile(path.join(__dirname, 'index.html'));
-  secondaryWindow.setMenu(null)
+  secondaryWindow = createAppWindow();
+  setupCommonWindowState(secondaryWindow);
   // Open the DevTools.
   // secondary.webContents.openDevTools();
 };

@@ -425,34 +425,37 @@ callButton.addEventListener('click', async () => {
 
 streamButton.addEventListener('click', async () => {
     if (videoManager.streams.has("displayVideo")){
-        pc.removeTrack(displaySender)
+        if (displayStream) {
+            removeDisplayTracksFromPeer(pc, displayStream);
+            displayStream.getTracks().forEach((track) => track.stop());
+        } else if (displaySender && pc && pc.getSenders().includes(displaySender)) {
+            pc.removeTrack(displaySender);
+        }
         videoManager.removeStream("displayVideo")
         displaySender = null
+        displayStream = null
         updateStreamButtonState()
     }else{
         const settings = getScreenShareSettings()
-        navigator.mediaDevices.getDisplayMedia({
-    audio: false,
-    video: {
-      width: settings.width,
-      height: settings.height,
-      frameRate: {ideal: settings.fps}
-    }
-  }).then(displayStream => {
-    videoManager.addStream(displayStream, "displayVideo")
-    console.log(displayStream)
-        displayStream.addEventListener('removetrack', () => {
-            videoManager.removeStream("displayVideo");
-            pc.removeTrack(displaySender)
-            displaySender = null
+        try {
+            displayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
+            videoManager.addStream(displayStream, "displayVideo")
+            console.log(displayStream)
+            displayStream.addEventListener('removetrack', () => {
+                videoManager.removeStream("displayVideo");
+                removeDisplayTracksFromPeer(pc, displayStream);
+                displaySender = null
+                displayStream = null
+                updateStreamButtonState()
+            });
+            displayStream.getTracks().forEach((track) => {
+                if (!displayStream) return;
+                displaySender = pc.addTrack(track, displayStream)
+            })
             updateStreamButtonState()
-        });
-    displayStream.getTracks().forEach((track) => {
-        if (!displayStream) return;
-        displaySender = pc.addTrack(track, displayStream)
-    })
-    updateStreamButtonState()
-  }).catch(e => console.log(e))
+        } catch (e) {
+            console.log(e)
+        }
     }
 })
 

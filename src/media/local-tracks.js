@@ -5,12 +5,14 @@
  * @returns {Promise<MediaStreamTrack>}
  */
 async function ensureMicTrack(startMuted = true) {
+    logMicrophoneState('ensureMicTrack', { stage: 'start', startMuted });
     if (micTrack && micTrack.readyState === 'live') {
         if (startMuted) {
             micTrack.enabled = false;
         }
         attachMicTrackToPeer();
         updateMicButtonState();
+        logMicrophoneState('ensureMicTrack', { stage: 'reuse-live-track', startMuted });
         return micTrack;
     }
 
@@ -27,6 +29,7 @@ async function ensureMicTrack(startMuted = true) {
     micTrack.enabled = !startMuted;
     attachMicTrackToPeer();
     updateMicButtonState();
+    logMicrophoneState('ensureMicTrack', { stage: 'acquired-track', startMuted });
 
     micTrack.addEventListener('ended', () => {
         if (cameraStream && cameraStream.getAudioTracks().includes(micTrack)) {
@@ -35,6 +38,7 @@ async function ensureMicTrack(startMuted = true) {
         micTrack = null;
         micSender = null;
         updateMicButtonState();
+        logMicrophoneState('ensureMicTrack', { stage: 'track-ended' });
     });
 
     return micTrack;
@@ -107,6 +111,7 @@ function stopCameraTrack() {
  * @returns {void}
  */
 function cleanupLocalMedia() {
+    logMicrophoneState('cleanupLocalMedia', { stage: 'start' });
     if (cameraTrack) {
         cameraTrack.stop();
         cameraTrack = null;
@@ -134,6 +139,7 @@ function cleanupLocalMedia() {
     updateMicButtonState();
     updateCameraButtonState();
     syncLocalAvatarTile();
+    logMicrophoneState('cleanupLocalMedia', { stage: 'done' });
 }
 
 /**
@@ -160,6 +166,7 @@ async function toggleCam() {
  * @returns {Promise<void>}
  */
 async function toggleMic() {
+    logMicrophoneState('toggleMic', { stage: 'start' });
     try {
         if (!micTrack || micTrack.readyState !== 'live') {
             await ensureMicTrack(false);
@@ -168,7 +175,9 @@ async function toggleMic() {
         }
         updateMicButtonState();
         syncLocalAvatarTile();
+        logMicrophoneState('toggleMic', { stage: 'done' });
     } catch (error) {
         console.error("Error accessing microphone: ", error);
+        logMicrophoneState('toggleMic', { stage: 'error', message: error && error.message ? error.message : String(error) });
     }
 }

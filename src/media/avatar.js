@@ -208,7 +208,10 @@ function ensureVideoTrackForCameraTile() {
  * @returns {void}
  */
 function attachMicTrackToPeer() {
-    if (!pc || !micTrack || micTrack.readyState !== 'live') return;
+    if (!pc || !micTrack || micTrack.readyState !== 'live') {
+        logMicrophoneState('attachMicTrackToPeer', { stage: 'skip-no-live-track-or-pc' });
+        return;
+    }
     ensureLocalCameraTile();
 
     if (!cameraStream.getAudioTracks().includes(micTrack)) {
@@ -222,12 +225,16 @@ function attachMicTrackToPeer() {
         if (micSender.track !== micTrack) {
             micSender.replaceTrack(micTrack).catch((error) => {
                 console.error('Failed to replace mic track:', error);
+                logMicrophoneState('attachMicTrackToPeer', { stage: 'replace-failed', message: error && error.message ? error.message : String(error) });
             });
+            logMicrophoneState('attachMicTrackToPeer', { stage: 'replace-track' });
         }
+        logMicrophoneState('attachMicTrackToPeer', { stage: 'reuse-sender' });
         return;
     }
 
     micSender = pc.addTrack(micTrack, cameraStream);
+    logMicrophoneState('attachMicTrackToPeer', { stage: 'add-sender' });
 }
 
 /**

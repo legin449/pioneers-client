@@ -209,6 +209,9 @@ function resetCallSession(reason = 'unknown') {
         if (typeof syncLocalAvatarTile === 'function') {
             syncLocalAvatarTile();
         }
+        if (typeof stopIncomingCallMelody === 'function') {
+            stopIncomingCallMelody();
+        }
 
         if (incomingCallContainer) {
             incomingCallContainer.classList.add('hidden');

@@ -69,8 +69,23 @@ function updateQuickMuteAllButtonState() {
     const icon = quickMuteAllButton.querySelector('.btn-icon');
     if (icon) {
         icon.innerHTML = quickMuted
-            ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 5.5C14.5 4.12 13.38 3 12 3C10.62 3 9.5 4.12 9.5 5.5V12C9.5 13.38 10.62 14.5 12 14.5C13.38 14.5 14.5 13.38 14.5 12V5.5Z" fill="currentColor"/><path d="M17 11.5C17 14.26 14.76 16.5 12 16.5C9.24 16.5 7 14.26 7 11.5H5C5 14.79 7.39 17.54 10.5 18.1V21H13.5V18.1C16.61 17.54 19 14.79 19 11.5H17Z" fill="currentColor"/><path d="M20.49 3.51L3.51 20.49" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
-            : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 15C13.66 15 15 13.66 15 12V6C15 4.34 13.66 3 12 3C10.34 3 9 4.34 9 6V12C9 13.66 10.34 15 12 15Z" fill="currentColor"/><path d="M17 12C17 14.76 14.76 17 12 17C9.24 17 7 14.76 7 12H5C5 15.53 7.61 18.43 11 18.92V21H13V18.92C16.39 18.43 19 15.53 19 12H17Z" fill="currentColor"/></svg>';
+            ? // Активное состояние - звук выключен (перечеркнутый динамик + перечеркнутый микрофон)
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+            '<path d="M3 10V14H7L12 19V5L7 10H3Z" fill="currentColor"/>' +
+            '<path d="M16 8C16.6 8.5 17 9.2 17 10V14C17 15.66 15.66 17 14 17C13.6 17 13.2 16.9 12.9 16.7L14.5 15.1C14.8 15.3 15.2 15.5 15.6 15.5C16.7 15.5 17.6 14.6 17.6 13.5V10.5C17.6 9.9 17.8 9.3 18.1 8.9L16 8Z" fill="currentColor"/>' +
+            '<path d="M18 5L20 7L19 8L21 10L19 12L17 10L15 12L13 10L15 8L13 6L15 4L17 6L19 4L21 6L19 8L18 7L16 9L18 11L20 9L18 7Z" fill="currentColor"/>' +
+            '<path d="M14 5L12 7L10 5L8 7L10 9L8 11L10 13L12 11L14 13L16 11L14 9L16 7L14 5Z" fill="currentColor" fill-opacity="0.8"/>' +
+            '<path d="M16.5 3.5L4.5 20.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+            '<path d="M18 19L6 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.7"/>' +
+            '</svg>'
+            : // Неактивное состояние - звук включен (обычный динамик и микрофон)
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+            '<path d="M3 10V14H7L12 19V5L7 10H3Z" fill="currentColor"/>' +
+            '<path d="M15 8V16C15 17.66 13.66 19 12 19C11.3 19 10.6 18.7 10.1 18.3L11.5 16.9C11.7 17 11.9 17 12 17C12.6 17 13 16.6 13 16V8C13 7.4 12.6 7 12 7C11.9 7 11.7 7 11.5 7.1L10.1 5.7C10.6 5.3 11.3 5 12 5C13.66 5 15 6.34 15 8Z" fill="currentColor"/>' +
+            '<path d="M18 8C19.2 8.9 20 10.3 20 12C20 13.7 19.2 15.1 18 16L16.6 14.6C17.4 13.9 18 13 18 12C18 11 17.4 10.1 16.6 9.4L18 8Z" fill="currentColor"/>' +
+            '<path d="M20 5L22 7L21 8L23 10L21 12L19 10L17 12L15 10L17 8L15 6L17 4L19 6L21 4L23 6L21 8L20 7L18 9L20 11L22 9L20 7Z" fill="currentColor" fill-opacity="0.6"/>' +
+            '<circle cx="19" cy="8" r="1.5" fill="currentColor"/>' +
+            '</svg>';
     }
     quickMuteAllButton.title = quickMuted ? 'Restore previous media state' : 'Quick mute all streams';
 }

@@ -1069,23 +1069,27 @@ body {
   height: 36px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--color-primary), #ff8a7a);
+  background: linear-gradient(145deg, #2ecc71, #27ae60);
   color: white;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 8px rgba(238, 106, 89, 0.2);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(46, 204, 113, 0.3);
+  position: relative;
+  overflow: hidden;
 }
 
 .call-btn:hover {
-  transform: translateY(-1px) scale(1.05);
-  box-shadow: 0 4px 12px rgba(238, 106, 89, 0.4);
+  transform: translateY(-2px);
+  background: linear-gradient(145deg, #3cdb7c, #2ecc71);
+  box-shadow: 0 8px 16px rgba(46, 204, 113, 0.4);
 }
 
 .call-btn:active {
-  transform: translateY(1px) scale(0.98);
+  transform: translateY(1px);
+  box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 /* Send button in chat */
@@ -1230,3 +1234,73 @@ body {
   width: 20px;
   height: 20px;
 }
+
+/* Улучшенная анимация для кнопки Quick Mute */
+#quickMuteAll {
+  position: relative;
+  overflow: hidden;
+}
+
+#quickMuteAll.is-active {
+  background: linear-gradient(145deg, #e74c3c, #c0392b);
+  animation: mute-pulse 2s infinite;
+}
+
+#quickMuteAll.is-active .btn-icon {
+  animation: mute-icon-shake 0.3s ease;
+}
+
+@keyframes mute-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(231, 76, 60, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(231, 76, 60, 0);
+  }
+}
+
+@keyframes mute-icon-shake {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+
+/* Эффект ряби при клике */
+#quickMuteAll::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.5);
+  opacity: 0;
+  border-radius: 100%;
+  transform: scale(1, 1) translate(-50%, -50%);
+  transform-origin: 50% 50%;
+}
+
+#quickMuteAll:focus:not(:active)::after {
+  animation: ripple 0.6s ease-out;
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0, 0) translate(-50%, -50%);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(20, 20) translate(-50%, -50%);
+    opacity: 0;
+  }
+}
+

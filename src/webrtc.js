@@ -11,16 +11,22 @@ var isOutgoingCallAttempt = false;
 var isResettingCallSession = false;
 var turn_config
 
+function clearTimer(timerId) {
+    if (!timerId) {
+        return null;
+    }
+
+    clearTimeout(timerId);
+    return null;
+}
+
 /**
  * Clears pending outgoing call timeout timer.
  *
  * @returns {void}
  */
 function clearOutgoingCallConnectTimeout() {
-    if (outgoingCallTimeoutId) {
-        clearTimeout(outgoingCallTimeoutId);
-        outgoingCallTimeoutId = null;
-    }
+    outgoingCallTimeoutId = clearTimer(outgoingCallTimeoutId);
 }
 
 /**
@@ -29,12 +35,7 @@ function clearOutgoingCallConnectTimeout() {
  * @returns {void}
  */
 function clearWebRtcReconnectTimer() {
-    if (!webrtcReconnectTimeoutId) {
-        return;
-    }
-
-    clearTimeout(webrtcReconnectTimeoutId);
-    webrtcReconnectTimeoutId = null;
+    webrtcReconnectTimeoutId = clearTimer(webrtcReconnectTimeoutId);
 }
 
 /**
@@ -43,12 +44,14 @@ function clearWebRtcReconnectTimer() {
  * @returns {void}
  */
 function clearWebRtcReconnectWindowTimeout() {
-    if (!webrtcReconnectWindowTimeoutId) {
-        return;
-    }
+    webrtcReconnectWindowTimeoutId = clearTimer(webrtcReconnectWindowTimeoutId);
+}
 
-    clearTimeout(webrtcReconnectWindowTimeoutId);
-    webrtcReconnectWindowTimeoutId = null;
+function resetWebRtcReconnectState() {
+    clearWebRtcReconnectTimer();
+    clearWebRtcReconnectWindowTimeout();
+    webrtcReconnectAttempts = 0;
+    isOutgoingCallAttempt = false;
 }
 
 /**
@@ -176,10 +179,7 @@ function resetCallSession(reason = 'unknown') {
 
     isResettingCallSession = true;
     clearOutgoingCallConnectTimeout();
-    clearWebRtcReconnectTimer();
-    clearWebRtcReconnectWindowTimeout();
-    webrtcReconnectAttempts = 0;
-    isOutgoingCallAttempt = false;
+    resetWebRtcReconnectState();
 
     try {
         if (pc) {
@@ -256,14 +256,17 @@ async function getAnswer(answer) {
  * @returns {Promise<void>}
  */
 async function getOffer(offer) {
-    try {
-        const value = JSON.parse(offer)
-    } catch (error) {
-        const value = offer
+    let normalizedOffer = offer;
+    if (typeof offer === 'string') {
+        try {
+            normalizedOffer = JSON.parse(offer);
+        } catch (_) {
+            normalizedOffer = offer;
+        }
     }
     logger(offer)
     await pc.setRemoteDescription(
-	    new RTCSessionDescription(offer),
+	    new RTCSessionDescription(normalizedOffer),
     );
     // Создаём answer — ответ с нашими параметрами
     const answer = await pc.createAnswer();
@@ -313,26 +316,23 @@ function initListenersPeerConn(){
         const state = pc ? pc.connectionState : 'disconnected';
         updatePeerConnectionStatus(state);
         logger(state)
-        if (state == 'connected') {
+        if (state === 'connected') {
         clearOutgoingCallConnectTimeout();
-        clearWebRtcReconnectTimer();
-        clearWebRtcReconnectWindowTimeout();
-        webrtcReconnectAttempts = 0;
-        isOutgoingCallAttempt = false;
+        resetWebRtcReconnectState();
         activeCall = true
         buttons.hidden = false
         callButton2.hidden = true
         syncLocalAvatarTile()
         }
-        if (state == 'new' || state == 'connecting') {
+        if (state === 'new' || state === 'connecting') {
         scheduleOutgoingCallConnectTimeout();
         }
-        if (state == 'disconnected' || state == 'failed') {
+        if (state === 'disconnected' || state === 'failed') {
         console.log(`Peer connection ${state}, scheduling reconnect.`);
         scheduleWebRtcReconnect(`connection-${state}`);
         return;
         }
-        if (state == 'closed') {
+        if (state === 'closed') {
         resetCallSession(`connection-${state}`);
         }
     };

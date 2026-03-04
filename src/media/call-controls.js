@@ -7,14 +7,7 @@ async function startScreenShare() {
     const settings = getScreenShareSettings();
 
     try {
-        const nextDisplayStream = await navigator.mediaDevices.getDisplayMedia({
-            audio: false,
-            video: {
-                width: settings.width,
-                height: settings.height,
-                frameRate: { ideal: settings.fps }
-            }
-        });
+        const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
 
         displayStream = nextDisplayStream;
         videoManager.addStream(displayStream, "displayVideo");
@@ -50,9 +43,7 @@ function stopScreenShare() {
         return;
     }
 
-    if (displaySender && pc && pc.getSenders().includes(displaySender)) {
-        pc.removeTrack(displaySender);
-    }
+    removeDisplayTracksFromPeer(pc, displayStream);
 
     if (displayStream) {
         displayStream.getTracks().forEach((track) => {
@@ -137,6 +128,19 @@ function restoreAllVideoPlayback(states = {}) {
 }
 
 /**
+ * Synchronizes media buttons and local avatar tile with current media state.
+ *
+ * @returns {void}
+ */
+function syncMediaControlStates() {
+    updateMicButtonState();
+    updateCameraButtonState();
+    updateStreamButtonState();
+    updateQuickMuteAllButtonState();
+    syncLocalAvatarTile();
+}
+
+/**
  * Applies current quick mute snapshot if available.
  *
  * @returns {Promise<void>}
@@ -153,7 +157,7 @@ async function restoreQuickMuteSnapshot() {
 
     restoreAllVideoPlayback(snapshot.videoPlaybackStates);
 
-    if (snapshot.screenWasSharing) {
+    if (snapshot.screenWasSharing && !videoManager.streams.has("displayVideo")) {
         const didStart = await startScreenShare();
         if (!didStart) {
             restored = false;
@@ -185,11 +189,7 @@ async function restoreQuickMuteSnapshot() {
     }
 
     quickMuteSnapshot = restored ? null : snapshot;
-    updateMicButtonState();
-    updateCameraButtonState();
-    updateStreamButtonState();
-    updateQuickMuteAllButtonState();
-    syncLocalAvatarTile();
+    syncMediaControlStates();
     logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'done', restored });
 }
 
@@ -215,9 +215,6 @@ async function toggleQuickMuteAll() {
 
     muteAllVideoPlayback();
 
-    if (quickMuteSnapshot.screenWasSharing) {
-        stopScreenShare();
-    }
     if (quickMuteSnapshot.cameraWasEnabled) {
         stopCameraTrack();
     }
@@ -226,11 +223,7 @@ async function toggleQuickMuteAll() {
         logMicrophoneState('toggleQuickMuteAll', { stage: 'mic-muted-by-quick-mute' });
     }
 
-    updateMicButtonState();
-    updateCameraButtonState();
-    updateStreamButtonState();
-    updateQuickMuteAllButtonState();
-    syncLocalAvatarTile();
+    syncMediaControlStates();
     logMicrophoneState('toggleQuickMuteAll', { stage: 'done' });
 }
 
@@ -265,10 +258,7 @@ callButton.addEventListener('click', async () => {
     buttons.hidden = true;
     callButton2.hidden = true;
     activeCall = false;
-    updateMicButtonState();
-    updateCameraButtonState();
-    updateStreamButtonState();
-    syncLocalAvatarTile();
+    syncMediaControlStates();
 });
 
 streamButton.addEventListener('click', async () => {
@@ -311,11 +301,7 @@ async function emptyStreams() {
     displayStream = null;
     resetQuickMuteState();
     activeCall = false;
-    updateStreamButtonState();
-    syncLocalAvatarTile();
+    syncMediaControlStates();
 }
 
-updateMicButtonState();
-updateCameraButtonState();
-updateStreamButtonState();
-updateQuickMuteAllButtonState();
+syncMediaControlStates();

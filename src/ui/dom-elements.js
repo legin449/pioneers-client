@@ -3,6 +3,7 @@ const streamButton = document.getElementById('streamButton');
 const cameraButton = document.getElementById('camera');
 const endCall = document.getElementById('endCall');
 const micButton = document.getElementById('mic');
+const quickMuteAllButton = document.getElementById('quickMuteAll');
 const streamWidthInput = document.getElementById('streamWidth');
 const streamHeightInput = document.getElementById('streamHeight');
 const streamFpsInput = document.getElementById('streamFps');

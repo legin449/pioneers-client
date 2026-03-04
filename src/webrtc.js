@@ -196,6 +196,9 @@ function resetCallSession(reason = 'unknown') {
         if (typeof cleanupLocalMedia === 'function') {
             cleanupLocalMedia();
         }
+        if (typeof resetQuickMuteState === 'function') {
+            resetQuickMuteState();
+        }
 
         buttons.hidden = true;
         callButton2.hidden = false;

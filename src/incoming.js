@@ -1,3 +1,91 @@
+const INCOMING_RING_LOOP_MS = 1700;
+var incomingRingContext = null;
+var incomingRingLoopTimeoutId = null;
+var incomingRingActive = false;
+
+/**
+ * Plays one short incoming-call melody burst.
+ *
+ * @returns {void}
+ */
+function playIncomingRingBurst() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) {
+        return;
+    }
+
+    if (!incomingRingContext || incomingRingContext.state === 'closed') {
+        incomingRingContext = new AudioCtx();
+    }
+
+    if (incomingRingContext.state === 'suspended') {
+        incomingRingContext.resume().catch(() => {});
+    }
+
+    const melody = [659.25, 783.99, 987.77];
+    const noteDuration = 0.14;
+    const pauseDuration = 0.05;
+    let cursor = incomingRingContext.currentTime + 0.01;
+
+    melody.forEach((frequency) => {
+        const oscillator = incomingRingContext.createOscillator();
+        const gainNode = incomingRingContext.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = frequency;
+
+        gainNode.gain.setValueAtTime(0.0001, cursor);
+        gainNode.gain.exponentialRampToValueAtTime(0.05, cursor + 0.01);
+        gainNode.gain.exponentialRampToValueAtTime(0.0001, cursor + noteDuration);
+
+        oscillator.connect(gainNode);
+        gainNode.connect(incomingRingContext.destination);
+
+        oscillator.start(cursor);
+        oscillator.stop(cursor + noteDuration);
+        cursor += noteDuration + pauseDuration;
+    });
+}
+
+/**
+ * Starts incoming-call melody loop until call is accepted/rejected.
+ *
+ * @returns {void}
+ */
+function startIncomingCallMelody() {
+    if (incomingRingActive) {
+        return;
+    }
+
+    incomingRingActive = true;
+    const scheduleLoop = () => {
+        if (!incomingRingActive) {
+            return;
+        }
+        playIncomingRingBurst();
+        incomingRingLoopTimeoutId = setTimeout(scheduleLoop, INCOMING_RING_LOOP_MS);
+    };
+
+    scheduleLoop();
+}
+
+/**
+ * Stops incoming-call melody loop and releases audio resources.
+ *
+ * @returns {void}
+ */
+function stopIncomingCallMelody() {
+    incomingRingActive = false;
+    if (incomingRingLoopTimeoutId) {
+        clearTimeout(incomingRingLoopTimeoutId);
+        incomingRingLoopTimeoutId = null;
+    }
+
+    if (incomingRingContext && incomingRingContext.state !== 'closed') {
+        incomingRingContext.close().catch(() => {});
+    }
+    incomingRingContext = null;
+}
+
 /**
  * Initializes DOM references and handlers for incoming call panel.
  *
@@ -33,6 +121,7 @@ function showIncomingCall(callerName, offer) {
     incomingCallerName.textContent = callerName;
     pendingOffer = offer;
     incomingCallContainer.classList.remove('hidden');
+    startIncomingCallMelody();
     
     // Автоматически скрыть через 30 секунд если не ответили
     setTimeout(() => {
@@ -48,6 +137,7 @@ function showIncomingCall(callerName, offer) {
  * @returns {Promise<void>}
  */
 async function acceptIncomingCall() {
+    stopIncomingCallMelody();
     incomingCallContainer.classList.add('hidden');
     activeCall = true;
     ensureLocalCameraTile();
@@ -72,12 +162,13 @@ async function acceptIncomingCall() {
  * @returns {void}
  */
 function rejectIncomingCall() {
+    stopIncomingCallMelody();
     incomingCallContainer.classList.add('hidden');
     
     // Если был offer, можно отправить сигнал об отклонении
     if (pendingOffer) {
         // Опционально: отправить сигнал об отклонении вызова
-        // sendCallSignal('reject', null, pendingOffer.caller);
+        sendCallSignal('reject', null, pendingOffer.caller);
     }
     
     // Закрываем peer connection если он был создан

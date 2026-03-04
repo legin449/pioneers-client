@@ -321,7 +321,6 @@ async function connectWS() {
         }
         logger(turn_config)
 }
-      logger(jsObject.data);
     });
 
     currentSocket.addEventListener("error", (event) => {

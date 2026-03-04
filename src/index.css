@@ -314,7 +314,8 @@ body {
   margin-bottom: 10px;
 }
 
-.app-version-value {
+.app-version-value,
+.app-author-value {
   font-size: 0.95rem;
   color: #d7d9dd;
   word-break: break-word;

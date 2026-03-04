@@ -1,6 +1,7 @@
 const { app, BrowserWindow, desktopCapturer, session, ipcMain} = require('electron');
 const { initMain } = require('electron-audio-loopback');
 const path = require('node:path');
+const packageJson = require('../package.json');
 // app.commandLine.appendSwitch('enable-accelerated-mjpeg-decode');
 // app.commandLine.appendSwitch('enable-accelerated-video');
 // app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -64,6 +65,9 @@ if (require('electron-squirrel-startup')) {
 ipcMain.on('quit-app', () => {
   app.quit();
 });
+
+ipcMain.handle('get-app-version', () => app.getVersion());
+ipcMain.handle('get-app-author', () => packageJson.author?.name || 'unknown');
 
 initMain()
 

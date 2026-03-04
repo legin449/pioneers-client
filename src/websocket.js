@@ -1,9 +1,6 @@
 var socket
-var test
-var StreamToShare = new MediaStream()
 var Caller
 var Callee
-var sender
 var displaySender
 var displayStream
 var cameraSender
@@ -17,7 +14,6 @@ var avatarCanvas
 var avatarCanvasCtx
 var avatarRenderHandle
 
-var incomingCallData = null;
 var activeCall = false;
 var incomingCallContainer = null;
 var incomingCallerName = null;
@@ -43,7 +39,7 @@ async function Register() {
  * @returns {void}
  */
 function sendCallSignal(type, data, to) {
-    json = JSON.stringify({
+    const json = JSON.stringify({
         type: type,
         from: Caller,
         to: to,
@@ -84,7 +80,7 @@ async function connectWS() {
         }
         break;
     case "update":
-        value = jsObject.data
+        const value = jsObject.data
         if (value === "onliners"){
             GetOnliners()
         }

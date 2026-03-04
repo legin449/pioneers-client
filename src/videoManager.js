@@ -230,18 +230,6 @@ class VideoStreamManager {
     }
 
     /**
-     * Checks if stream contains a live video track.
-     *
-     * @param {string} streamId - Target stream id.
-     * @returns {boolean}
-     */
-    hasVideoTrack(streamId) {
-        const stream = this.streams.get(streamId);
-        if (!stream) return false;
-        return stream.getVideoTracks().some((track) => track.readyState === 'live');
-    }
-
-    /**
      * Sets avatar overlay content and visibility for a stream tile.
      *
      * @param {string} streamId - Target stream id.

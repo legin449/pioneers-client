@@ -85,35 +85,6 @@ async function emptyStreams() {
     syncLocalAvatarTile();
 }
 
-/**
- * Sets preferred outgoing video codec order on current video transceiver.
- *
- * @returns {void}
- */
-function changeCodec() {
-    const transceiver = pc.getTransceivers().find((t) => t.sender.track.kind === 'video');
-    const codecs = RTCRtpSender.getCapabilities('video').codecs;
-    const vp9Codecs = codecs.filter((c) => c.mimeType === 'video/H264');
-    if (transceiver.setCodecPreferences) {
-        transceiver.setCodecPreferences(vp9Codecs);
-    }
-}
-
-/**
- * Adjusts sender degradation preference for better frame rate stability.
- *
- * @returns {void}
- */
-function changeDegradation() {
-    sender = pc.getSenders()[1];
-    const params = sender.getParameters();
-    params.degradationPreference = "maintain-framerate";
-    params.priority = "high";
-    if (sender.setParameters) {
-        sender.setParameters(params);
-    }
-}
-
 updateMicButtonState();
 updateCameraButtonState();
 updateStreamButtonState();

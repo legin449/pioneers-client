@@ -94,52 +94,6 @@ function resetCallSession(reason = 'unknown') {
 }
 
 /**
- * Builds initial letter for remote avatar fallback.
- *
- * @returns {string}
- */
-function getRemoteAvatarInitial() {
-    const source = (Callee || "").trim();
-    if (!source) return "U";
-    return source[0].toUpperCase();
-}
-
-/**
- * Deterministically picks color for remote avatar by seed hash.
- *
- * @param {string} seed - Seed used for color choice.
- * @returns {string}
- */
-function getRemoteAvatarColor(seed) {
-    const palette = ["#42A5F5", "#26A69A", "#FF7043", "#AB47BC", "#7E57C2", "#66BB6A"];
-    let hash = 0;
-    for (let i = 0; i < seed.length; i += 1) {
-        hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-    }
-    return palette[Math.abs(hash) % palette.length];
-}
-
-/**
- * Updates remote tile avatar visibility for audio-only streams.
- *
- * @param {MediaStream} stream - Remote media stream.
- * @returns {void}
- */
-function syncRemoteStreamAvatar(stream) {
-    const streamId = stream.id;
-    const hasAudio = stream.getAudioTracks().some(track => track.readyState === 'live');
-    const hasVideo = stream.getVideoTracks().some(track => track.readyState === 'live');
-    const showAvatar = hasAudio && !hasVideo;
-
-    videoManager.setStreamAvatar(
-        streamId,
-        getRemoteAvatarInitial(),
-        getRemoteAvatarColor(`${Callee || "remote"}:${streamId}`),
-        showAvatar
-    );
-}
-
-/**
  * Creates local SDP offer and sends it through signaling.
  *
  * @returns {Promise<void>}
@@ -222,7 +176,6 @@ function initListenersPeerConn(){
                 videoManager.removeStream(stream.id);
             }
         });
-        test = stream
         logger(stream.getTracks())
     }
 
@@ -246,21 +199,4 @@ function initListenersPeerConn(){
     }
     };
     iceCandidate()
-}
-
-/**
- * Sorts codec list by preferred mime type order.
- *
- * @param {RTCRtpCodecCapability[]} codecs - Codec list to sort.
- * @param {string[]} preferredOrder - Preferred mime type order.
- * @returns {RTCRtpCodecCapability[]}
- */
-function sortByMimeTypes(codecs, preferredOrder) {
-  return codecs.sort((a, b) => {
-    const indexA = preferredOrder.indexOf(a.mimeType);
-    const indexB = preferredOrder.indexOf(b.mimeType);
-    const orderA = indexA >= 0 ? indexA : Number.MAX_VALUE;
-    const orderB = indexB >= 0 ? indexB : Number.MAX_VALUE;
-    return orderA - orderB;
-  });
 }

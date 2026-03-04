@@ -10,6 +10,7 @@ const path = require('node:path');
 // app.commandLine.appendSwitch('disable-gpu-driver-bug-workarounds');
 app.commandLine.appendSwitch('use-angle=vulkan');
 let mainWindow;
+let secondaryWindow;
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
@@ -61,10 +62,6 @@ const createMainWindow = () => {
 });
   // and load the index.html of the app.
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
-  const toggleFullscreen = () => {
-    const isFullScreen = mainWindow.isFullScreen();
-    mainWindow.setFullScreen(!isFullScreen);
-  };
   mainWindow.setMenu(null)
   // Open the DevTools.
   mainWindow.webContents.openDevTools();
@@ -77,7 +74,7 @@ const createMainWindow = () => {
  */
 const createSecondaryWindow = () => {
   // Create the browser window.
-  secondary = new BrowserWindow({
+  secondaryWindow = new BrowserWindow({
     width: 800,
     height: 600,
     minWidth: 800,
@@ -89,8 +86,8 @@ const createSecondaryWindow = () => {
       hardwareAcceleration: true,
     },
   });
-  secondary.loadFile(path.join(__dirname, 'index.html'));
-  secondary.setMenu(null)
+  secondaryWindow.loadFile(path.join(__dirname, 'index.html'));
+  secondaryWindow.setMenu(null)
   // Open the DevTools.
   // secondary.webContents.openDevTools();
 };
@@ -105,7 +102,7 @@ app.whenReady().then(() => {
   // dock icon is clicked and there are no other windows open.
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+      createMainWindow();
     }
   });
 });

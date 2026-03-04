@@ -286,7 +286,7 @@ async function connectWS() {
         break;
     case "reject":
         logger("Вызов отклонен пользователем " + jsObject.from);
-        emptyStreams()
+        resetCallSession('ended-by-peer');
         break;
     case "call_ended":
         logger("Звонок завершен пользователем " + jsObject.from);

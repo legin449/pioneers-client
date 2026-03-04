@@ -42,4 +42,17 @@ loginButton.addEventListener("click", async () => {
             await connectWS()
         })
         .catch(error => console.error('Error posting data:', error));
-})
+});
+
+[serverUrlField, loginField, passwordField].forEach((field) => {
+    if (!field) {
+        return;
+    }
+
+    field.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            loginButton.click();
+        }
+    });
+});

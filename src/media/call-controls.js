@@ -142,7 +142,9 @@ function restoreAllVideoPlayback(states = {}) {
  * @returns {Promise<void>}
  */
 async function restoreQuickMuteSnapshot() {
+    logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'start' });
     if (!quickMuteSnapshot) {
+        logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'skip-empty-snapshot' });
         return;
     }
 
@@ -174,8 +176,10 @@ async function restoreQuickMuteSnapshot() {
             } else {
                 micTrack.enabled = true;
             }
+            logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'mic-restored' });
         } catch (error) {
             console.error('Failed to restore microphone after quick mute:', error);
+            logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'mic-restore-failed', message: error && error.message ? error.message : String(error) });
             restored = false;
         }
     }
@@ -186,6 +190,7 @@ async function restoreQuickMuteSnapshot() {
     updateStreamButtonState();
     updateQuickMuteAllButtonState();
     syncLocalAvatarTile();
+    logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'done', restored });
 }
 
 /**
@@ -194,8 +199,10 @@ async function restoreQuickMuteSnapshot() {
  * @returns {Promise<void>}
  */
 async function toggleQuickMuteAll() {
+    logMicrophoneState('toggleQuickMuteAll', { stage: 'start' });
     if (quickMuteSnapshot) {
         await restoreQuickMuteSnapshot();
+        logMicrophoneState('toggleQuickMuteAll', { stage: 'restored-existing-snapshot' });
         return;
     }
 
@@ -216,6 +223,7 @@ async function toggleQuickMuteAll() {
     }
     if (quickMuteSnapshot.micWasEnabled && micTrack && micTrack.readyState === 'live') {
         micTrack.enabled = false;
+        logMicrophoneState('toggleQuickMuteAll', { stage: 'mic-muted-by-quick-mute' });
     }
 
     updateMicButtonState();
@@ -223,6 +231,7 @@ async function toggleQuickMuteAll() {
     updateStreamButtonState();
     updateQuickMuteAllButtonState();
     syncLocalAvatarTile();
+    logMicrophoneState('toggleQuickMuteAll', { stage: 'done' });
 }
 
 /**

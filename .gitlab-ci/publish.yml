@@ -41,13 +41,13 @@ publish_archlinux:
     ## перемещаем новую сборку в репозиторий
     - |
       mv "./pkg/$ARCHLINUX_NAME" \
-      "$PACKAGES_DIR/$ARCHLINUX_NAME"
+      "$PACKAGES_DIR/$ARCHLINUX_PKG_NAME"
     
     ## входим в каталог репозитория
     - cd "./$ARCHLINUX_REPO_NAME"
 
     ## индексируем новые пакеты в бд
-    - repo-add ./repo/x86_64/pioneers.db.tar.gz "./repo/x86_64/$ARCHLINUX_NAME"
+    - repo-add ./repo/x86_64/pioneers.db.tar.gz "./repo/x86_64/$ARCHLINUX_PKG_NAME"
 
     ## ВНИМАНИЕ! КОСТЫЛИ!
     ## удаляем ссылку pioneers.db на pioneers.db.tar.gz

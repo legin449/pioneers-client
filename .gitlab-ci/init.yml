@@ -12,14 +12,18 @@ init_vars:
     # имя пакета
     - | 
       if [ -z "$CI_COMMIT_TAG" ] && [ "$CI_COMMIT_BRANCH" != "main" ]; then
-        PACKAGE_BASENAME="${CI_PROJECT_NAME}-test-${VERSION}"
+        PKG_NAME="${CI_PROJECT_NAME}-test"
       else
-        PACKAGE_BASENAME="${CI_PROJECT_NAME}-${VERSION}"
+        PKG_NAME="${CI_PROJECT_NAME}"
       fi
 
+      PACKAGE_BASENAME="$PKG_NAME-$VERSION"
       WIN_NAME="$PACKAGE_BASENAME.exe"
       ARCHLINUX_NAME="$PACKAGE_BASENAME.pkg.tar.zst"
+      ARCHLINUX_PKG_NAME="$PKG_NAME-$PKGVER.pkg.tar.zst"
       APPIMAGE_NAME="$PACKAGE_BASENAME.AppImage"
+      echo "ARCHLINUX_PKG_NAME=${ARCHLINUX_PKG_NAME}" > build.env
+      echo "PACKAGE_BASENAME=${PKG_NAME}" >> build.env
       echo "VERSION=${VERSION}" >> build.env
       echo "WIN_NAME=${WIN_NAME}" >> build.env
       echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env

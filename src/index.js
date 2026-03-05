@@ -66,7 +66,10 @@ ipcMain.on('quit-app', () => {
   app.quit();
 });
 
-ipcMain.handle('get-app-version', () => app.getVersion());
+ipcMain.handle('get-app-version', () => {
+  const packageName = packageJson.packageName || packageJson.name || 'unknown';
+  return `${packageName}-${app.getVersion()}`;
+});
 ipcMain.handle('get-app-author', () => packageJson.author?.name || 'unknown');
 
 initMain()

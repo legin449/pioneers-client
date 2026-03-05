@@ -23,9 +23,29 @@ const buttons = document.getElementById('buttons');
 const callButton2 = document.getElementById('call-button');
 const userList = document.getElementById('user-list');
 const videoPanelContainer = document.querySelector('.video-panel-container');
+const contentContainer = document.querySelector('.content');
 const peerStatus = document.getElementById('peer-status');
 const peerStatusIndicator = document.getElementById('peer-status-indicator');
 const peerStatusText = document.getElementById('peer-status-text');
 const wsStatusIndicator = document.getElementById('ws-status-indicator');
 const wsStatusText = document.getElementById('ws-status-text');
 const wsReconnectButton = document.getElementById('ws-reconnect-button');
+
+/**
+ * Toggles visibility of the video panel container.
+ *
+ * @param {boolean} visible
+ * @returns {void}
+ */
+function setVideoPanelVisible(visible) {
+    if (!videoPanelContainer) {
+        return;
+    }
+
+    videoPanelContainer.hidden = !visible;
+    if (contentContainer) {
+        contentContainer.classList.toggle('chat-only', !visible);
+    }
+}
+
+setVideoPanelVisible(false);

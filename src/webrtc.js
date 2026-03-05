@@ -201,6 +201,9 @@ function resetCallSession(reason = 'unknown') {
             resetQuickMuteState();
         }
 
+        if (typeof setVideoPanelVisible === 'function') {
+            setVideoPanelVisible(false);
+        }
         buttons.hidden = true;
         callButton2.hidden = false;
         activeCall = false;
@@ -320,6 +323,9 @@ function initListenersPeerConn(){
         clearOutgoingCallConnectTimeout();
         resetWebRtcReconnectState();
         activeCall = true
+        if (typeof setVideoPanelVisible === 'function') {
+            setVideoPanelVisible(true);
+        }
         buttons.hidden = false
         callButton2.hidden = true
         syncLocalAvatarTile()

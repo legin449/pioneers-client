@@ -407,6 +407,10 @@ body {
   grid-template-rows: minmax(240px, 48vh) auto minmax(0, 1fr) auto;
 }
 
+.content.chat-only {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
 /* Document fullscreen: keep only video panel visible */
 body.app-video-only .sidebar,
 body.app-video-only .channels-panel,

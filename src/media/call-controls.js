@@ -546,6 +546,7 @@ callButton.addEventListener('click', async () => {
     }
     beginOutgoingCallAttempt();
     createOffer();
+    setVideoPanelVisible(true);
     buttons.hidden = true;
     callButton2.hidden = true;
     activeCall = false;

@@ -140,6 +140,7 @@ async function acceptIncomingCall() {
     stopIncomingCallMelody();
     incomingCallContainer.classList.add('hidden');
     activeCall = true;
+    setVideoPanelVisible(true);
     ensureLocalCameraTile();
     try {
         await ensureMicTrack(true);
@@ -234,6 +235,7 @@ async function processOffer(caller, offerData) {
     
     try {
         await getOffer(offerData);
+        setVideoPanelVisible(true);
         buttons.hidden = false;
         callButton2.hidden = true;
         activeCall = true;

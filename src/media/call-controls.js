@@ -254,12 +254,12 @@ function formatDeviceLabel(device, index, fallbackPrefix) {
 }
 
 function closeDeviceDropdowns() {
-    [micDeviceDropdown, cameraDeviceDropdown].forEach((dropdown) => {
+    [micDeviceDropdown, cameraDeviceDropdown, streamPresetDropdown, streamFpsDropdown].forEach((dropdown) => {
         if (dropdown) {
             dropdown.classList.remove('show');
         }
     });
-    [micDeviceTrigger, cameraDeviceTrigger].forEach((trigger) => {
+    [micDeviceTrigger, cameraDeviceTrigger, streamPresetTrigger, streamFpsTrigger].forEach((trigger) => {
         if (trigger) {
             trigger.classList.remove('active');
         }
@@ -311,6 +311,86 @@ function fillDeviceDropdown(dropdown, devices, selectedId, fallbackPrefix, onSel
         });
         dropdown.appendChild(option);
     });
+}
+
+/**
+ * Rebuilds preset options for custom dropdown and marks selected item.
+ *
+ * @param {HTMLDivElement|null} dropdown
+ * @param {Array<string|number|{id: string}>} options
+ * @param {string|number} selectedValue
+ * @param {(option: string|number|{id: string}) => string|number} getValue
+ * @param {(option: string|number|{id: string}) => string} getLabel
+ * @param {(value: string|number) => Promise<void>|void} onSelect
+ * @returns {void}
+ */
+function fillPresetDropdown(dropdown, options, selectedValue, getValue, getLabel, onSelect) {
+    if (!dropdown) {
+        return;
+    }
+
+    const header = dropdown.querySelector('.dropdown-header');
+    dropdown.innerHTML = '';
+    if (header) {
+        dropdown.appendChild(header);
+    }
+
+    options.forEach((optionValue) => {
+        const value = getValue(optionValue);
+        const option = document.createElement('div');
+        option.className = 'device-option';
+        option.dataset.value = String(value);
+        option.textContent = getLabel(optionValue);
+        option.classList.toggle('selected', String(value) === String(selectedValue));
+        option.addEventListener('click', async () => {
+            await onSelect(value);
+            closeDeviceDropdowns();
+        });
+        dropdown.appendChild(option);
+    });
+}
+
+/**
+ * Refreshes screen share preset dropdown labels and options.
+ *
+ * @returns {void}
+ */
+function refreshScreenSharePresetDropdowns() {
+    if (!streamPresetTrigger || !streamPresetDropdown || !streamFpsTrigger || !streamFpsDropdown) {
+        return;
+    }
+
+    const resolutionPresets = getScreenShareResolutionPresets();
+    const fpsPresets = getScreenShareFpsPresets();
+    const selectedResolutionId = getSelectedScreenShareResolutionId();
+    const selectedFps = getSelectedScreenShareFps();
+
+    streamPresetTrigger.textContent = selectedResolutionId;
+    streamFpsTrigger.textContent = `${selectedFps} fps`;
+
+    fillPresetDropdown(
+        streamPresetDropdown,
+        resolutionPresets,
+        selectedResolutionId,
+        (preset) => preset.id,
+        (preset) => preset.id,
+        (nextResolutionId) => {
+            setSelectedScreenShareResolutionId(String(nextResolutionId));
+            refreshScreenSharePresetDropdowns();
+        }
+    );
+
+    fillPresetDropdown(
+        streamFpsDropdown,
+        fpsPresets,
+        selectedFps,
+        (fps) => fps,
+        (fps) => `${fps} fps`,
+        (nextFps) => {
+            setSelectedScreenShareFps(Number(nextFps));
+            refreshScreenSharePresetDropdowns();
+        }
+    );
 }
 
 /**
@@ -376,12 +456,22 @@ async function refreshMediaDeviceDropdowns() {
             if (micDeviceTrigger) {
                 micDeviceTrigger.title = 'No microphone devices';
             }
+        } else {
+            updateMicButtonState();
+            if (micDeviceTrigger) {
+                micDeviceTrigger.title = 'Select microphone device';
+            }
         }
 
         if (!hasCameraDevices) {
             cameraButton.title = 'No camera devices';
             if (cameraDeviceTrigger) {
                 cameraDeviceTrigger.title = 'No camera devices';
+            }
+        } else {
+            updateCameraButtonState();
+            if (cameraDeviceTrigger) {
+                cameraDeviceTrigger.title = 'Select camera device';
             }
         }
     } catch (error) {
@@ -395,35 +485,34 @@ async function refreshMediaDeviceDropdowns() {
  * @returns {void}
  */
 function initMediaDeviceControls() {
-    if (!micDeviceTrigger || !cameraDeviceTrigger || !micDeviceDropdown || !cameraDeviceDropdown) {
-        return;
-    }
-
-    micDeviceTrigger.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const willShow = !micDeviceDropdown.classList.contains('show');
-        closeDeviceDropdowns();
-        if (willShow) {
-            micDeviceDropdown.classList.add('show');
-            micDeviceTrigger.classList.add('active');
+    const bindDropdownToggle = (trigger, dropdown) => {
+        if (!trigger || !dropdown) {
+            return;
         }
-    });
 
-    cameraDeviceTrigger.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const willShow = !cameraDeviceDropdown.classList.contains('show');
-        closeDeviceDropdowns();
-        if (willShow) {
-            cameraDeviceDropdown.classList.add('show');
-            cameraDeviceTrigger.classList.add('active');
-        }
-    });
-
-    [micDeviceDropdown, cameraDeviceDropdown].forEach((dropdown) => {
-        dropdown.addEventListener('click', (event) => {
+        trigger.addEventListener('click', (event) => {
             event.stopPropagation();
+            const willShow = !dropdown.classList.contains('show');
+            closeDeviceDropdowns();
+            if (willShow) {
+                dropdown.classList.add('show');
+                trigger.classList.add('active');
+            }
         });
-    });
+    };
+
+    bindDropdownToggle(micDeviceTrigger, micDeviceDropdown);
+    bindDropdownToggle(cameraDeviceTrigger, cameraDeviceDropdown);
+    bindDropdownToggle(streamPresetTrigger, streamPresetDropdown);
+    bindDropdownToggle(streamFpsTrigger, streamFpsDropdown);
+
+    [micDeviceDropdown, cameraDeviceDropdown, streamPresetDropdown, streamFpsDropdown]
+        .filter(Boolean)
+        .forEach((dropdown) => {
+            dropdown.addEventListener('click', (event) => {
+                event.stopPropagation();
+            });
+        });
 
     document.addEventListener('click', () => {
         closeDeviceDropdowns();
@@ -436,6 +525,7 @@ function initMediaDeviceControls() {
     }
 
     refreshMediaDeviceDropdowns();
+    refreshScreenSharePresetDropdowns();
 }
 
 callButton.addEventListener('click', async () => {

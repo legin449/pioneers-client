@@ -90,30 +90,78 @@ function updateQuickMuteAllButtonState() {
     quickMuteAllButton.title = quickMuted ? 'Restore previous media state' : 'Quick mute all streams';
 }
 
-const DEFAULT_SCREEN_SHARE_SETTINGS = {
-    width: 2560,
-    height: 1440,
-    fps: 120
-};
+const SCREEN_SHARE_RESOLUTION_PRESETS = [
+    { id: '720p', width: 1280, height: 720 },
+    { id: '1080p', width: 1920, height: 1080 },
+    { id: '1440p', width: 2560, height: 1440 },
+    { id: '2160p', width: 3840, height: 2160 }
+];
+
+const SCREEN_SHARE_FPS_PRESETS = [30, 60, 90, 120];
+
+var selectedScreenShareResolutionId = '1080p';
+var selectedScreenShareFps = 60;
 
 /**
- * Reads positive integer from an input element and falls back when invalid.
+ * Returns supported screen share resolution presets.
  *
- * @param {HTMLInputElement|null} input - Input that may contain a numeric value.
- * @param {number} fallback - Default value when input is empty or invalid.
+ * @returns {{id: string, width: number, height: number}[]}
+ */
+function getScreenShareResolutionPresets() {
+    return SCREEN_SHARE_RESOLUTION_PRESETS;
+}
+
+/**
+ * Returns supported screen share FPS presets.
+ *
+ * @returns {number[]}
+ */
+function getScreenShareFpsPresets() {
+    return SCREEN_SHARE_FPS_PRESETS;
+}
+
+/**
+ * Returns currently selected screen share resolution id.
+ *
+ * @returns {string}
+ */
+function getSelectedScreenShareResolutionId() {
+    return selectedScreenShareResolutionId;
+}
+
+/**
+ * Returns currently selected screen share fps.
+ *
  * @returns {number}
  */
-function readPositiveNumber(input, fallback) {
-    if (!input || input.value.trim() === '') {
-        return fallback;
-    }
+function getSelectedScreenShareFps() {
+    return selectedScreenShareFps;
+}
 
-    const parsed = Number(input.value);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-        return fallback;
+/**
+ * Updates selected screen share resolution id if preset exists.
+ *
+ * @param {string} resolutionId
+ * @returns {void}
+ */
+function setSelectedScreenShareResolutionId(resolutionId) {
+    const exists = SCREEN_SHARE_RESOLUTION_PRESETS.some((preset) => preset.id === resolutionId);
+    if (exists) {
+        selectedScreenShareResolutionId = resolutionId;
     }
+}
 
-    return Math.round(parsed);
+/**
+ * Updates selected screen share fps if preset exists.
+ *
+ * @param {number|string} fps
+ * @returns {void}
+ */
+function setSelectedScreenShareFps(fps) {
+    const nextFps = Number(fps);
+    if (SCREEN_SHARE_FPS_PRESETS.includes(nextFps)) {
+        selectedScreenShareFps = nextFps;
+    }
 }
 
 /**
@@ -122,13 +170,17 @@ function readPositiveNumber(input, fallback) {
  * @returns {{width: number, height: number, fps: number}}
  */
 function getScreenShareSettings() {
-    const width = readPositiveNumber(streamWidthInput, DEFAULT_SCREEN_SHARE_SETTINGS.width);
-    const height = readPositiveNumber(streamHeightInput, DEFAULT_SCREEN_SHARE_SETTINGS.height);
-    const fps = readPositiveNumber(streamFpsInput, DEFAULT_SCREEN_SHARE_SETTINGS.fps);
+    const resolutionPreset = SCREEN_SHARE_RESOLUTION_PRESETS.find(
+        (preset) => preset.id === selectedScreenShareResolutionId
+    ) || SCREEN_SHARE_RESOLUTION_PRESETS[1];
+
+    const fps = SCREEN_SHARE_FPS_PRESETS.includes(selectedScreenShareFps)
+        ? selectedScreenShareFps
+        : 60;
 
     return {
-        width,
-        height,
+        width: resolutionPreset.width,
+        height: resolutionPreset.height,
         fps
     };
 }

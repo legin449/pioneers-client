@@ -113,10 +113,19 @@
               <div id="video-container" class="video-grid container-video"></div>
 
               <div id="buttons" hidden>
-                <div class="stream-settings" aria-label="Screen share settings">
-                  <input id="streamWidth" class="stream-setting-input" type="number" min="1" step="1" placeholder="W" aria-label="Screen share width" />
-                  <input id="streamHeight" class="stream-setting-input" type="number" min="1" step="1" placeholder="H" aria-label="Screen share height" />
-                  <input id="streamFps" class="stream-setting-input" type="number" min="1" step="1" placeholder="FPS" aria-label="Screen share frame rate" />
+                <div class="stream-settings" aria-label="Screen share settings presets">
+                  <div class="media-control-group">
+                    <button class="device-select-trigger preset-select-trigger" id="streamPresetTrigger" title="Screen share resolution" aria-label="Screen share resolution">1080p</button>
+                    <div class="device-select-dropdown" id="streamPresetDropdown">
+                      <div class="dropdown-header">Resolution</div>
+                    </div>
+                  </div>
+                  <div class="media-control-group">
+                    <button class="device-select-trigger preset-select-trigger" id="streamFpsTrigger" title="Screen share frame rate" aria-label="Screen share frame rate">60 fps</button>
+                    <div class="device-select-dropdown" id="streamFpsDropdown">
+                      <div class="dropdown-header">FPS</div>
+                    </div>
+                  </div>
                 </div>
                 
                 <button id="streamButton" class="video-control-btn" title="Share Screen">

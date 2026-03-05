@@ -208,6 +208,9 @@ function resetCallSession(reason = 'unknown') {
         callButton2.hidden = false;
         activeCall = false;
         updatePeerConnectionStatus('disconnected');
+        if (typeof updateCallActionButtonState === 'function') {
+            updateCallActionButtonState();
+        }
 
         if (typeof syncLocalAvatarTile === 'function') {
             syncLocalAvatarTile();
@@ -327,18 +330,30 @@ function initListenersPeerConn(){
             setVideoPanelVisible(true);
         }
         buttons.hidden = false
-        callButton2.hidden = true
+        callButton2.hidden = false
+        if (typeof updateCallActionButtonState === 'function') {
+            updateCallActionButtonState();
+        }
         syncLocalAvatarTile()
         }
         if (state === 'new' || state === 'connecting') {
         scheduleOutgoingCallConnectTimeout();
+        if (typeof updateCallActionButtonState === 'function') {
+            updateCallActionButtonState();
+        }
         }
         if (state === 'disconnected' || state === 'failed') {
         console.log(`Peer connection ${state}, scheduling reconnect.`);
+        if (typeof updateCallActionButtonState === 'function') {
+            updateCallActionButtonState();
+        }
         scheduleWebRtcReconnect(`connection-${state}`);
         return;
         }
         if (state === 'closed') {
+        if (typeof updateCallActionButtonState === 'function') {
+            updateCallActionButtonState();
+        }
         resetCallSession(`connection-${state}`);
         }
     };

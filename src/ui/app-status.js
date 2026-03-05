@@ -5,7 +5,9 @@
  * @returns {void}
  */
 function logger(logMessage) {
-    console.log(logMessage);
+    if (!app.isPackaged) {
+        console.log(logMessage);
+    }
     if (socket != null) {
         sendCallSignal("log", logMessage)
     }

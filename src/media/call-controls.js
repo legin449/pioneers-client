@@ -253,46 +253,64 @@ function formatDeviceLabel(device, index, fallbackPrefix) {
     return `${fallbackPrefix} ${index + 1}`;
 }
 
+function closeDeviceDropdowns() {
+    [micDeviceDropdown, cameraDeviceDropdown].forEach((dropdown) => {
+        if (dropdown) {
+            dropdown.classList.remove('show');
+        }
+    });
+    [micDeviceTrigger, cameraDeviceTrigger].forEach((trigger) => {
+        if (trigger) {
+            trigger.classList.remove('active');
+        }
+    });
+}
+
 /**
- * Rebuilds select options for a device list and preserves chosen value.
+ * Rebuilds device options for custom dropdown and marks selected item.
  *
- * @param {HTMLSelectElement|null} select
+ * @param {HTMLDivElement|null} dropdown
  * @param {MediaDeviceInfo[]} devices
  * @param {string} selectedId
  * @param {string} fallbackPrefix
+ * @param {(deviceId: string) => Promise<void>} onSelect
  * @returns {void}
  */
-function fillDeviceSelect(select, devices, selectedId, fallbackPrefix) {
-    if (!select) {
+function fillDeviceDropdown(dropdown, devices, selectedId, fallbackPrefix, onSelect) {
+    if (!dropdown) {
         return;
     }
 
-    const previousValue = selectedId || select.value;
-    select.innerHTML = '';
+    const header = dropdown.querySelector('.dropdown-header');
+    dropdown.innerHTML = '';
+    if (header) {
+        dropdown.appendChild(header);
+    }
 
     if (!devices.length) {
-        const option = document.createElement('option');
-        option.value = '';
-        option.textContent = 'No devices';
-        select.appendChild(option);
-        select.value = '';
-        select.disabled = true;
+        const emptyOption = document.createElement('div');
+        emptyOption.className = 'device-option';
+        emptyOption.textContent = 'No devices';
+        dropdown.appendChild(emptyOption);
         return;
     }
 
-    devices.forEach((device, index) => {
-        const option = document.createElement('option');
-        option.value = device.deviceId;
-        option.textContent = formatDeviceLabel(device, index, fallbackPrefix);
-        select.appendChild(option);
-    });
-
-    select.disabled = false;
-    const nextValue = devices.some((device) => device.deviceId === previousValue)
-        ? previousValue
+    const nextValue = devices.some((device) => device.deviceId === selectedId)
+        ? selectedId
         : devices[0].deviceId;
 
-    select.value = nextValue;
+    devices.forEach((device, index) => {
+        const option = document.createElement('div');
+        option.className = 'device-option';
+        option.dataset.deviceId = device.deviceId;
+        option.textContent = formatDeviceLabel(device, index, fallbackPrefix);
+        option.classList.toggle('selected', device.deviceId === nextValue);
+        option.addEventListener('click', async () => {
+            await onSelect(device.deviceId);
+            closeDeviceDropdowns();
+        });
+        dropdown.appendChild(option);
+    });
 }
 
 /**
@@ -301,7 +319,7 @@ function fillDeviceSelect(select, devices, selectedId, fallbackPrefix) {
  * @returns {Promise<void>}
  */
 async function refreshMediaDeviceDropdowns() {
-    if (!micDeviceSelect || !cameraDeviceSelect) {
+    if (!micDeviceDropdown || !cameraDeviceDropdown) {
         return;
     }
 
@@ -310,21 +328,61 @@ async function refreshMediaDeviceDropdowns() {
         const selectedMic = getPreferredMicDeviceId() || getCurrentMicDeviceId();
         const selectedCamera = getPreferredCameraDeviceId() || getCurrentCameraDeviceId();
 
-        fillDeviceSelect(micDeviceSelect, audioInputs, selectedMic, 'Microphone');
-        fillDeviceSelect(cameraDeviceSelect, videoInputs, selectedCamera, 'Camera');
+        fillDeviceDropdown(
+            micDeviceDropdown,
+            audioInputs,
+            selectedMic,
+            'Microphone',
+            async (deviceId) => {
+                try {
+                    await setPreferredMicDevice(deviceId);
+                } catch (error) {
+                    console.error('Failed to switch microphone device:', error);
+                } finally {
+                    await refreshMediaDeviceDropdowns();
+                }
+            }
+        );
+        fillDeviceDropdown(
+            cameraDeviceDropdown,
+            videoInputs,
+            selectedCamera,
+            'Camera',
+            async (deviceId) => {
+                try {
+                    await setPreferredCameraDevice(deviceId);
+                } catch (error) {
+                    console.error('Failed to switch camera device:', error);
+                } finally {
+                    await refreshMediaDeviceDropdowns();
+                }
+            }
+        );
 
         const hasMicDevices = audioInputs.length > 0;
         const hasCameraDevices = videoInputs.length > 0;
 
         micButton.disabled = !hasMicDevices;
         cameraButton.disabled = !hasCameraDevices;
+        if (micDeviceTrigger) {
+            micDeviceTrigger.disabled = !hasMicDevices;
+        }
+        if (cameraDeviceTrigger) {
+            cameraDeviceTrigger.disabled = !hasCameraDevices;
+        }
 
         if (!hasMicDevices) {
             micButton.title = 'No microphone devices';
+            if (micDeviceTrigger) {
+                micDeviceTrigger.title = 'No microphone devices';
+            }
         }
 
         if (!hasCameraDevices) {
             cameraButton.title = 'No camera devices';
+            if (cameraDeviceTrigger) {
+                cameraDeviceTrigger.title = 'No camera devices';
+            }
         }
     } catch (error) {
         console.error('Failed to refresh media devices:', error);
@@ -337,30 +395,38 @@ async function refreshMediaDeviceDropdowns() {
  * @returns {void}
  */
 function initMediaDeviceControls() {
-    if (!micDeviceSelect || !cameraDeviceSelect) {
+    if (!micDeviceTrigger || !cameraDeviceTrigger || !micDeviceDropdown || !cameraDeviceDropdown) {
         return;
     }
 
-    micDeviceSelect.addEventListener('change', async (event) => {
-        const value = event.target.value || '';
-        try {
-            await setPreferredMicDevice(value);
-        } catch (error) {
-            console.error('Failed to switch microphone device:', error);
-        } finally {
-            await refreshMediaDeviceDropdowns();
+    micDeviceTrigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const willShow = !micDeviceDropdown.classList.contains('show');
+        closeDeviceDropdowns();
+        if (willShow) {
+            micDeviceDropdown.classList.add('show');
+            micDeviceTrigger.classList.add('active');
         }
     });
 
-    cameraDeviceSelect.addEventListener('change', async (event) => {
-        const value = event.target.value || '';
-        try {
-            await setPreferredCameraDevice(value);
-        } catch (error) {
-            console.error('Failed to switch camera device:', error);
-        } finally {
-            await refreshMediaDeviceDropdowns();
+    cameraDeviceTrigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const willShow = !cameraDeviceDropdown.classList.contains('show');
+        closeDeviceDropdowns();
+        if (willShow) {
+            cameraDeviceDropdown.classList.add('show');
+            cameraDeviceTrigger.classList.add('active');
         }
+    });
+
+    [micDeviceDropdown, cameraDeviceDropdown].forEach((dropdown) => {
+        dropdown.addEventListener('click', (event) => {
+            event.stopPropagation();
+        });
+    });
+
+    document.addEventListener('click', () => {
+        closeDeviceDropdowns();
     });
 
     if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {

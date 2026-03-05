@@ -528,7 +528,40 @@ function initMediaDeviceControls() {
     refreshScreenSharePresetDropdowns();
 }
 
+function isCallSessionActive() {
+    return Boolean(pc && ['new', 'connecting', 'connected'].includes(pc.connectionState));
+}
+
+function updateCallActionButtonState() {
+    if (!callButton) {
+        return;
+    }
+
+    const hasCallee = typeof Callee === 'string' && Callee.trim() !== '';
+    const inCall = isCallSessionActive();
+    const icon = callButton.querySelector('.btn-icon');
+
+    callButton.classList.toggle('call-btn-end', inCall);
+    callButton.disabled = !inCall && !hasCallee;
+    callButton.title = inCall ? 'End call' : 'Start call';
+
+    if (icon) {
+        icon.innerHTML = inCall
+            ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 4C16.41 4 20 7.59 20 12C20 13.85 19.37 15.55 18.31 16.9L7.1 5.69C8.45 4.63 10.15 4 12 4ZM12 20C7.59 20 4 16.41 4 12C4 10.15 4.63 8.45 5.69 7.1L16.9 18.31C15.55 19.37 13.85 20 12 20Z" fill="currentColor"/></svg>'
+            : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 15.5C18.8 15.5 17.6 15.3 16.5 14.9C16.2 14.8 15.8 14.9 15.6 15.1L13.2 17.5C10.4 16 8 13.6 6.5 10.8L8.9 8.4C9.1 8.2 9.2 7.8 9.1 7.5C8.7 6.4 8.5 5.2 8.5 4C8.5 3.5 8 3 7.5 3H4C3.5 3 3 3.5 3 4C3 13.4 10.6 21 20 21C20.5 21 21 20.5 21 20V16.5C21 16 20.5 15.5 20 15.5Z" fill="currentColor"/></svg>';
+    }
+}
+
 callButton.addEventListener('click', async () => {
+    if (isCallSessionActive()) {
+        if (Callee) {
+            sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
+        }
+        resetCallSession('ended-by-user');
+        updateCallActionButtonState();
+        return;
+    }
+
     if (!Callee || !String(Callee).trim()) {
         return;
     }
@@ -546,10 +579,11 @@ callButton.addEventListener('click', async () => {
     }
     beginOutgoingCallAttempt();
     createOffer();
+    setVideoPanelVisible(true);
     buttons.hidden = true;
-    callButton2.hidden = true;
     activeCall = false;
     syncMediaControlStates();
+    updateCallActionButtonState();
 });
 
 streamButton.addEventListener('click', async () => {
@@ -581,6 +615,7 @@ endCall.addEventListener("click", () => {
         sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
     }
     resetCallSession('ended-by-user');
+    updateCallActionButtonState();
 });
 
 /**
@@ -595,7 +630,9 @@ async function emptyStreams() {
     resetQuickMuteState();
     activeCall = false;
     syncMediaControlStates();
+    updateCallActionButtonState();
 }
 
 syncMediaControlStates();
+updateCallActionButtonState();
 initMediaDeviceControls();

@@ -140,6 +140,7 @@ async function acceptIncomingCall() {
     stopIncomingCallMelody();
     incomingCallContainer.classList.add('hidden');
     activeCall = true;
+    setVideoPanelVisible(true);
     ensureLocalCameraTile();
     try {
         await ensureMicTrack(true);
@@ -234,12 +235,19 @@ async function processOffer(caller, offerData) {
     
     try {
         await getOffer(offerData);
+        setVideoPanelVisible(true);
         buttons.hidden = false;
-        callButton2.hidden = true;
+        callButton2.hidden = false;
         activeCall = true;
+        if (typeof updateCallActionButtonState === 'function') {
+            updateCallActionButtonState();
+        }
         logger("Offer обработан успешно");
     } catch (error) {
         console.error("Ошибка при обработке offer:", error);
         activeCall = false;
+        if (typeof updateCallActionButtonState === 'function') {
+            updateCallActionButtonState();
+        }
     }
 }

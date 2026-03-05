@@ -7,6 +7,11 @@ let onlineUsersCache = [];
  * @returns {void}
  */
 function updateCallButtonAvailability() {
+    if (typeof updateCallActionButtonState === 'function') {
+        updateCallActionButtonState();
+        return;
+    }
+
     if (!callButton) return;
     const hasCallee = typeof Callee === 'string' && Callee.trim() !== '';
     callButton.disabled = !hasCallee;

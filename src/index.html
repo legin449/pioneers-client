@@ -128,22 +128,28 @@
                   </span>
                 </button>
                 
-                <button id="camera" class="video-control-btn" title="Toggle Camera">
-                  <span class="btn-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M17 10.5V7C17 6.45 16.55 6 16 6H4C3.45 6 3 6.45 3 7V17C3 17.55 3.45 18 4 18H16C16.55 18 17 17.55 17 17V13.5L21 17V7L17 10.5Z" fill="currentColor"/>
-                    </svg>
-                  </span>
-                </button>
+                <div class="media-control-group">
+                  <button id="camera" class="video-control-btn" title="Toggle Camera">
+                    <span class="btn-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M17 10.5V7C17 6.45 16.55 6 16 6H4C3.45 6 3 6.45 3 7V17C3 17.55 3.45 18 4 18H16C16.55 18 17 17.55 17 17V13.5L21 17V7L17 10.5Z" fill="currentColor"/>
+                      </svg>
+                    </span>
+                  </button>
+                  <select id="cameraDeviceSelect" class="device-select" title="Camera device" aria-label="Camera device"></select>
+                </div>
                 
-                <button id="mic" class="video-control-btn" title="Toggle Microphone">
-                  <span class="btn-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M12 15C13.66 15 15 13.66 15 12V6C15 4.34 13.66 3 12 3C10.34 3 9 4.34 9 6V12C9 13.66 10.34 15 12 15Z" fill="currentColor"/>
-                      <path d="M17 12C17 14.76 14.76 17 12 17C9.24 17 7 14.76 7 12H5C5 15.53 7.61 18.43 11 18.92V21H13V18.92C16.39 18.43 19 15.53 19 12H17Z" fill="currentColor"/>
-                    </svg>
-                  </span>
-                </button>
+                <div class="media-control-group">
+                  <button id="mic" class="video-control-btn" title="Toggle Microphone">
+                    <span class="btn-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 15C13.66 15 15 13.66 15 12V6C15 4.34 13.66 3 12 3C10.34 3 9 4.34 9 6V12C9 13.66 10.34 15 12 15Z" fill="currentColor"/>
+                        <path d="M17 12C17 14.76 14.76 17 12 17C9.24 17 7 14.76 7 12H5C5 15.53 7.61 18.43 11 18.92V21H13V18.92C16.39 18.43 19 15.53 19 12H17Z" fill="currentColor"/>
+                      </svg>
+                    </span>
+                  </button>
+                  <select id="micDeviceSelect" class="device-select" title="Microphone device" aria-label="Microphone device"></select>
+                </div>
 
                 <button id="quickMuteAll" class="video-control-btn" title="Quick mute all streams">
                   <span class="btn-icon">

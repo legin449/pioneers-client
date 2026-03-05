@@ -237,6 +237,141 @@ function resetQuickMuteState() {
     updateQuickMuteAllButtonState();
 }
 
+/**
+ * Formats media device label with fallback names when browser hides labels.
+ *
+ * @param {MediaDeviceInfo} device
+ * @param {number} index
+ * @param {string} fallbackPrefix
+ * @returns {string}
+ */
+function formatDeviceLabel(device, index, fallbackPrefix) {
+    if (device.label && device.label.trim()) {
+        return device.label;
+    }
+
+    return `${fallbackPrefix} ${index + 1}`;
+}
+
+/**
+ * Rebuilds select options for a device list and preserves chosen value.
+ *
+ * @param {HTMLSelectElement|null} select
+ * @param {MediaDeviceInfo[]} devices
+ * @param {string} selectedId
+ * @param {string} fallbackPrefix
+ * @returns {void}
+ */
+function fillDeviceSelect(select, devices, selectedId, fallbackPrefix) {
+    if (!select) {
+        return;
+    }
+
+    const previousValue = selectedId || select.value;
+    select.innerHTML = '';
+
+    if (!devices.length) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'No devices';
+        select.appendChild(option);
+        select.value = '';
+        select.disabled = true;
+        return;
+    }
+
+    devices.forEach((device, index) => {
+        const option = document.createElement('option');
+        option.value = device.deviceId;
+        option.textContent = formatDeviceLabel(device, index, fallbackPrefix);
+        select.appendChild(option);
+    });
+
+    select.disabled = false;
+    const nextValue = devices.some((device) => device.deviceId === previousValue)
+        ? previousValue
+        : devices[0].deviceId;
+
+    select.value = nextValue;
+}
+
+/**
+ * Refreshes microphone/camera dropdown options and selected values.
+ *
+ * @returns {Promise<void>}
+ */
+async function refreshMediaDeviceDropdowns() {
+    if (!micDeviceSelect || !cameraDeviceSelect) {
+        return;
+    }
+
+    try {
+        const { audioInputs, videoInputs } = await listInputDevices();
+        const selectedMic = getPreferredMicDeviceId() || getCurrentMicDeviceId();
+        const selectedCamera = getPreferredCameraDeviceId() || getCurrentCameraDeviceId();
+
+        fillDeviceSelect(micDeviceSelect, audioInputs, selectedMic, 'Microphone');
+        fillDeviceSelect(cameraDeviceSelect, videoInputs, selectedCamera, 'Camera');
+
+        const hasMicDevices = audioInputs.length > 0;
+        const hasCameraDevices = videoInputs.length > 0;
+
+        micButton.disabled = !hasMicDevices;
+        cameraButton.disabled = !hasCameraDevices;
+
+        if (!hasMicDevices) {
+            micButton.title = 'No microphone devices';
+        }
+
+        if (!hasCameraDevices) {
+            cameraButton.title = 'No camera devices';
+        }
+    } catch (error) {
+        console.error('Failed to refresh media devices:', error);
+    }
+}
+
+/**
+ * Initializes media device selection controls and subscriptions.
+ *
+ * @returns {void}
+ */
+function initMediaDeviceControls() {
+    if (!micDeviceSelect || !cameraDeviceSelect) {
+        return;
+    }
+
+    micDeviceSelect.addEventListener('change', async (event) => {
+        const value = event.target.value || '';
+        try {
+            await setPreferredMicDevice(value);
+        } catch (error) {
+            console.error('Failed to switch microphone device:', error);
+        } finally {
+            await refreshMediaDeviceDropdowns();
+        }
+    });
+
+    cameraDeviceSelect.addEventListener('change', async (event) => {
+        const value = event.target.value || '';
+        try {
+            await setPreferredCameraDevice(value);
+        } catch (error) {
+            console.error('Failed to switch camera device:', error);
+        } finally {
+            await refreshMediaDeviceDropdowns();
+        }
+    });
+
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+            refreshMediaDeviceDropdowns();
+        });
+    }
+
+    refreshMediaDeviceDropdowns();
+}
+
 callButton.addEventListener('click', async () => {
     if (!Callee || !String(Callee).trim()) {
         return;
@@ -269,12 +404,14 @@ streamButton.addEventListener('click', async () => {
     }
 });
 
-micButton.addEventListener('click', () => {
-    toggleMic();
+micButton.addEventListener('click', async () => {
+    await toggleMic();
+    await refreshMediaDeviceDropdowns();
 });
 
-cameraButton.addEventListener('click', () => {
-    toggleCam();
+cameraButton.addEventListener('click', async () => {
+    await toggleCam();
+    await refreshMediaDeviceDropdowns();
 });
 
 if (quickMuteAllButton) {
@@ -305,3 +442,4 @@ async function emptyStreams() {
 }
 
 syncMediaControlStates();
+initMediaDeviceControls();

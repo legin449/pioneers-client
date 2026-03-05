@@ -136,9 +136,13 @@
                       </svg>
                     </span>
                   </button>
-                  <select id="cameraDeviceSelect" class="device-select" title="Camera device" aria-label="Camera device"></select>
+                  <button class="device-select-trigger" id="cameraDeviceTrigger" title="Select camera device" aria-label="Select camera device"></button>
+                  <div class="device-select-dropdown" id="cameraDeviceDropdown">
+                    <div class="dropdown-header">Camera Devices</div>
+                    <div class="device-option" data-device-id="">Default Camera</div>
+                  </div>
                 </div>
-                
+
                 <div class="media-control-group">
                   <button id="mic" class="video-control-btn" title="Toggle Microphone">
                     <span class="btn-icon">
@@ -148,7 +152,11 @@
                       </svg>
                     </span>
                   </button>
-                  <select id="micDeviceSelect" class="device-select" title="Microphone device" aria-label="Microphone device"></select>
+                  <button class="device-select-trigger" id="micDeviceTrigger" title="Select microphone device" aria-label="Select microphone device"></button>
+                  <div class="device-select-dropdown" id="micDeviceDropdown">
+                    <div class="dropdown-header">Microphone Devices</div>
+                    <div class="device-option" data-device-id="">Default Microphone</div>
+                  </div>
                 </div>
 
                 <button id="quickMuteAll" class="video-control-btn" title="Quick mute all streams">

@@ -383,9 +383,56 @@ class VideoStreamManager {
             }
         });
 
+        this.renderFullscreenExitButton(isDocumentFullscreen);
+
         if (!isDocumentFullscreen) {
             this.thumbnailsDockDrag = null;
             this.suppressThumbnailClick = false;
+        }
+    }
+
+    /**
+     * Renders global exit button while document is in fullscreen mode.
+     *
+     * @param {boolean} isDocumentFullscreen - Current fullscreen state.
+     * @returns {void}
+     */
+    renderFullscreenExitButton(isDocumentFullscreen) {
+        const existingButton = this.container.querySelector('.fullscreen-exit-btn');
+        if (!isDocumentFullscreen) {
+            if (existingButton) {
+                existingButton.remove();
+            }
+            return;
+        }
+
+        const isFocusMode = this.layoutMode === 'pip';
+        const host = isFocusMode
+            ? this.container.querySelector('.main-video-container')
+            : this.container;
+        if (!host) return;
+
+        if (existingButton && existingButton.parentElement !== host) {
+            existingButton.remove();
+        }
+
+        const button = existingButton && existingButton.parentElement === host
+            ? existingButton
+            : document.createElement('button');
+        if (!button.parentElement) {
+            button.type = 'button';
+            button.className = 'fullscreen-exit-btn';
+            button.textContent = 'Exit fullscreen';
+            button.addEventListener('click', async (event) => {
+                event.stopPropagation();
+                if (!document.fullscreenElement) return;
+                try {
+                    await document.exitFullscreen();
+                } catch (error) {
+                    console.error('Failed to exit fullscreen:', error);
+                }
+            });
+            host.appendChild(button);
         }
     }
 
@@ -537,23 +584,6 @@ class VideoStreamManager {
             thumbnailsRow.appendChild(tile);
         });
 
-        if (isDocumentFullscreen) {
-            const exitButton = document.createElement('button');
-            exitButton.type = 'button';
-            exitButton.className = 'fullscreen-exit-btn';
-            exitButton.textContent = 'Exit fullscreen';
-            exitButton.addEventListener('click', async (event) => {
-                event.stopPropagation();
-                if (!document.fullscreenElement) return;
-                try {
-                    await document.exitFullscreen();
-                } catch (error) {
-                    console.error('Failed to exit fullscreen:', error);
-                }
-            });
-            mainContainer.appendChild(exitButton);
-        }
-
         this.container.appendChild(mainContainer);
 
         if (thumbnailsRow.childElementCount > 0) {
@@ -563,6 +593,8 @@ class VideoStreamManager {
             thumbnailsContainer.appendChild(thumbnailsRow);
             this.container.appendChild(thumbnailsContainer);
         }
+
+        this.syncFullscreenUiState();
     }
 
     /**
@@ -721,6 +753,7 @@ class VideoStreamManager {
         });
 
         this.updateGridLayout();
+        this.syncFullscreenUiState();
     }
 
     /**

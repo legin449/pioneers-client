@@ -23,10 +23,6 @@ var micStream
 var cameraTrack
 var micTrack
 var quickMuteSnapshot
-var avatarVideoTrack
-var avatarCanvas
-var avatarCanvasCtx
-var avatarRenderHandle
 
 var activeCall = false;
 var incomingCallContainer = null;
@@ -291,6 +287,14 @@ async function connectWS() {
     case "call_ended":
         logger("Звонок завершен пользователем " + jsObject.from);
         resetCallSession('ended-by-peer');
+        break;
+    case "media_state":
+        if (jsObject.from && !Callee) {
+            Callee = jsObject.from;
+        }
+        if (jsObject.data && typeof setRemoteCameraEnabled === 'function') {
+            setRemoteCameraEnabled(Boolean(jsObject.data.cameraEnabled));
+        }
         break;
     case "turn_secret":
         turn_config = {

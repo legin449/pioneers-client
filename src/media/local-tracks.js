@@ -245,21 +245,22 @@ async function startCameraTrack(forceRestart = false) {
  * @returns {void}
  */
 function stopCameraTrack() {
-    if (!cameraTrack) {
-        updateCameraButtonState();
-        syncLocalAvatarTile();
-        return;
-    }
-
     if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
         cameraSender.replaceTrack(null).catch(() => {});
     }
 
-    if (cameraStream && cameraStream.getTracks().includes(cameraTrack)) {
-        cameraStream.removeTrack(cameraTrack);
+    if (cameraStream) {
+        cameraStream.getVideoTracks().forEach((track) => {
+            cameraStream.removeTrack(track);
+            if (track.readyState === 'live') {
+                track.stop();
+            }
+        });
     }
 
-    cameraTrack.stop();
+    if (cameraTrack && cameraTrack.readyState === 'live') {
+        cameraTrack.stop();
+    }
     cameraTrack = null;
     ensureVideoTrackForCameraTile();
     updateCameraButtonState();

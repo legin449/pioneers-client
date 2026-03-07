@@ -135,7 +135,9 @@ function stopAvatarVideoTrack() {
  * @returns {boolean}
  */
 function hasLiveVideoTrack(stream) {
-    return stream.getVideoTracks().some((track) => track.readyState === 'live');
+    return stream.getVideoTracks().some((track) => (
+        track.readyState === 'live' && !track.muted
+    ));
 }
 
 /**
@@ -152,7 +154,7 @@ function syncRemoteAvatarTiles() {
         if (!stream || streamId === 'cameraVideo' || streamId === 'displayVideo') return;
 
         const hasVideo = hasLiveVideoTrack(stream);
-        const shouldShowAvatar = !hasVideo && remoteCameraEnabled !== true;
+        const shouldShowAvatar = !hasVideo;
 
         videoManager.setStreamAvatar(streamId, remoteInitial, remoteColor, shouldShowAvatar);
     });

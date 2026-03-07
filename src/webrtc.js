@@ -10,6 +10,8 @@ var webrtcReconnectAttempts = 0;
 var isOutgoingCallAttempt = false;
 var isResettingCallSession = false;
 var turn_config
+const remoteTrackEndBound = new WeakSet();
+const remoteStreamLifecycleBound = new WeakSet();
 
 function clearTimer(timerId) {
     if (!timerId) {
@@ -315,18 +317,11 @@ function initListenersPeerConn(){
         if (typeof bindRemoteAvatarSync === 'function') {
             bindRemoteAvatarSync(stream);
         }
-        if (typeof syncRemoteAvatarTiles === 'function') {
-            syncRemoteAvatarTiles();
-        }
-        stream.addEventListener('removetrack', () => {
-            const hasLiveTracks = stream.getTracks().some(track => track.readyState === 'live');
-            if (!hasLiveTracks) {
-                videoManager.removeStream(stream.id);
-            }
-            if (typeof syncRemoteAvatarTiles === 'function') {
-                syncRemoteAvatarTiles();
-            }
+        bindRemoteStreamLifecycle(stream);
+        stream.getTracks().forEach((track) => {
+            bindRemoteTrackEndedListener(track, stream);
         });
+        handleRemoteStreamStateChange(stream);
         logger(stream.getTracks())
     }
 
@@ -388,4 +383,67 @@ function handleWebSocketReconnected() {
     }
 
     scheduleWebRtcReconnect('websocket-reconnected');
+}
+
+/**
+ * Syncs remote stream visual state and removes tile when stream has no live tracks.
+ *
+ * @param {MediaStream} stream - Remote media stream.
+ * @returns {void}
+ */
+function handleRemoteStreamStateChange(stream) {
+    if (!stream) return;
+
+    const hasLiveTracks = stream.getTracks().some((track) => track.readyState === 'live');
+    if (!hasLiveTracks) {
+        videoManager.removeStream(stream.id);
+    }
+
+    if (typeof syncRemoteAvatarTiles === 'function') {
+        syncRemoteAvatarTiles();
+    }
+}
+
+/**
+ * Subscribes remote track state events once to detect camera stop on receiver side.
+ *
+ * @param {MediaStreamTrack} track - Remote track.
+ * @param {MediaStream} stream - Owner stream.
+ * @returns {void}
+ */
+function bindRemoteTrackEndedListener(track, stream) {
+    if (!track || remoteTrackEndBound.has(track)) return;
+
+    remoteTrackEndBound.add(track);
+    track.addEventListener('mute', () => {
+        handleRemoteStreamStateChange(stream);
+    });
+    track.addEventListener('unmute', () => {
+        handleRemoteStreamStateChange(stream);
+    });
+    track.addEventListener('ended', () => {
+        handleRemoteStreamStateChange(stream);
+    });
+}
+
+/**
+ * Subscribes remote stream lifecycle events once.
+ *
+ * @param {MediaStream} stream - Remote media stream.
+ * @returns {void}
+ */
+function bindRemoteStreamLifecycle(stream) {
+    if (!stream || remoteStreamLifecycleBound.has(stream)) return;
+
+    remoteStreamLifecycleBound.add(stream);
+    stream.getTracks().forEach((track) => {
+        bindRemoteTrackEndedListener(track, stream);
+    });
+    stream.addEventListener('addtrack', (event) => {
+        bindRemoteTrackEndedListener(event.track, stream);
+        handleRemoteStreamStateChange(stream);
+    });
+    stream.addEventListener('removetrack', () => {
+        handleRemoteStreamStateChange(stream);
+    });
 }

@@ -221,6 +221,7 @@ async function startCameraTrack(forceRestart = false) {
     preferredCameraDeviceId = getCurrentCameraDeviceId() || preferredCameraDeviceId;
     ensureLocalCameraTile();
     recreateLocalCameraStream();
+    attachMicTrackToPeer();
     stopAvatarVideoTrack();
     ensureVideoTrackForCameraTile();
     attachCameraTrackToPeer();
@@ -247,14 +248,16 @@ async function startCameraTrack(forceRestart = false) {
  */
 function stopCameraTrack() {
     if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
-        cameraSender.replaceTrack(null).catch(() => {});
+        pc.removeTrack(cameraSender);
     }
+    cameraSender = null;
 
     if (cameraTrack && cameraTrack.readyState === 'live') {
         cameraTrack.stop();
     }
     cameraTrack = null;
     recreateLocalCameraStream();
+    attachMicTrackToPeer();
     ensureVideoTrackForCameraTile();
     updateCameraButtonState();
     syncLocalAvatarTile();

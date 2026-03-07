@@ -285,15 +285,9 @@ function attachMicTrackToPeer() {
     }
 
     if (micSender && pc.getSenders().includes(micSender)) {
-        if (micSender.track !== micTrack) {
-            micSender.replaceTrack(micTrack).catch((error) => {
-                console.error('Failed to replace mic track:', error);
-                logMicrophoneState('attachMicTrackToPeer', { stage: 'replace-failed', message: error && error.message ? error.message : String(error) });
-            });
-            logMicrophoneState('attachMicTrackToPeer', { stage: 'replace-track' });
-        }
-        logMicrophoneState('attachMicTrackToPeer', { stage: 'reuse-sender' });
-        return;
+        pc.removeTrack(micSender);
+        micSender = null;
+        logMicrophoneState('attachMicTrackToPeer', { stage: 'recreate-sender' });
     }
 
     micSender = pc.addTrack(micTrack, cameraStream);
@@ -320,12 +314,8 @@ function attachCameraTrackToPeer() {
     }
 
     if (cameraSender && pc.getSenders().includes(cameraSender)) {
-        if (cameraSender.track !== trackToSend) {
-            cameraSender.replaceTrack(trackToSend).catch((error) => {
-                console.error('Failed to replace camera track:', error);
-            });
-        }
-        return;
+        pc.removeTrack(cameraSender);
+        cameraSender = null;
     }
 
     cameraSender = pc.addTrack(trackToSend, cameraStream);

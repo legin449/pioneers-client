@@ -690,6 +690,10 @@ body.app-video-only .video-panel {
   background: #000;
 }
 
+.local-camera-mirrored {
+  transform: scaleX(-1);
+}
+
 .video-fs-btn {
   position: absolute;
   top: 8px;

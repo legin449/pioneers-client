@@ -73,6 +73,9 @@ class VideoStreamManager {
         const videoElement = document.createElement('video');
         videoElement.id = `stream-${streamId}`;
         videoElement.className = 'resizable-container';
+        if (streamId === 'cameraVideo') {
+            videoElement.classList.add('local-camera-mirrored');
+        }
         videoElement.autoplay = true;
         videoElement.playsInline = true;
 

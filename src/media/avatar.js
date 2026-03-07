@@ -111,6 +111,49 @@ function ensureLocalCameraTile() {
 }
 
 /**
+ * Recreates local camera stream and rebinds it to the local camera tile.
+ *
+ * @returns {void}
+ */
+function recreateLocalCameraStream() {
+    const previousStream = cameraStream;
+    const nextStream = new MediaStream();
+
+    if (micTrack && micTrack.readyState === 'live') {
+        nextStream.addTrack(micTrack);
+    }
+    if (cameraTrack && cameraTrack.readyState === 'live') {
+        nextStream.addTrack(cameraTrack);
+    }
+
+    cameraStream = nextStream;
+
+    if (previousStream && previousStream !== nextStream) {
+        previousStream.getTracks().forEach((track) => {
+            previousStream.removeTrack(track);
+            const isActiveSharedTrack = track === micTrack || track === cameraTrack;
+            if (!isActiveSharedTrack && track.readyState === 'live') {
+                track.stop();
+            }
+        });
+    }
+
+    if (!videoManager.streams.has("cameraVideo")) {
+        videoManager.addStream(cameraStream, "cameraVideo", {
+            muted: true
+        });
+        return;
+    }
+
+    videoManager.streams.set("cameraVideo", cameraStream);
+    const videoElement = videoManager.videoElements.get("cameraVideo");
+    if (videoElement) {
+        videoElement.srcObject = cameraStream;
+        videoElement.play().catch(() => {});
+    }
+}
+
+/**
  * Checks whether there is an active or in-progress call session.
  *
  * @returns {boolean}

@@ -197,6 +197,9 @@ function resetCallSession(reason = 'unknown') {
         if (typeof cleanupLocalMedia === 'function') {
             cleanupLocalMedia();
         }
+        if (typeof resetRemoteAvatarState === 'function') {
+            resetRemoteAvatarState();
+        }
         if (typeof resetQuickMuteState === 'function') {
             resetQuickMuteState();
         }
@@ -309,10 +312,19 @@ function initListenersPeerConn(){
     pc.ontrack = ({ streams: [stream] }) => {
         logger("something happend with streams")
         videoManager.addStream(stream, stream.id)
+        if (typeof bindRemoteAvatarSync === 'function') {
+            bindRemoteAvatarSync(stream);
+        }
+        if (typeof syncRemoteAvatarTiles === 'function') {
+            syncRemoteAvatarTiles();
+        }
         stream.addEventListener('removetrack', () => {
             const hasLiveTracks = stream.getTracks().some(track => track.readyState === 'live');
             if (!hasLiveTracks) {
                 videoManager.removeStream(stream.id);
+            }
+            if (typeof syncRemoteAvatarTiles === 'function') {
+                syncRemoteAvatarTiles();
             }
         });
         logger(stream.getTracks())

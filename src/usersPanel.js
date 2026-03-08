@@ -33,6 +33,7 @@ function GetOnliners(){
         method: 'GET',
         headers: {
         'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey,
         },
     })
     .then(response => response.json())

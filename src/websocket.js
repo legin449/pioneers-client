@@ -230,7 +230,7 @@ async function connectWS() {
     if (typeof updateWebSocketStatus === 'function') {
         updateWebSocketStatus('connecting');
     }
-    const currentSocket = new WebSocket(getWsUrl());
+    const currentSocket = new WebSocket(getWsUrl()+"?token="+apiKey);
     socket = currentSocket;
     initIncomingCallUI();
 

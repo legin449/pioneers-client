@@ -1,3 +1,5 @@
+const { default: getUserMedia } = require("react-native-webrtc/lib/typescript/getUserMedia");
+
 /**
  * Starts screen sharing and publishes display stream into the current peer session.
  *
@@ -9,9 +11,40 @@ async function startScreenShare() {
     try {
         const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
 
-        displayStream = nextDisplayStream;
+
+        navigator.mediaDevices
+        .enumerateDevices()
+        .then(function (devices) {
+            devices.forEach(function (device) {
+            if (device.label === "pioneers-client_sink"){
+                neededId = device.deviceId
+            }
+            });
+        })
+        .catch(function (err) {
+            console.log(err.name + ": " + err.message);
+        });
+
         videoManager.addStream(displayStream, "displayVideo");
 
+        if (!neededId){
+            navigator.mediaDevices
+            .getUserMedia({ audio: {
+                            deviceId: {
+                                exact: neededId
+                            }
+                        }, video: false })
+            .then(function (stream) {
+                stream.getTracks().forEach((track) =>{
+                    nextDisplayStream.addTrack(track)
+                })
+            })
+            .catch(function (err) {
+                console.log(err.name + ": " + err.message);
+            });
+        }
+
+        displayStream = nextDisplayStream;
         displayStream.getTracks().forEach((track) => {
             track.addEventListener('ended', () => {
                 stopScreenShare();

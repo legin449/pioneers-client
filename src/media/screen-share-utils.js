@@ -9,6 +9,7 @@ function isLinuxPlatform() {
 }
 
 function buildDisplayMediaConstraints(settings, includeOwnAudioRestriction = true) {
+
     const constraints = {
         audio: false,
         video: {
@@ -21,10 +22,6 @@ function buildDisplayMediaConstraints(settings, includeOwnAudioRestriction = tru
     if (!isLinuxPlatform()) {
         return constraints;
     }
-
-    constraints.audio = includeOwnAudioRestriction
-        ? { restrictOwnAudio: true }
-        : true;
 
     return constraints;
 }

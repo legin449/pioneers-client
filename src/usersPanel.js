@@ -29,19 +29,34 @@ if (userSearchInput) {
  * @returns {void}
  */
 function GetOnliners(){
-    fetch(getApiUrl('/api/v1/getOnline'), {
-        method: 'GET',
-        headers: {
-        'Content-Type': 'application/json',
-        },
-    })
-    .then(response => response.json())
-    .then(async data => {
-        logger(data)
-        onlineUsersCache = normalizeUsers(data);
-        renderUsersList();
-    })
-    .catch(error => console.error('Error posting data:', error));
+    const request = typeof authFetch === 'function'
+        ? authFetch('/api/v1/getOnline', {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        : fetch(getApiUrl('/api/v1/getOnline'), {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + apiKey
+            }
+        });
+
+    request
+        .then(async (response) => {
+            if (!response.ok) {
+                throw new Error(`Failed to get online users: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then((data) => {
+            logger(data);
+            onlineUsersCache = normalizeUsers(data);
+            renderUsersList();
+        })
+        .catch((error) => console.error('Error loading online users:', error));
 }
 
 /**
@@ -89,9 +104,14 @@ function renderUsersList() {
 
     userList.innerHTML = '';
     const query = (userSearchInput?.value || '').trim().toLowerCase();
-    const filtered = onlineUsersCache.filter((user) =>
-        user.username.toLowerCase().includes(query)
-    );
+    const filtered = onlineUsersCache
+        .filter((user) => user.username.toLowerCase().includes(query))
+        .sort((a, b) => {
+            if (a.online !== b.online) {
+                return a.online ? -1 : 1;
+            }
+            return a.username.localeCompare(b.username, undefined, { sensitivity: 'base' });
+        });
 
     filtered.forEach((user) => {
         const item = document.createElement('li');

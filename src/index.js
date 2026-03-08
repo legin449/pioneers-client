@@ -1,15 +1,9 @@
 const { app, BrowserWindow, desktopCapturer, session, ipcMain} = require('electron');
 const { initMain } = require('electron-audio-loopback');
 const path = require('node:path');
+const fs = require('node:fs/promises');
 const packageJson = require('../package.json');
-// app.commandLine.appendSwitch('enable-accelerated-mjpeg-decode');
-// app.commandLine.appendSwitch('enable-accelerated-video');
-// app.commandLine.appendSwitch('ignore-gpu-blocklist');
-// app.commandLine.appendSwitch('enable-native-gpu-memory-buffers');
-// app.commandLine.appendSwitch('enable-gpu-rasterization');
-// app.commandLine.appendSwitch('enable-oop-rasterization');
-// app.commandLine.appendSwitch('disable-gpu-driver-bug-workarounds');
-app.commandLine.appendSwitch('use-angle=vulkan');
+
 let mainWindow;
 let secondaryWindow;
 
@@ -71,6 +65,43 @@ ipcMain.handle('get-app-version', () => {
   return `${packageName}-${app.getVersion()}`;
 });
 ipcMain.handle('get-app-author', () => packageJson.author?.name || 'unknown');
+ipcMain.handle('app-meta:get', () => ({ isPackaged: app.isPackaged }));
+
+const AUTH_SESSION_FILE_NAME = 'auth-session.json';
+
+function getAuthSessionFilePath() {
+  return path.join(app.getPath('userData'), AUTH_SESSION_FILE_NAME);
+}
+
+ipcMain.handle('auth-session:write', async (_, rawPayload) => {
+  const filePath = getAuthSessionFilePath();
+  await fs.writeFile(filePath, String(rawPayload || ''), 'utf8');
+  return true;
+});
+
+ipcMain.handle('auth-session:read', async () => {
+  const filePath = getAuthSessionFilePath();
+  try {
+    return await fs.readFile(filePath, 'utf8');
+  } catch (error) {
+    if (error && error.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+});
+
+ipcMain.handle('auth-session:clear', async () => {
+  const filePath = getAuthSessionFilePath();
+  try {
+    await fs.unlink(filePath);
+  } catch (error) {
+    if (!error || error.code !== 'ENOENT') {
+      throw error;
+    }
+  }
+  return true;
+});
 
 initMain()
 

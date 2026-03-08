@@ -286,13 +286,38 @@ function scheduleWsReconnect() {
 }
 
 /**
+ * Detects websocket close caused by authentication/token problems.
+ *
+ * @param {CloseEvent} event
+ * @returns {boolean}
+ */
+function isWebSocketAuthFailure(event) {
+    const authCodes = [4001, 4003, 4401, 4403];
+    const reason = String(event?.reason || '').toLowerCase();
+    const hasAuthReason = reason.includes('auth') || reason.includes('token') || reason.includes('unauthor');
+    return authCodes.includes(event?.code) || hasAuthReason;
+}
+
+/**
  * Creates signaling WebSocket and subscribes to server events.
  *
  * @returns {Promise<void>}
  */
 async function connectWS() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
-        return;
+        return true;
+    }
+
+    if (!apiKey && typeof refreshAuthToken === 'function') {
+        const refreshed = await refreshAuthToken({ silent: true });
+        if (!refreshed) {
+            return false;
+        }
+    }
+
+    if (!apiKey) {
+        console.warn('Skip websocket connect: auth token is missing');
+        return false;
     }
 
     wsShouldReconnect = true;
@@ -423,7 +448,7 @@ async function connectWS() {
         console.error("WebSocket error:", event);
     });
 
-    currentSocket.addEventListener("close", () => {
+    currentSocket.addEventListener("close", async (event) => {
         if (socket !== currentSocket) {
             return;
         }
@@ -434,6 +459,23 @@ async function connectWS() {
         resetWsHeartbeatState();
         socket = null;
         wsConnectingSince = null;
+
+        if (isWebSocketAuthFailure(event) && typeof refreshAuthToken === 'function') {
+            logger('WebSocket closed because of auth error, refreshing token');
+            const refreshed = await refreshAuthToken({ silent: true });
+            if (refreshed) {
+                connectWS();
+                return;
+            }
+
+            if (typeof performLogout === 'function') {
+                await performLogout({ clearStoredSession: false });
+            }
+            return;
+        }
+
         scheduleWsReconnect();
     });
+
+    return true;
 }

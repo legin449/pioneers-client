@@ -1437,6 +1437,19 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   text-transform: lowercase;
 }
 
+.stream-audio-toggle {
+  min-width: 92px;
+}
+
+.stream-audio-toggle::after {
+  content: none;
+}
+
+.stream-audio-toggle.is-active {
+  background: rgba(238, 106, 89, 0.95);
+  color: #fff;
+}
+
 .device-select-trigger:hover {
   background: rgba(238, 106, 89, 0.9);
   transform: translateY(-1px);

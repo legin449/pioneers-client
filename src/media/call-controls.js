@@ -423,8 +423,7 @@ function closeDeviceDropdowns() {
         micDeviceDropdown,
         cameraDeviceDropdown,
         streamPresetDropdown,
-        streamFpsDropdown,
-        streamAudioDropdown
+        streamFpsDropdown
     ].forEach((dropdown) => {
         if (dropdown) {
             dropdown.classList.remove('show');
@@ -434,8 +433,7 @@ function closeDeviceDropdowns() {
         micDeviceTrigger,
         cameraDeviceTrigger,
         streamPresetTrigger,
-        streamFpsTrigger,
-        streamAudioTrigger
+        streamFpsTrigger
     ].forEach((trigger) => {
         if (trigger) {
             trigger.classList.remove('active');
@@ -539,16 +537,16 @@ function refreshScreenSharePresetDropdowns() {
 
     const resolutionPresets = getScreenShareResolutionPresets();
     const fpsPresets = getScreenShareFpsPresets();
-    const audioModePresets = getScreenShareAudioModes();
     const selectedResolutionId = getSelectedScreenShareResolutionId();
     const selectedFps = getSelectedScreenShareFps();
-    const selectedAudioModeId = getSelectedScreenShareAudioModeId();
-    const selectedAudioMode = audioModePresets.find((mode) => mode.id === selectedAudioModeId) || audioModePresets[0];
+    const includeAudio = getSelectedScreenShareIncludeAudio();
 
     streamPresetTrigger.textContent = selectedResolutionId;
     streamFpsTrigger.textContent = `${selectedFps} fps`;
-    if (streamAudioTrigger && selectedAudioMode) {
-        streamAudioTrigger.textContent = selectedAudioMode.label;
+    if (streamAudioToggle) {
+        streamAudioToggle.textContent = includeAudio ? 'Audio on' : 'Audio off';
+        streamAudioToggle.classList.toggle('is-active', includeAudio);
+        streamAudioToggle.title = includeAudio ? 'Screen share audio: on' : 'Screen share audio: off';
     }
 
     fillPresetDropdown(
@@ -575,19 +573,6 @@ function refreshScreenSharePresetDropdowns() {
         }
     );
 
-    if (streamAudioDropdown && streamAudioTrigger) {
-        fillPresetDropdown(
-            streamAudioDropdown,
-            audioModePresets,
-            selectedAudioModeId,
-            (mode) => mode.id,
-            (mode) => mode.label,
-            (nextModeId) => {
-                setSelectedScreenShareAudioModeId(String(nextModeId));
-                refreshScreenSharePresetDropdowns();
-            }
-        );
-    }
 }
 
 /**
@@ -702,9 +687,16 @@ function initMediaDeviceControls() {
     bindDropdownToggle(cameraDeviceTrigger, cameraDeviceDropdown);
     bindDropdownToggle(streamPresetTrigger, streamPresetDropdown);
     bindDropdownToggle(streamFpsTrigger, streamFpsDropdown);
-    bindDropdownToggle(streamAudioTrigger, streamAudioDropdown);
 
-    [micDeviceDropdown, cameraDeviceDropdown, streamPresetDropdown, streamFpsDropdown, streamAudioDropdown]
+    if (streamAudioToggle) {
+        streamAudioToggle.addEventListener('click', () => {
+            const nextIncludeAudio = !getSelectedScreenShareIncludeAudio();
+            setSelectedScreenShareIncludeAudio(nextIncludeAudio);
+            refreshScreenSharePresetDropdowns();
+        });
+    }
+
+    [micDeviceDropdown, cameraDeviceDropdown, streamPresetDropdown, streamFpsDropdown]
         .filter(Boolean)
         .forEach((dropdown) => {
             dropdown.addEventListener('click', (event) => {

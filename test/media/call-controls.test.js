@@ -108,6 +108,8 @@ function loadCallControlsContext(overrides = {}) {
         streamFpsDropdown: null,
         streamPresetTrigger: null,
         streamFpsTrigger: null,
+        streamAudioDropdown: null,
+        streamAudioTrigger: null,
         pc: null,
         Callee: '',
         buttons: { hidden: false },
@@ -228,13 +230,28 @@ test('addPreferredMicrophoneToScreenShare appends audio tracks from selected dev
 });
 
 test('startScreenShare adds captured display stream to local video manager', async () => {
+    const fakeVideoTrack = {
+        kind: 'video',
+        addEventListener() {}
+    };
     const fakeDisplayStream = {
-        getTracks: () => []
+        getTracks: () => [fakeVideoTrack],
+        getVideoTracks: () => [fakeVideoTrack]
     };
     const added = [];
 
     const context = loadCallControlsContext({
-        getScreenShareSettings: () => ({}),
+        MediaStream: function MediaStream(tracks) {
+            this.getTracks = () => tracks;
+            this.getVideoTracks = () => tracks;
+        },
+        navigator: {
+            mediaDevices: {
+                addEventListener() {},
+                enumerateDevices: async () => []
+            }
+        },
+        getScreenShareSettings: () => ({ includeAudio: false }),
         getDisplayMediaWithLinuxAudioFallback: async () => fakeDisplayStream,
         videoManager: {
             streams: new Map(),
@@ -251,5 +268,5 @@ test('startScreenShare adds captured display stream to local video manager', asy
     assert.equal(started, true);
     assert.equal(added.length, 1);
     assert.equal(added[0].id, 'displayVideo');
-    assert.equal(added[0].stream, fakeDisplayStream);
+    assert.deepEqual(added[0].stream.getVideoTracks(), [fakeVideoTrack]);
 });

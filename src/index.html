@@ -129,14 +129,25 @@
                   </div>
                 </div>
                 
-                <button id="streamButton" class="video-control-btn" title="Share Screen">
-                  <span class="btn-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/>
-                      <rect x="8" y="8" width="8" height="8" fill="currentColor" fill-opacity="0.3"/>
-                    </svg>
-                  </span>
-                </button>
+                <div class="media-control-group">
+                  <button id="streamButton" class="video-control-btn" title="Share Screen">
+                    <span class="btn-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/>
+                        <rect x="8" y="8" width="8" height="8" fill="currentColor" fill-opacity="0.3"/>
+                      </svg>
+                    </span>
+                  </button>
+                  <button
+                    class="device-select-trigger preset-select-trigger"
+                    id="streamAudioTrigger"
+                    title="Screen share audio mode"
+                    aria-label="Screen share audio mode"
+                  >With audio</button>
+                  <div class="device-select-dropdown" id="streamAudioDropdown">
+                    <div class="dropdown-header">Audio</div>
+                  </div>
+                </div>
                 
                 <div class="media-control-group">
                   <button id="camera" class="video-control-btn" title="Toggle Camera">

@@ -47,17 +47,21 @@ test('screen share settings setters keep only allowed values', () => {
 
     context.setSelectedScreenShareResolutionId('1440p');
     context.setSelectedScreenShareFps(120);
+    context.setSelectedScreenShareAudioModeId('without-audio');
 
     const selected = context.getScreenShareSettings();
     assert.equal(selected.width, 2560);
     assert.equal(selected.height, 1440);
     assert.equal(selected.fps, 120);
+    assert.equal(selected.includeAudio, false);
 
     context.setSelectedScreenShareResolutionId('bad-resolution');
     context.setSelectedScreenShareFps(777);
+    context.setSelectedScreenShareAudioModeId('bad-audio-mode');
 
     const unchanged = context.getScreenShareSettings();
     assert.equal(unchanged.width, 2560);
     assert.equal(unchanged.height, 1440);
     assert.equal(unchanged.fps, 120);
+    assert.equal(unchanged.includeAudio, false);
 });

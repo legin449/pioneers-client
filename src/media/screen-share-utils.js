@@ -9,9 +9,10 @@ function isLinuxPlatform() {
 }
 
 function buildDisplayMediaConstraints(settings, includeOwnAudioRestriction = true) {
+    const includeAudio = Boolean(settings && settings.includeAudio);
 
     const constraints = {
-        audio: false,
+        audio: includeAudio,
         video: {
             width: settings.width,
             height: settings.height,

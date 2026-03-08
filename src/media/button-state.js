@@ -98,9 +98,14 @@ const SCREEN_SHARE_RESOLUTION_PRESETS = [
 ];
 
 const SCREEN_SHARE_FPS_PRESETS = [30, 60, 90, 120];
+const SCREEN_SHARE_AUDIO_MODE_PRESETS = [
+    { id: 'with-audio', label: 'With audio', includeAudio: true },
+    { id: 'without-audio', label: 'Without audio', includeAudio: false }
+];
 
 var selectedScreenShareResolutionId = '1080p';
 var selectedScreenShareFps = 60;
+var selectedScreenShareAudioModeId = 'with-audio';
 
 /**
  * Returns supported screen share resolution presets.
@@ -121,6 +126,15 @@ function getScreenShareFpsPresets() {
 }
 
 /**
+ * Returns supported screen share audio mode presets.
+ *
+ * @returns {{id: string, label: string, includeAudio: boolean}[]}
+ */
+function getScreenShareAudioModes() {
+    return SCREEN_SHARE_AUDIO_MODE_PRESETS;
+}
+
+/**
  * Returns currently selected screen share resolution id.
  *
  * @returns {string}
@@ -136,6 +150,15 @@ function getSelectedScreenShareResolutionId() {
  */
 function getSelectedScreenShareFps() {
     return selectedScreenShareFps;
+}
+
+/**
+ * Returns currently selected screen share audio mode id.
+ *
+ * @returns {string}
+ */
+function getSelectedScreenShareAudioModeId() {
+    return selectedScreenShareAudioModeId;
 }
 
 /**
@@ -165,6 +188,19 @@ function setSelectedScreenShareFps(fps) {
 }
 
 /**
+ * Updates selected screen share audio mode id if preset exists.
+ *
+ * @param {string} modeId
+ * @returns {void}
+ */
+function setSelectedScreenShareAudioModeId(modeId) {
+    const exists = SCREEN_SHARE_AUDIO_MODE_PRESETS.some((mode) => mode.id === modeId);
+    if (exists) {
+        selectedScreenShareAudioModeId = modeId;
+    }
+}
+
+/**
  * Builds screen share constraints based on UI fields and defaults.
  *
  * @returns {{width: number, height: number, fps: number}}
@@ -178,9 +214,14 @@ function getScreenShareSettings() {
         ? selectedScreenShareFps
         : 60;
 
+    const audioMode = SCREEN_SHARE_AUDIO_MODE_PRESETS.find(
+        (mode) => mode.id === selectedScreenShareAudioModeId
+    ) || SCREEN_SHARE_AUDIO_MODE_PRESETS[0];
+
     return {
         width: resolutionPreset.width,
         height: resolutionPreset.height,
-        fps
+        fps,
+        includeAudio: audioMode.includeAudio
     };
 }

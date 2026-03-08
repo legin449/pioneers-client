@@ -12,6 +12,7 @@ const streamPresetTrigger = document.getElementById('streamPresetTrigger');
 const streamPresetDropdown = document.getElementById('streamPresetDropdown');
 const streamFpsTrigger = document.getElementById('streamFpsTrigger');
 const streamFpsDropdown = document.getElementById('streamFpsDropdown');
+const streamAudioToggle = document.getElementById('streamAudioToggle');
 const loginPanel = document.getElementById('login-panel');
 const loginField = document.getElementById('username');
 const passwordField = document.getElementById('password');

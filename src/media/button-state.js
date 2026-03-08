@@ -101,6 +101,7 @@ const SCREEN_SHARE_FPS_PRESETS = [30, 60, 90, 120];
 
 var selectedScreenShareResolutionId = '1080p';
 var selectedScreenShareFps = 60;
+var selectedScreenShareIncludeAudio = false;
 
 /**
  * Returns supported screen share resolution presets.
@@ -118,6 +119,15 @@ function getScreenShareResolutionPresets() {
  */
 function getScreenShareFpsPresets() {
     return SCREEN_SHARE_FPS_PRESETS;
+}
+
+/**
+ * Returns currently selected screen share include-audio flag.
+ *
+ * @returns {boolean}
+ */
+function getSelectedScreenShareIncludeAudio() {
+    return selectedScreenShareIncludeAudio;
 }
 
 /**
@@ -165,6 +175,16 @@ function setSelectedScreenShareFps(fps) {
 }
 
 /**
+ * Updates selected screen share include-audio flag.
+ *
+ * @param {boolean} includeAudio
+ * @returns {void}
+ */
+function setSelectedScreenShareIncludeAudio(includeAudio) {
+    selectedScreenShareIncludeAudio = Boolean(includeAudio);
+}
+
+/**
  * Builds screen share constraints based on UI fields and defaults.
  *
  * @returns {{width: number, height: number, fps: number}}
@@ -181,6 +201,7 @@ function getScreenShareSettings() {
     return {
         width: resolutionPreset.width,
         height: resolutionPreset.height,
-        fps
+        fps,
+        includeAudio: selectedScreenShareIncludeAudio
     };
 }

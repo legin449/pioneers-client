@@ -108,6 +108,8 @@ function loadCallControlsContext(overrides = {}) {
         streamFpsDropdown: null,
         streamPresetTrigger: null,
         streamFpsTrigger: null,
+        streamAudioDropdown: null,
+        streamAudioTrigger: null,
         pc: null,
         Callee: '',
         buttons: { hidden: false },
@@ -169,4 +171,102 @@ test('captureAllVideoPlaybackStates and restoreAllVideoPlayback preserve values'
     assert.equal(cameraVideo.volume, 0.4);
     assert.equal(displayVideo.muted, true);
     assert.equal(displayVideo.volume, 1);
+});
+
+test('getScreenShareMicrophoneDevice returns virtual screen-share microphone by exact label', async () => {
+    const preferredMic = {
+        kind: 'audioinput',
+        label: 'pioneers-client_stream_source',
+        deviceId: 'preferred-device'
+    };
+    const context = loadCallControlsContext({
+        navigator: {
+            mediaDevices: {
+                addEventListener() {},
+                enumerateDevices: async () => ([
+                    { kind: 'audioinput', label: 'Built-in Microphone', deviceId: 'default-device' },
+                    { kind: 'videoinput', label: 'pioneers-client_stream_source', deviceId: 'camera-with-same-name' },
+                    preferredMic
+                ])
+            }
+        }
+    });
+
+    const result = await context.getScreenShareMicrophoneDevice();
+    assert.equal(result, preferredMic);
+});
+
+test('addPreferredMicrophoneToScreenShare appends audio tracks from selected device', async () => {
+    const addedTracks = [];
+    const fakeDisplayStream = {
+        addTrack(track) {
+            addedTracks.push(track);
+        }
+    };
+    let requestedDeviceId = null;
+    const expectedTrack = { kind: 'audio', id: 'mic-track-1' };
+
+    const context = loadCallControlsContext({
+        navigator: {
+            mediaDevices: {
+                addEventListener() {},
+                enumerateDevices: async () => ([
+                    { kind: 'audioinput', label: 'pioneers-client_stream_source', deviceId: 'preferred-device' }
+                ]),
+                getUserMedia: async (constraints) => {
+                    requestedDeviceId = constraints.audio.deviceId.exact;
+                    return {
+                        getAudioTracks: () => [expectedTrack]
+                    };
+                }
+            }
+        }
+    });
+
+    await context.addPreferredMicrophoneToScreenShare(fakeDisplayStream);
+
+    assert.equal(requestedDeviceId, 'preferred-device');
+    assert.deepEqual(addedTracks, [expectedTrack]);
+});
+
+test('startScreenShare adds captured display stream to local video manager', async () => {
+    const fakeVideoTrack = {
+        kind: 'video',
+        addEventListener() {}
+    };
+    const fakeDisplayStream = {
+        getTracks: () => [fakeVideoTrack],
+        getVideoTracks: () => [fakeVideoTrack]
+    };
+    const added = [];
+
+    const context = loadCallControlsContext({
+        MediaStream: function MediaStream(tracks) {
+            this.getTracks = () => tracks;
+            this.getVideoTracks = () => tracks;
+        },
+        navigator: {
+            mediaDevices: {
+                addEventListener() {},
+                enumerateDevices: async () => []
+            }
+        },
+        getScreenShareSettings: () => ({ includeAudio: false }),
+        getDisplayMediaWithLinuxAudioFallback: async () => fakeDisplayStream,
+        videoManager: {
+            streams: new Map(),
+            videoElements: new Map(),
+            addStream(stream, id) {
+                added.push({ stream, id });
+            },
+            removeStream() {},
+            removeAllStreams() {}
+        }
+    });
+
+    const started = await context.startScreenShare();
+    assert.equal(started, true);
+    assert.equal(added.length, 1);
+    assert.equal(added[0].id, 'displayVideo');
+    assert.deepEqual(added[0].stream.getVideoTracks(), [fakeVideoTrack]);
 });

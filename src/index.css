@@ -1437,6 +1437,19 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   text-transform: lowercase;
 }
 
+.stream-audio-toggle {
+  min-width: 92px;
+}
+
+.stream-audio-toggle::after {
+  content: none;
+}
+
+.stream-audio-toggle.is-active {
+  background: rgba(238, 106, 89, 0.95);
+  color: #fff;
+}
+
 .device-select-trigger:hover {
   background: rgba(238, 106, 89, 0.9);
   transform: translateY(-1px);
@@ -1537,4 +1550,57 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
     right: 0;
     left: auto;
   }
+}
+
+/* Стили для кнопки аудио в screen share */
+#streamAudioToggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(58, 63, 88, 0.8);
+  backdrop-filter: blur(4px);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#streamAudioToggle .btn-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s ease;
+}
+
+#streamAudioToggle:hover .btn-icon {
+  transform: scale(1.1);
+}
+
+#streamAudioToggle.is-active {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(238, 106, 89, 0.3);
+}
+
+#streamAudioToggle.is-active:hover {
+  background: #ff7b6b;
+  box-shadow: 0 4px 12px rgba(238, 106, 89, 0.4);
+}
+
+/* Анимация для звуковых волн */
+#streamAudioToggle svg path[stroke] {
+  transition: stroke-opacity 0.2s ease;
+}
+
+#streamAudioToggle.is-active svg path[stroke] {
+  stroke-opacity: 1;
+}
+
+/* Стили для групп медиа-контролов с кнопкой аудио */
+.media-control-group:has(#streamAudioToggle) {
+  background: transparent;
+  padding: 0;
+}
+
+.media-control-group:has(#streamAudioToggle) .video-control-btn {
+  border-radius: 12px;
+  margin: 0;
 }

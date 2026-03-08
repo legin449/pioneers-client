@@ -1,4 +1,42 @@
-const { default: getUserMedia } = require("react-native-webrtc/lib/typescript/getUserMedia");
+const SCREEN_SHARE_MICROPHONE_LABEL = 'pioneers-client_sink';
+
+/**
+ * Returns the preferred microphone device for screen sharing by label.
+ *
+ * @returns {Promise<MediaDeviceInfo|null>}
+ */
+async function getScreenShareMicrophoneDevice() {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.find((device) =>
+        device.kind === 'audioinput' && device.label === SCREEN_SHARE_MICROPHONE_LABEL
+    ) || null;
+}
+
+/**
+ * Adds preferred microphone audio tracks to screen share stream, if available.
+ *
+ * @param {MediaStream} nextDisplayStream
+ * @returns {Promise<void>}
+ */
+async function addPreferredMicrophoneToScreenShare(nextDisplayStream) {
+    try {
+        const microphoneDevice = await getScreenShareMicrophoneDevice();
+        if (!microphoneDevice) {
+            return;
+        }
+
+        const microphoneStream = await navigator.mediaDevices.getUserMedia({
+            audio: { deviceId: { exact: microphoneDevice.deviceId } },
+            video: false
+        });
+
+        microphoneStream.getAudioTracks().forEach((track) => {
+            nextDisplayStream.addTrack(track);
+        });
+    } catch (error) {
+        console.warn('Failed to add preferred microphone to screen share stream:', error);
+    }
+}
 
 /**
  * Starts screen sharing and publishes display stream into the current peer session.
@@ -10,40 +48,9 @@ async function startScreenShare() {
 
     try {
         const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
-
-
-        navigator.mediaDevices
-        .enumerateDevices()
-        .then(function (devices) {
-            devices.forEach(function (device) {
-            if (device.label === "pioneers-client_sink"){
-                neededId = device.deviceId
-            }
-            });
-        })
-        .catch(function (err) {
-            console.log(err.name + ": " + err.message);
-        });
+        await addPreferredMicrophoneToScreenShare(nextDisplayStream);
 
         videoManager.addStream(displayStream, "displayVideo");
-
-        if (!neededId){
-            navigator.mediaDevices
-            .getUserMedia({ audio: {
-                            deviceId: {
-                                exact: neededId
-                            }
-                        }, video: false })
-            .then(function (stream) {
-                stream.getTracks().forEach((track) =>{
-                    nextDisplayStream.addTrack(track)
-                })
-            })
-            .catch(function (err) {
-                console.log(err.name + ": " + err.message);
-            });
-        }
-
         displayStream = nextDisplayStream;
         displayStream.getTracks().forEach((track) => {
             track.addEventListener('ended', () => {

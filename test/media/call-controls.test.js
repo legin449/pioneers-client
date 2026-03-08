@@ -170,3 +170,59 @@ test('captureAllVideoPlaybackStates and restoreAllVideoPlayback preserve values'
     assert.equal(displayVideo.muted, true);
     assert.equal(displayVideo.volume, 1);
 });
+
+test('getScreenShareMicrophoneDevice returns Ardor microphone by exact label', async () => {
+    const preferredMic = {
+        kind: 'audioinput',
+        label: 'Ardor Gaming Koradji Quatro Analog Stereo',
+        deviceId: 'preferred-device'
+    };
+    const context = loadCallControlsContext({
+        navigator: {
+            mediaDevices: {
+                addEventListener() {},
+                enumerateDevices: async () => ([
+                    { kind: 'audioinput', label: 'Built-in Microphone', deviceId: 'default-device' },
+                    { kind: 'videoinput', label: 'Ardor Gaming Koradji Quatro Analog Stereo', deviceId: 'camera-with-same-name' },
+                    preferredMic
+                ])
+            }
+        }
+    });
+
+    const result = await context.getScreenShareMicrophoneDevice();
+    assert.equal(result, preferredMic);
+});
+
+test('addPreferredMicrophoneToScreenShare appends audio tracks from selected device', async () => {
+    const addedTracks = [];
+    const fakeDisplayStream = {
+        addTrack(track) {
+            addedTracks.push(track);
+        }
+    };
+    let requestedDeviceId = null;
+    const expectedTrack = { kind: 'audio', id: 'mic-track-1' };
+
+    const context = loadCallControlsContext({
+        navigator: {
+            mediaDevices: {
+                addEventListener() {},
+                enumerateDevices: async () => ([
+                    { kind: 'audioinput', label: 'Ardor Gaming Koradji Quatro Analog Stereo', deviceId: 'preferred-device' }
+                ]),
+                getUserMedia: async (constraints) => {
+                    requestedDeviceId = constraints.audio.deviceId.exact;
+                    return {
+                        getAudioTracks: () => [expectedTrack]
+                    };
+                }
+            }
+        }
+    });
+
+    await context.addPreferredMicrophoneToScreenShare(fakeDisplayStream);
+
+    assert.equal(requestedDeviceId, 'preferred-device');
+    assert.deepEqual(addedTracks, [expectedTrack]);
+});

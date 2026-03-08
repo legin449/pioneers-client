@@ -90,9 +90,14 @@ function renderUsersList() {
 
     userList.innerHTML = '';
     const query = (userSearchInput?.value || '').trim().toLowerCase();
-    const filtered = onlineUsersCache.filter((user) =>
-        user.username.toLowerCase().includes(query)
-    );
+    const filtered = onlineUsersCache
+        .filter((user) => user.username.toLowerCase().includes(query))
+        .sort((a, b) => {
+            if (a.online !== b.online) {
+                return a.online ? -1 : 1;
+            }
+            return a.username.localeCompare(b.username, undefined, { sensitivity: 'base' });
+        });
 
     filtered.forEach((user) => {
         const item = document.createElement('li');

@@ -543,10 +543,17 @@ function refreshScreenSharePresetDropdowns() {
 
     streamPresetTrigger.textContent = selectedResolutionId;
     streamFpsTrigger.textContent = `${selectedFps} fps`;
+    
+    // Обновляем кнопку аудио
     if (streamAudioToggle) {
-        streamAudioToggle.textContent = includeAudio ? 'Audio on' : 'Audio off';
+        const icon = streamAudioToggle.querySelector('.btn-icon');
+        if (icon) {
+            icon.innerHTML = includeAudio
+                ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9v6h4l5 5V4L7 9H3z" fill="currentColor"/><path d="M16 8c1.5 1.2 2.5 3 2.5 5s-1 3.8-2.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 5c2.5 2 4 5 4 8s-1.5 6-4 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+                : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 9v6h4l5 5V4L7 9H3z" fill="currentColor"/><path d="M21 4L4 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M16 8c1.5 1.2 2.5 3 2.5 5s-1 3.8-2.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity="0.3"/><path d="M19 5c2.5 2 4 5 4 8s-1.5 6-4 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity="0.3"/></svg>';
+        }
+        streamAudioToggle.title = includeAudio ? 'Mute screen share audio' : 'Unmute screen share audio';
         streamAudioToggle.classList.toggle('is-active', includeAudio);
-        streamAudioToggle.title = includeAudio ? 'Screen share audio: on' : 'Screen share audio: off';
     }
 
     fillPresetDropdown(
@@ -572,7 +579,6 @@ function refreshScreenSharePresetDropdowns() {
             refreshScreenSharePresetDropdowns();
         }
     );
-
 }
 
 /**
@@ -688,6 +694,7 @@ function initMediaDeviceControls() {
     bindDropdownToggle(streamPresetTrigger, streamPresetDropdown);
     bindDropdownToggle(streamFpsTrigger, streamFpsDropdown);
 
+    // Обновляем обработчик для кнопки аудио
     if (streamAudioToggle) {
         streamAudioToggle.addEventListener('click', () => {
             const nextIncludeAudio = !getSelectedScreenShareIncludeAudio();

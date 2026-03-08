@@ -1,45 +1,14 @@
-const AUTH_SESSION_STORAGE_KEY_BASE = 'pioneers_auth_session';
-const AUTH_SESSION_VERSION = 1;
-let sessionStorageModePromise = null;
+const AUTH_SESSION_VERSION = 2;
+const AUTH_SESSION_STORAGE_KEY = 'pioneers_auth_session_v2';
+const AUTH_SESSION_LEGACY_KEYS = [
+    'pioneers_auth_session',
+    'pioneers_auth_session:packaged',
+    'pioneers_auth_session:test',
+    'pioneers_auth_session:unknown'
+];
 let ipcRendererInstance = null;
 
 /**
- * Resolves auth session storage mode from current build type.
- *
- * @returns {Promise<'packaged'|'test'|'unknown'>}
- */
-async function getSessionStorageMode() {
-    if (sessionStorageModePromise) {
-        return sessionStorageModePromise;
-    }
-
-    sessionStorageModePromise = (async () => {
-        try {
-            const { ipcRenderer } = require('electron');
-            const meta = await ipcRenderer.invoke('app-meta:get');
-            return meta && meta.isPackaged ? 'packaged' : 'test';
-        } catch (error) {
-            console.warn('Failed to resolve app packaging mode:', error);
-            return 'unknown';
-        }
-    })();
-
-    return sessionStorageModePromise;
-}
-
-/**
- * Builds localStorage key for current app mode.
- *
- * @returns {Promise<string>}
- */
-async function getAuthSessionStorageKey() {
-    const mode = await getSessionStorageMode();
-    return `${AUTH_SESSION_STORAGE_KEY_BASE}:${mode}`;
-}
-
-/**
- * Lazily resolves electron ipcRenderer reference.
- *
  * @returns {import('electron').IpcRenderer|null}
  */
 function getIpcRenderer() {
@@ -57,104 +26,166 @@ function getIpcRenderer() {
 }
 
 /**
- * Saves auth session into localStorage for current app mode.
- *
- * @param {{username: string, token: string, serverUrl: string, password?: string}} session - Session payload.
+ * @param {unknown} raw
+ * @returns {{username: string, password: string, token: string, serverUrl: string, client: string}|null}
+ */
+function normalizeAuthSession(raw) {
+    if (!raw || typeof raw !== 'object') {
+        return null;
+    }
+
+    const parsed = /** @type {{version?: number, username?: string, password?: string, token?: string, serverUrl?: string, client?: string}} */ (raw);
+    const username = typeof parsed.username === 'string' ? parsed.username.trim() : '';
+    const password = typeof parsed.password === 'string' ? parsed.password : '';
+    const token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
+    const serverUrl = typeof parsed.serverUrl === 'string' ? parsed.serverUrl.trim() : '';
+    const client = typeof parsed.client === 'string' ? parsed.client.trim() : username;
+
+    if (!username || !password || !serverUrl) {
+        return null;
+    }
+
+    return {
+        username,
+        password,
+        token,
+        serverUrl,
+        client: client || username
+    };
+}
+
+/**
+ * @returns {void}
+ */
+function clearLocalAuthStorage() {
+    localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
+    AUTH_SESSION_LEGACY_KEYS.forEach((key) => localStorage.removeItem(key));
+}
+
+/**
+ * @returns {string|null}
+ */
+function readRawAuthSessionFromLocalStorage() {
+    const current = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+    if (current) {
+        return current;
+    }
+
+    for (const key of AUTH_SESSION_LEGACY_KEYS) {
+        const legacy = localStorage.getItem(key);
+        if (!legacy) {
+            continue;
+        }
+
+        localStorage.setItem(AUTH_SESSION_STORAGE_KEY, legacy);
+        return legacy;
+    }
+
+    return null;
+}
+
+/**
+ * @param {string|null|undefined} raw
+ * @returns {{username: string, password: string, token: string, serverUrl: string, client: string}|null}
+ */
+function parseAndValidateRawAuthSession(raw) {
+    if (!raw) {
+        return null;
+    }
+
+    try {
+        const parsed = JSON.parse(raw);
+        return normalizeAuthSession(parsed);
+    } catch (_) {
+        return null;
+    }
+}
+
+/**
+ * @param {{username: string, password: string, token?: string, serverUrl: string, client?: string}} session
  * @returns {Promise<void>}
  */
 async function saveAuthSession(session) {
     const payload = {
         version: AUTH_SESSION_VERSION,
-        username: session.username,
-        token: session.token,
-        serverUrl: session.serverUrl,
+        username: String(session.username || '').trim(),
         password: typeof session.password === 'string' ? session.password : '',
+        token: typeof session.token === 'string' ? session.token.trim() : '',
+        serverUrl: String(session.serverUrl || '').trim(),
+        client: String(session.client || session.username || '').trim(),
         savedAt: Date.now()
     };
-    const mode = await getSessionStorageMode();
+
+    const normalized = normalizeAuthSession(payload);
+    if (!normalized) {
+        return;
+    }
+
     const rawPayload = JSON.stringify(payload);
+    localStorage.setItem(AUTH_SESSION_STORAGE_KEY, rawPayload);
 
-    if (mode === 'test') {
-        const ipcRenderer = getIpcRenderer();
-        if (!ipcRenderer) {
-            return;
-        }
-        await ipcRenderer.invoke('auth-session:test:write', rawPayload);
+    const ipcRenderer = getIpcRenderer();
+    if (!ipcRenderer) {
         return;
-    }
-
-    const storageKey = await getAuthSessionStorageKey();
-    localStorage.setItem(storageKey, rawPayload);
-}
-
-/**
- * Removes persisted auth session in current app mode.
- *
- * @returns {Promise<void>}
- */
-async function clearAuthSession() {
-    const mode = await getSessionStorageMode();
-    if (mode === 'test') {
-        const ipcRenderer = getIpcRenderer();
-        if (!ipcRenderer) {
-            return;
-        }
-        await ipcRenderer.invoke('auth-session:test:clear');
-        return;
-    }
-
-    const storageKey = await getAuthSessionStorageKey();
-    localStorage.removeItem(storageKey);
-}
-
-/**
- * Loads auth session from localStorage for current app mode.
- *
- * @returns {Promise<{username: string, token: string, serverUrl: string, password?: string}|null>}
- */
-async function loadAuthSession() {
-    const mode = await getSessionStorageMode();
-    let rawSession = null;
-
-    if (mode === 'test') {
-        const ipcRenderer = getIpcRenderer();
-        if (!ipcRenderer) {
-            return null;
-        }
-        rawSession = await ipcRenderer.invoke('auth-session:test:read');
-    } else {
-        const storageKey = await getAuthSessionStorageKey();
-        rawSession = localStorage.getItem(storageKey);
-    }
-
-    if (!rawSession) {
-        return null;
     }
 
     try {
-        const parsed = JSON.parse(rawSession);
-        const isValid = parsed
-            && parsed.version === AUTH_SESSION_VERSION
-            && typeof parsed.username === 'string'
-            && parsed.username.trim() !== ''
-            && typeof parsed.token === 'string'
-            && parsed.token.trim() !== ''
-            && typeof parsed.serverUrl === 'string'
-            && parsed.serverUrl.trim() !== '';
-
-        if (!isValid) {
-            await clearAuthSession();
-            return null;
-        }
-
-        return {
-            username: parsed.username.trim(),
-            token: parsed.token.trim(),
-            serverUrl: parsed.serverUrl.trim(),
-            password: typeof parsed.password === 'string' ? parsed.password : ''
-        };
-    } catch (_) {
-        await clearAuthSession();
-        return null;
+        await ipcRenderer.invoke('auth-session:write', rawPayload);
+    } catch (error) {
+        console.warn('Failed to write auth session via IPC:', error);
     }
+}
+
+/**
+ * @returns {Promise<void>}
+ */
+async function clearAuthSession() {
+    clearLocalAuthStorage();
+
+    const ipcRenderer = getIpcRenderer();
+    if (!ipcRenderer) {
+        return;
+    }
+
+    try {
+        await ipcRenderer.invoke('auth-session:clear');
+    } catch (error) {
+        console.warn('Failed to clear auth session via IPC:', error);
+    }
+}
+
+/**
+ * @returns {Promise<{username: string, password: string, token: string, serverUrl: string, client: string}|null>}
+ */
+async function loadAuthSession() {
+    const ipcRenderer = getIpcRenderer();
+    if (ipcRenderer) {
+        try {
+            const raw = await ipcRenderer.invoke('auth-session:read');
+            const parsed = parseAndValidateRawAuthSession(raw);
+            if (parsed) {
+                localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({
+                    version: AUTH_SESSION_VERSION,
+                    username: parsed.username,
+                    password: parsed.password,
+                    token: parsed.token,
+                    serverUrl: parsed.serverUrl,
+                    client: parsed.client,
+                    savedAt: Date.now()
+                }));
+                return parsed;
+            }
+        } catch (error) {
+            console.warn('Failed to read auth session via IPC:', error);
+        }
+    }
+
+    const rawLocal = readRawAuthSessionFromLocalStorage();
+    const parsedLocal = parseAndValidateRawAuthSession(rawLocal);
+    if (parsedLocal) {
+        return parsedLocal;
+    }
+
+    await clearAuthSession();
+    return null;
 }

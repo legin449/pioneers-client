@@ -3,6 +3,7 @@ const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
 const WS_AUTO_RECONNECT_TIMEOUT_MS = 30000;
 const WS_PING_CHECK_INTERVAL_MS = 5000;
+const WS_HEARTBEAT_TIMEOUT_MS = 15000;
 const WS_CONNECTING_STALE_TIMEOUT_MS = 10000;
 var wsReconnectTimeoutId = null;
 var wsReconnectAttempts = 0;
@@ -12,6 +13,8 @@ var wsManualReconnectRequired = false;
 var wsReconnectButtonBound = false;
 var wsPingCheckIntervalId = null;
 var wsConnectingSince = null;
+var wsLastHeartbeatAt = null;
+var wsLastPingSentAt = null;
 var Caller
 var Callee
 var displaySender
@@ -115,6 +118,54 @@ function initManualWsReconnectButton() {
 }
 
 /**
+ * Resets heartbeat timestamps for current websocket session.
+ *
+ * @returns {void}
+ */
+function resetWsHeartbeatState() {
+    wsLastHeartbeatAt = null;
+    wsLastPingSentAt = null;
+}
+
+/**
+ * Marks websocket heartbeat as received.
+ *
+ * @returns {void}
+ */
+function markWsHeartbeatReceived() {
+    wsLastHeartbeatAt = Date.now();
+}
+
+/**
+ * Sends heartbeat event to signaling backend.
+ *
+ * @param {WebSocket} targetSocket - Socket that should send heartbeat.
+ * @param {"ping"|"pong"} type - Heartbeat message type.
+ * @param {unknown} data - Optional heartbeat payload.
+ * @returns {boolean}
+ */
+function sendWsHeartbeat(targetSocket, type, data) {
+    if (!targetSocket || targetSocket.readyState !== WebSocket.OPEN) {
+        return false;
+    }
+
+    const payload = JSON.stringify({
+        type,
+        from: Caller,
+        data,
+        token: apiKey
+    });
+
+    try {
+        targetSocket.send(payload);
+        return true;
+    } catch (error) {
+        console.warn(`Failed to send websocket ${type}:`, error);
+        return false;
+    }
+}
+
+/**
  * Runs periodic websocket heartbeat check and triggers reconnect when socket is unavailable.
  *
  * @returns {void}
@@ -131,6 +182,28 @@ function runWsPingCheck() {
 
     if (socket.readyState === WebSocket.OPEN) {
         wsConnectingSince = null;
+        if (!wsLastHeartbeatAt) {
+            markWsHeartbeatReceived();
+        }
+
+        const now = Date.now();
+        if (now - wsLastHeartbeatAt >= WS_HEARTBEAT_TIMEOUT_MS) {
+            logger(`WebSocket heartbeat timeout (${Math.round(WS_HEARTBEAT_TIMEOUT_MS / 1000)}s), reconnecting`);
+            try {
+                socket.close();
+            } catch (error) {
+                console.warn('Failed to close heartbeat-timeout websocket connection:', error);
+                socket = null;
+                scheduleWsReconnect();
+            }
+            return;
+        }
+
+        if (!wsLastPingSentAt || now - wsLastPingSentAt >= WS_PING_CHECK_INTERVAL_MS) {
+            if (sendWsHeartbeat(socket, "ping", { ts: now })) {
+                wsLastPingSentAt = now;
+            }
+        }
         return;
     }
 
@@ -213,13 +286,38 @@ function scheduleWsReconnect() {
 }
 
 /**
+ * Detects websocket close caused by authentication/token problems.
+ *
+ * @param {CloseEvent} event
+ * @returns {boolean}
+ */
+function isWebSocketAuthFailure(event) {
+    const authCodes = [4001, 4003, 4401, 4403];
+    const reason = String(event?.reason || '').toLowerCase();
+    const hasAuthReason = reason.includes('auth') || reason.includes('token') || reason.includes('unauthor');
+    return authCodes.includes(event?.code) || hasAuthReason;
+}
+
+/**
  * Creates signaling WebSocket and subscribes to server events.
  *
  * @returns {Promise<void>}
  */
 async function connectWS() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
-        return;
+        return true;
+    }
+
+    if (!apiKey && typeof refreshAuthToken === 'function') {
+        const refreshed = await refreshAuthToken({ silent: true });
+        if (!refreshed) {
+            return false;
+        }
+    }
+
+    if (!apiKey) {
+        console.warn('Skip websocket connect: auth token is missing');
+        return false;
     }
 
     wsShouldReconnect = true;
@@ -230,8 +328,9 @@ async function connectWS() {
     if (typeof updateWebSocketStatus === 'function') {
         updateWebSocketStatus('connecting');
     }
-    const currentSocket = new WebSocket(getWsUrl());
+    const currentSocket = new WebSocket(getWsUrl()+"?token="+apiKey);
     socket = currentSocket;
+    resetWsHeartbeatState();
     initIncomingCallUI();
 
     currentSocket.addEventListener("open", () => {
@@ -244,6 +343,8 @@ async function connectWS() {
         wsManualReconnectRequired = false;
         wsConnectingSince = null;
         wsShouldReconnect = true;
+        markWsHeartbeatReceived();
+        wsLastPingSentAt = null;
         setManualWsReconnectVisibility(false);
         if (typeof updateWebSocketStatus === 'function') {
             updateWebSocketStatus('connected');
@@ -259,8 +360,33 @@ async function connectWS() {
           return;
       }
       console.log("Message from server ", event.data);
-      const jsObject = JSON.parse(event.data);
+      markWsHeartbeatReceived();
+      let jsObject = null;
+      if (typeof event.data === 'string') {
+          try {
+              jsObject = JSON.parse(event.data);
+          } catch (error) {
+              if (event.data === 'ping') {
+                  sendWsHeartbeat(currentSocket, "pong", { ts: Date.now() });
+                  return;
+              }
+              if (event.data === 'pong' || event.data === 'pingpong') {
+                  return;
+              }
+              console.warn('Unexpected non-JSON websocket message:', event.data);
+              return;
+          }
+      }
+      if (!jsObject || typeof jsObject !== 'object') {
+          return;
+      }
       switch (jsObject.type){
+    case "ping":
+        sendWsHeartbeat(currentSocket, "pong", jsObject.data);
+        break;
+    case "pong":
+    case "pingpong":
+        break;
     case "answer":
         getAnswer(jsObject.data)
         logger("answer")
@@ -315,13 +441,14 @@ async function connectWS() {
             return;
         }
 
+        resetWsHeartbeatState();
         if (typeof updateWebSocketStatus === 'function') {
             updateWebSocketStatus('failed');
         }
         console.error("WebSocket error:", event);
     });
 
-    currentSocket.addEventListener("close", () => {
+    currentSocket.addEventListener("close", async (event) => {
         if (socket !== currentSocket) {
             return;
         }
@@ -329,8 +456,26 @@ async function connectWS() {
         if (typeof updateWebSocketStatus === 'function') {
             updateWebSocketStatus('disconnected');
         }
+        resetWsHeartbeatState();
         socket = null;
         wsConnectingSince = null;
+
+        if (isWebSocketAuthFailure(event) && typeof refreshAuthToken === 'function') {
+            logger('WebSocket closed because of auth error, refreshing token');
+            const refreshed = await refreshAuthToken({ silent: true });
+            if (refreshed) {
+                connectWS();
+                return;
+            }
+
+            if (typeof performLogout === 'function') {
+                await performLogout({ clearStoredSession: false });
+            }
+            return;
+        }
+
         scheduleWsReconnect();
     });
+
+    return true;
 }

@@ -1,0 +1,3 @@
+[submodule "libs/audio-router-rs"]
+	path = libs/audio-router-rs
+	url = https://git.himozzza.ru/himozzza/audio-router-rs.git

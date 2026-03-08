@@ -33,7 +33,7 @@ build_archlinux:
     - mkdir -p ./pkg
 
     # сборка archlinux пакета
-    - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
+    - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}" -c.pacman.packageName="${PKG_NAME}" -c.productName="${PKG_NAME}" -c.executableName="${PKG_NAME}"
     - ARCHLINUX_SRC=$(find ./dist -maxdepth 1 -type f -name "*.pacman" -printf "%f\n" | head -n 1)
     - mv "./dist/$ARCHLINUX_SRC" "./pkg/$ARCHLINUX_NAME"
   artifacts:

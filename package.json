@@ -45,6 +45,15 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "extraResources": [
+      {
+        "from": "build/modules",
+        "to": "modules",
+        "filter": [
+          "*.node"
+        ]
+      }
+    ],
     "mac": {
       "target": [
         "dmg"

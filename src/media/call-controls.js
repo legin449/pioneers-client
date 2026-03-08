@@ -1,4 +1,98 @@
-const SCREEN_SHARE_MICROPHONE_LABEL = 'pioneers-client_sink';
+const APP_NAME = 'pioneers-client';
+const SCREENSHARE_SINK_LABEL = `${APP_NAME}_stream_sink`;
+const SCREENSHARE_SOURCE_LABEL = `${APP_NAME}_stream_source`;
+
+/**
+ * Loads native audio router addon for Linux screen-share audio routing.
+ *
+ * @returns {{startRouter?: Function, stopRouter?: Function, isRouterRunning?: Function}|null}
+ */
+function loadAudioRouterAddon() {
+    if (typeof require !== 'function' || typeof process === 'undefined') {
+        return null;
+    }
+
+    try {
+        const path = require('node:path');
+        const candidates = [];
+        const addCandidate = (candidate) => {
+            if (candidate && !candidates.includes(candidate)) {
+                candidates.push(candidate);
+            }
+        };
+
+        addCandidate(path.join(process.cwd(), 'build', 'modules', 'audio_router_rs.node'));
+
+        if (typeof process.resourcesPath === 'string' && process.resourcesPath) {
+            addCandidate(path.join(process.resourcesPath, 'modules', 'audio_router_rs.node'));
+            addCandidate(path.join(process.resourcesPath, 'build', 'modules', 'audio_router_rs.node'));
+            addCandidate(path.join(process.resourcesPath, 'app.asar.unpacked', 'build', 'modules', 'audio_router_rs.node'));
+        }
+
+        if (typeof __dirname === 'string' && __dirname) {
+            addCandidate(path.resolve(__dirname, '..', '..', 'build', 'modules', 'audio_router_rs.node'));
+            addCandidate(path.resolve(__dirname, '..', '..', '..', 'build', 'modules', 'audio_router_rs.node'));
+        }
+
+        for (const addonPath of candidates) {
+            try {
+                return require(addonPath);
+            } catch (_error) {
+                // Try the next known location.
+            }
+        }
+    } catch (error) {
+        console.warn('Audio router addon loader failed unexpectedly:', error);
+    }
+
+    console.warn('Audio router addon is unavailable, screen share will continue without virtual audio routing.');
+    return null;
+}
+
+const audioRouterAddon = loadAudioRouterAddon();
+
+/**
+ * Starts native audio router to expose system mix as a virtual microphone.
+ *
+ * @returns {boolean}
+ */
+function ensureScreenShareAudioRouter() {
+    if (!audioRouterAddon || typeof audioRouterAddon.startRouter !== 'function' || typeof audioRouterAddon.isRouterRunning !== 'function') {
+        return false;
+    }
+
+    try {
+        if (!audioRouterAddon.isRouterRunning()) {
+            audioRouterAddon.startRouter({
+                virtualSinkName: SCREENSHARE_SINK_LABEL,
+                virtualMicName: SCREENSHARE_SOURCE_LABEL
+            });
+        }
+        return true;
+    } catch (error) {
+        console.warn('Failed to start audio router for screen share:', error);
+        return false;
+    }
+}
+
+/**
+ * Stops native audio router if it is currently running.
+ *
+ * @returns {void}
+ */
+function stopScreenShareAudioRouter() {
+    if (!audioRouterAddon || typeof audioRouterAddon.stopRouter !== 'function' || typeof audioRouterAddon.isRouterRunning !== 'function') {
+        return;
+    }
+
+    try {
+        if (audioRouterAddon.isRouterRunning()) {
+            audioRouterAddon.stopRouter();
+        }
+    } catch (error) {
+        console.warn('Failed to stop audio router:', error);
+    }
+}
 
 /**
  * Returns the preferred microphone device for screen sharing by label.
@@ -8,7 +102,7 @@ const SCREEN_SHARE_MICROPHONE_LABEL = 'pioneers-client_sink';
 async function getScreenShareMicrophoneDevice() {
     const devices = await navigator.mediaDevices.enumerateDevices();
     return devices.find((device) =>
-        device.kind === 'audioinput' && device.label === SCREEN_SHARE_MICROPHONE_LABEL
+        device.kind === 'audioinput' && device.label === SCREENSHARE_SOURCE_LABEL
     ) || null;
 }
 
@@ -26,7 +120,12 @@ async function addPreferredMicrophoneToScreenShare(nextDisplayStream) {
         }
 
         const microphoneStream = await navigator.mediaDevices.getUserMedia({
-            audio: { deviceId: { exact: microphoneDevice.deviceId } },
+                audio: {
+                    deviceId: { exact: microphoneDevice.deviceId },
+                    echoCancellation: false,
+                    noiseSuppression: false,
+                    autoGainControl: false
+                },
             video: false
         });
 
@@ -39,19 +138,38 @@ async function addPreferredMicrophoneToScreenShare(nextDisplayStream) {
 }
 
 /**
+ * Creates a local preview stream that contains only display video tracks.
+ *
+ * @param {MediaStream} sourceStream
+ * @returns {MediaStream}
+ */
+function createLocalScreenSharePreviewStream(sourceStream) {
+    return new MediaStream(sourceStream.getVideoTracks());
+}
+
+/**
+ * Starts screen sharing and publishes display stream into the current peer session.
+ *
+ * @returns {Promise<boolean>}
+ */
+/**
  * Starts screen sharing and publishes display stream into the current peer session.
  *
  * @returns {Promise<boolean>}
  */
 async function startScreenShare() {
     const settings = getScreenShareSettings();
+    const didStartAudioRouter = ensureScreenShareAudioRouter();
 
     try {
         const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
         await addPreferredMicrophoneToScreenShare(nextDisplayStream);
 
-        videoManager.addStream(displayStream, "displayVideo");
         displayStream = nextDisplayStream;
+        
+        const localPreviewStream = createLocalScreenSharePreviewStream(displayStream);
+        videoManager.addStream(localPreviewStream, "displayVideo");
+
         displayStream.getTracks().forEach((track) => {
             track.addEventListener('ended', () => {
                 stopScreenShare();
@@ -68,6 +186,9 @@ async function startScreenShare() {
         updateStreamButtonState();
         return true;
     } catch (error) {
+        if (didStartAudioRouter) {
+            stopScreenShareAudioRouter();
+        }
         console.error('Screen share access failed:', error);
         return false;
     }
@@ -99,6 +220,7 @@ function stopScreenShare() {
 
     displaySender = null;
     displayStream = null;
+    stopScreenShareAudioRouter();
     updateStreamButtonState();
 }
 
@@ -667,6 +789,7 @@ async function emptyStreams() {
     videoManager.removeAllStreams();
     displaySender = null;
     displayStream = null;
+    stopScreenShareAudioRouter();
     resetQuickMuteState();
     activeCall = false;
     syncMediaControlStates();

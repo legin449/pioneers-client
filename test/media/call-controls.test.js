@@ -171,10 +171,10 @@ test('captureAllVideoPlaybackStates and restoreAllVideoPlayback preserve values'
     assert.equal(displayVideo.volume, 1);
 });
 
-test('getScreenShareMicrophoneDevice returns Ardor microphone by exact label', async () => {
+test('getScreenShareMicrophoneDevice returns virtual screen-share microphone by exact label', async () => {
     const preferredMic = {
         kind: 'audioinput',
-        label: 'Ardor Gaming Koradji Quatro Analog Stereo',
+        label: 'pioneers-client_stream_source',
         deviceId: 'preferred-device'
     };
     const context = loadCallControlsContext({
@@ -183,7 +183,7 @@ test('getScreenShareMicrophoneDevice returns Ardor microphone by exact label', a
                 addEventListener() {},
                 enumerateDevices: async () => ([
                     { kind: 'audioinput', label: 'Built-in Microphone', deviceId: 'default-device' },
-                    { kind: 'videoinput', label: 'Ardor Gaming Koradji Quatro Analog Stereo', deviceId: 'camera-with-same-name' },
+                    { kind: 'videoinput', label: 'pioneers-client_stream_source', deviceId: 'camera-with-same-name' },
                     preferredMic
                 ])
             }
@@ -209,7 +209,7 @@ test('addPreferredMicrophoneToScreenShare appends audio tracks from selected dev
             mediaDevices: {
                 addEventListener() {},
                 enumerateDevices: async () => ([
-                    { kind: 'audioinput', label: 'Ardor Gaming Koradji Quatro Analog Stereo', deviceId: 'preferred-device' }
+                    { kind: 'audioinput', label: 'pioneers-client_stream_source', deviceId: 'preferred-device' }
                 ]),
                 getUserMedia: async (constraints) => {
                     requestedDeviceId = constraints.audio.deviceId.exact;
@@ -225,4 +225,31 @@ test('addPreferredMicrophoneToScreenShare appends audio tracks from selected dev
 
     assert.equal(requestedDeviceId, 'preferred-device');
     assert.deepEqual(addedTracks, [expectedTrack]);
+});
+
+test('startScreenShare adds captured display stream to local video manager', async () => {
+    const fakeDisplayStream = {
+        getTracks: () => []
+    };
+    const added = [];
+
+    const context = loadCallControlsContext({
+        getScreenShareSettings: () => ({}),
+        getDisplayMediaWithLinuxAudioFallback: async () => fakeDisplayStream,
+        videoManager: {
+            streams: new Map(),
+            videoElements: new Map(),
+            addStream(stream, id) {
+                added.push({ stream, id });
+            },
+            removeStream() {},
+            removeAllStreams() {}
+        }
+    });
+
+    const started = await context.startScreenShare();
+    assert.equal(started, true);
+    assert.equal(added.length, 1);
+    assert.equal(added[0].id, 'displayVideo');
+    assert.equal(added[0].stream, fakeDisplayStream);
 });

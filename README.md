@@ -2,6 +2,8 @@
 
 Десктоп-клиент на Electron для авторизации, списка онлайн-пользователей, WebRTC-звонков (микрофон/камера/шаринг экрана) и встроенного чата.
 
+Последняя актуализация документации: 2026-03-09.
+
 ## Возможности
 - Логин через backend (`/api/v1/login`) с хранением токена в runtime.
 - Настраиваемый URL сервера в UI с сохранением в `localStorage`.
@@ -59,6 +61,7 @@ npm run dist:appimage
 - [Архитектура](docs/ARCHITECTURE.md)
 - [API и Signaling](docs/PROTOCOL.md)
 - [Технический долг и roadmap](analyze.md)
+- [Code Review (текущее состояние)](CodeReview.md)
 
 ## Порядок загрузки скриптов
 Проект использует shared global scope (без ESM/CommonJS в renderer). Корректность зависит от порядка `<script>` в `src/index.html`, особенно:

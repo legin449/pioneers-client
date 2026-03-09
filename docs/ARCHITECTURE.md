@@ -1,5 +1,7 @@
 # Архитектура проекта
 
+Актуализировано: 2026-03-09.
+
 ## 1. Контекст
 Приложение состоит из двух слоёв:
 - Main process (`src/index.js`) — lifecycle Electron-окна, права на media, IPC.
@@ -46,7 +48,8 @@
   - создание/сброс `RTCPeerConnection`;
   - `offer/answer` обработка;
   - ICE кандидаты;
-  - reconnect-окно и попытки восстановления RTC.
+  - reconnect-окно и попытки восстановления RTC;
+  - восстановление после reconnect signaling через `handleWebSocketReconnected`.
 
 ### 3.5 Media
 - `src/media/avatar.js` — аватар-трек при отсутствии live-видео.
@@ -89,6 +92,12 @@
 2. Linux fallback логика для audio restrictions.
 3. Добавление track-ов в peer.
 4. Остановка по `ended` или вручную.
+
+### 4.5 Reconnect signaling/RTC
+1. `websocket.js` поднимает reconnect c heartbeat и backoff.
+2. После `WebSocket open` вызывается `Register()` и `handleWebSocketReconnected(...)`.
+3. `webrtc.js` запускает попытку re-offer/ICE restart при необходимости.
+4. Подробные известные проблемы flow указаны в `CodeReview.md`.
 
 ## 5. Глобальное состояние
 Состояние shared между renderer-скриптами (global scope).

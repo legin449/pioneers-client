@@ -1,5 +1,7 @@
 # API и Signaling протокол
 
+Актуализировано: 2026-03-09.
+
 ## 1. HTTP API
 Базовый URL формируется в `src/config/server-config.js`.
 
@@ -55,7 +57,8 @@ URL формируется `getWsUrl()` в `src/config/server-config.js`.
 - `candidate` — отправка ICE candidate.
 - `reject` — отклонение входящего звонка.
 - `call_ended` — завершение звонка локальным пользователем.
-- `log` — диагностические логи.
+- `media_state` — синхронизация состояния локальной камеры (`cameraEnabled`).
+- `ping` / `pong` — heartbeat сигналы для проверки живости сокета.
 
 ### Inbound типы
 - `offer` — входящий вызов/SDP offer.
@@ -64,7 +67,9 @@ URL формируется `getWsUrl()` в `src/config/server-config.js`.
 - `update` с `data === "onliners"` — обновить онлайн-лист.
 - `reject` — удаленный пользователь отклонил звонок.
 - `call_ended` — удаленный пользователь завершил звонок.
+- `media_state` — состояние камеры удаленного пользователя.
 - `turn_secret` — данные TURN/STUN сервера для `RTCPeerConnection`.
+- `ping` / `pong` / `pingpong` — heartbeat сообщения.
 
 ## 3. Reconnect поведение
 ### WebSocket
@@ -78,7 +83,8 @@ URL формируется `getWsUrl()` в `src/config/server-config.js`.
 Реализовано в `src/webrtc.js`:
 - reconnect попытки c ICE restart;
 - delay между попытками (`WEBRTC_RECONNECT_DELAY_MS`);
-- reconnect window timeout (`WEBRTC_RECONNECT_TIMEOUT_MS`).
+- reconnect window timeout (`WEBRTC_RECONNECT_TIMEOUT_MS`);
+- попытка восстановить signaling-состояние после reconnect WebSocket.
 
 ## 4. Примечания
 - Протокол не версионирован и не типизирован.

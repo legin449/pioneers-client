@@ -17,23 +17,30 @@ function reportRuntimeError(scope, action, error, context = {}) {
         ...context
     };
 
-    if (typeof logger === 'function') {
-        logger(payload);
+    if (typeof window.logger === 'function') {
+        window.logger(payload);
     }
 
     console.error(`[${scope}] ${action}:`, normalizedError, context);
 }
 
-window.reportRuntimeError = reportRuntimeError;
+/**
+ * Binds runtime-level global handlers.
+ *
+ * @returns {void}
+ */
+export function initRuntimeErrors() {
+    window.reportRuntimeError = reportRuntimeError;
 
-window.addEventListener('error', (event) => {
-    reportRuntimeError('runtime', 'window-error', event.error || event.message, {
-        filename: event.filename,
-        lineno: event.lineno,
-        colno: event.colno
+    window.addEventListener('error', (event) => {
+        reportRuntimeError('runtime', 'window-error', event.error || event.message, {
+            filename: event.filename,
+            lineno: event.lineno,
+            colno: event.colno
+        });
     });
-});
 
-window.addEventListener('unhandledrejection', (event) => {
-    reportRuntimeError('runtime', 'unhandled-rejection', event.reason);
-});
+    window.addEventListener('unhandledrejection', (event) => {
+        reportRuntimeError('runtime', 'unhandled-rejection', event.reason);
+    });
+}

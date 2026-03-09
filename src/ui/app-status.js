@@ -101,6 +101,11 @@ function updateWebSocketStatus(state) {
     wsStatusText.textContent = `WebSocket: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
 }
 
+window.logger = logger;
+window.logMicrophoneState = logMicrophoneState;
+window.updatePeerConnectionStatus = updatePeerConnectionStatus;
+window.updateWebSocketStatus = updateWebSocketStatus;
+
 const runtime = window.AppRuntime;
 if (runtime && typeof runtime.on === 'function') {
     runtime.on('status:peer', updatePeerConnectionStatus);

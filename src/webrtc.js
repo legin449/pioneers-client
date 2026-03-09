@@ -370,19 +370,31 @@ function initListenersPeerConn(){
 /**
  * Kicks WebRTC restore flow when signaling websocket gets connected again.
  *
+ * @param {{recoveredAfterWebSocketBlink?: boolean}} [context]
  * @returns {void}
  */
-function handleWebSocketReconnected() {
+function handleWebSocketReconnected(context = {}) {
     if (!pc) {
         return;
     }
 
     const state = pc.connectionState;
-    if (state === 'connected') {
+    const wasWebSocketBlink = Boolean(context.recoveredAfterWebSocketBlink);
+
+    if (state === 'connected' && !wasWebSocketBlink) {
         return;
     }
 
-    scheduleWebRtcReconnect('websocket-reconnected');
+    if (!Callee || !socket || socket.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    // Try immediate re-offer after websocket recovery to restore signaling-driven WebRTC state.
+    attemptWebRtcReconnect('websocket-reconnected');
+
+    if (state !== 'connected') {
+        scheduleWebRtcReconnect('websocket-reconnected');
+    }
 }
 
 /**

@@ -15,6 +15,7 @@ var wsPingCheckIntervalId = null;
 var wsConnectingSince = null;
 var wsLastHeartbeatAt = null;
 var wsLastPingSentAt = null;
+var wsDisconnectedDuringCall = false;
 var Caller
 var Callee
 var displaySender
@@ -338,6 +339,8 @@ async function connectWS() {
             return;
         }
 
+        const shouldRecoverWebRtcAfterWsReconnect = wsDisconnectedDuringCall;
+        wsDisconnectedDuringCall = false;
         wsReconnectAttempts = 0;
         wsReconnectStartedAt = null;
         wsManualReconnectRequired = false;
@@ -351,7 +354,9 @@ async function connectWS() {
         }
         Register()
         if (typeof handleWebSocketReconnected === 'function') {
-            handleWebSocketReconnected();
+            handleWebSocketReconnected({
+                recoveredAfterWebSocketBlink: shouldRecoverWebRtcAfterWsReconnect
+            });
         }
     });
 
@@ -451,6 +456,10 @@ async function connectWS() {
     currentSocket.addEventListener("close", async (event) => {
         if (socket !== currentSocket) {
             return;
+        }
+
+        if (pc && pc.connectionState !== 'closed') {
+            wsDisconnectedDuringCall = true;
         }
 
         if (typeof updateWebSocketStatus === 'function') {

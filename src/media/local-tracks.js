@@ -9,8 +9,10 @@ const DEFAULT_CAMERA_CONSTRAINTS = {
     frameRate: { ideal: 60 }
 };
 
-var preferredMicDeviceId = '';
-var preferredCameraDeviceId = '';
+const mediaDeviceState = {
+    preferredMicDeviceId: '',
+    preferredCameraDeviceId: ''
+};
 
 /**
  * Returns active microphone device id from current track settings.
@@ -46,7 +48,7 @@ function getCurrentCameraDeviceId() {
  * @returns {string}
  */
 function getPreferredMicDeviceId() {
-    return preferredMicDeviceId;
+    return mediaDeviceState.preferredMicDeviceId;
 }
 
 /**
@@ -55,7 +57,7 @@ function getPreferredMicDeviceId() {
  * @returns {string}
  */
 function getPreferredCameraDeviceId() {
-    return preferredCameraDeviceId;
+    return mediaDeviceState.preferredCameraDeviceId;
 }
 
 /**
@@ -105,8 +107,8 @@ async function acquireMicStream() {
         ...DEFAULT_MIC_CONSTRAINTS
     };
 
-    if (preferredMicDeviceId) {
-        audioConstraints.deviceId = { exact: preferredMicDeviceId };
+    if (mediaDeviceState.preferredMicDeviceId) {
+        audioConstraints.deviceId = { exact: mediaDeviceState.preferredMicDeviceId };
     }
 
     try {
@@ -115,14 +117,14 @@ async function acquireMicStream() {
             audio: audioConstraints
         });
     } catch (error) {
-        const canFallback = Boolean(preferredMicDeviceId)
+        const canFallback = Boolean(mediaDeviceState.preferredMicDeviceId)
             && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError');
 
         if (!canFallback) {
             throw error;
         }
 
-        preferredMicDeviceId = '';
+        mediaDeviceState.preferredMicDeviceId = '';
         return navigator.mediaDevices.getUserMedia({
             video: false,
             audio: { ...DEFAULT_MIC_CONSTRAINTS }
@@ -140,8 +142,8 @@ async function acquireCameraStream() {
         ...DEFAULT_CAMERA_CONSTRAINTS
     };
 
-    if (preferredCameraDeviceId) {
-        videoConstraints.deviceId = { exact: preferredCameraDeviceId };
+    if (mediaDeviceState.preferredCameraDeviceId) {
+        videoConstraints.deviceId = { exact: mediaDeviceState.preferredCameraDeviceId };
     }
 
     try {
@@ -150,14 +152,14 @@ async function acquireCameraStream() {
             audio: false
         });
     } catch (error) {
-        const canFallback = Boolean(preferredCameraDeviceId)
+        const canFallback = Boolean(mediaDeviceState.preferredCameraDeviceId)
             && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError');
 
         if (!canFallback) {
             throw error;
         }
 
-        preferredCameraDeviceId = '';
+        mediaDeviceState.preferredCameraDeviceId = '';
         return navigator.mediaDevices.getUserMedia({
             video: { ...DEFAULT_CAMERA_CONSTRAINTS },
             audio: false
@@ -191,7 +193,7 @@ async function ensureMicTrack(startMuted = true) {
     micStream = stream;
     micTrack = stream.getAudioTracks()[0];
     micTrack.enabled = !startMuted;
-    preferredMicDeviceId = getCurrentMicDeviceId() || preferredMicDeviceId;
+    mediaDeviceState.preferredMicDeviceId = getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
     attachMicTrackToPeer();
     updateMicButtonState();
     notifyMediaDeviceDropdownsUpdated();
@@ -218,7 +220,7 @@ async function startCameraTrack(forceRestart = false) {
 
     const [track] = stream.getVideoTracks();
     cameraTrack = track;
-    preferredCameraDeviceId = getCurrentCameraDeviceId() || preferredCameraDeviceId;
+    mediaDeviceState.preferredCameraDeviceId = getCurrentCameraDeviceId() || mediaDeviceState.preferredCameraDeviceId;
     ensureLocalCameraTile();
     recreateLocalCameraStream();
     attachMicTrackToPeer();
@@ -370,7 +372,7 @@ async function listInputDevices() {
  * @returns {Promise<void>}
  */
 async function setPreferredMicDevice(deviceId) {
-    preferredMicDeviceId = deviceId || '';
+    mediaDeviceState.preferredMicDeviceId = deviceId || '';
 
     if (!micTrack || micTrack.readyState !== 'live') {
         return;
@@ -385,7 +387,7 @@ async function setPreferredMicDevice(deviceId) {
     micStream = stream;
     micTrack = track;
     micTrack.enabled = wasEnabled;
-    preferredMicDeviceId = getCurrentMicDeviceId() || preferredMicDeviceId;
+    mediaDeviceState.preferredMicDeviceId = getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
     bindMicTrackEnded(micTrack);
     attachMicTrackToPeer();
     updateMicButtonState();
@@ -407,7 +409,7 @@ async function setPreferredMicDevice(deviceId) {
  * @returns {Promise<void>}
  */
 async function setPreferredCameraDevice(deviceId) {
-    preferredCameraDeviceId = deviceId || '';
+    mediaDeviceState.preferredCameraDeviceId = deviceId || '';
 
     if (!cameraTrack || cameraTrack.readyState !== 'live') {
         return;

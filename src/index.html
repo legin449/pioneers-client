@@ -42,7 +42,7 @@
           <input
             type="text"
             id="server-url"
-            placeholder="Server URL (e.g. http://81.23.153.140:8080)"
+            placeholder="Server URL (e.g. https://81.23.153.140:8080)"
             required
           />
         </div>
@@ -127,6 +127,15 @@
                       <div class="dropdown-header">FPS</div>
                     </div>
                   </div>
+                  <button id="screenShareAudioMuteButton" class="video-control-btn stream-audio-mute-btn is-active" title="Unmute screen share audio" aria-label="Mute or unmute screen share audio">
+                    <span class="btn-icon">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M3 10V14H7L12 19V5L7 10H3Z" fill="currentColor"/>
+                        <path d="M16 8C17.2 8.9 18 10.3 18 12C18 13.7 17.2 15.1 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <path d="M21 3L3 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      </svg>
+                    </span>
+                  </button>
                 </div>
                 
                 <button id="streamButton" class="video-control-btn" title="Share Screen">
@@ -223,13 +232,15 @@
       </div>
     </div>
 
+    <script src="core/app-runtime.js"></script>
     <script src="videoManager.js"></script>
     <script src="incoming.js"></script>
     <script src="ui/dom-elements.js"></script>
     <script src="config/server-config.js"></script>
     <script src="session-storage.js"></script>
-    <script src="ui/app-version-modal.js"></script>
+    <script type="module" src="ui/bootstrap.js"></script>
     <script src="ui/app-status.js"></script>
+    <script src="ui/audio-notifications.js"></script>
     <script src="ui/video-panel-resize.js"></script>
     <script src="login.js"></script>
     <script src="webrtc.js"></script>

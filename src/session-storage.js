@@ -26,6 +26,38 @@ function getIpcRenderer() {
 }
 
 /**
+ * @returns {{invoke: (channel: string, ...args: unknown[]) => Promise<unknown>}|null}
+ */
+function getAppBridge() {
+    if (typeof window === 'undefined' || !window.appBridge || typeof window.appBridge.invoke !== 'function') {
+        return null;
+    }
+
+    return window.appBridge;
+}
+
+/**
+ * Invokes IPC channel via preload bridge or legacy ipcRenderer fallback.
+ *
+ * @param {string} channel
+ * @param {...unknown} args
+ * @returns {Promise<unknown>}
+ */
+async function invokeIpc(channel, ...args) {
+    const bridge = getAppBridge();
+    if (bridge) {
+        return bridge.invoke(channel, ...args);
+    }
+
+    const ipcRenderer = getIpcRenderer();
+    if (!ipcRenderer) {
+        throw new Error('IPC transport is unavailable');
+    }
+
+    return ipcRenderer.invoke(channel, ...args);
+}
+
+/**
  * @param {unknown} raw
  * @returns {{username: string, password: string, token: string, serverUrl: string, client: string}|null}
  */
@@ -124,13 +156,12 @@ async function saveAuthSession(session) {
     const rawPayload = JSON.stringify(payload);
     localStorage.setItem(AUTH_SESSION_STORAGE_KEY, rawPayload);
 
-    const ipcRenderer = getIpcRenderer();
-    if (!ipcRenderer) {
+    if (!getAppBridge() && !getIpcRenderer()) {
         return;
     }
 
     try {
-        await ipcRenderer.invoke('auth-session:write', rawPayload);
+        await invokeIpc('auth-session:write', rawPayload);
     } catch (error) {
         console.warn('Failed to write auth session via IPC:', error);
     }
@@ -142,13 +173,12 @@ async function saveAuthSession(session) {
 async function clearAuthSession() {
     clearLocalAuthStorage();
 
-    const ipcRenderer = getIpcRenderer();
-    if (!ipcRenderer) {
+    if (!getAppBridge() && !getIpcRenderer()) {
         return;
     }
 
     try {
-        await ipcRenderer.invoke('auth-session:clear');
+        await invokeIpc('auth-session:clear');
     } catch (error) {
         console.warn('Failed to clear auth session via IPC:', error);
     }
@@ -158,10 +188,9 @@ async function clearAuthSession() {
  * @returns {Promise<{username: string, password: string, token: string, serverUrl: string, client: string}|null>}
  */
 async function loadAuthSession() {
-    const ipcRenderer = getIpcRenderer();
-    if (ipcRenderer) {
+    if (getAppBridge() || getIpcRenderer()) {
         try {
-            const raw = await ipcRenderer.invoke('auth-session:read');
+            const raw = await invokeIpc('auth-session:read');
             const parsed = parseAndValidateRawAuthSession(raw);
             if (parsed) {
                 localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({

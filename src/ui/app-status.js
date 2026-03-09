@@ -8,8 +8,8 @@ function logger(logMessage) {
     if (!app.isPackaged) {
         console.log(logMessage);
     }
-    if (socket != null) {
-        sendCallSignal("log", logMessage)
+    if (window.socket != null && typeof window.sendCallSignal === 'function') {
+        window.sendCallSignal("log", logMessage);
     }
 }
 
@@ -19,10 +19,11 @@ function logger(logMessage) {
  * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, hasSender: boolean, streamTracks: number, peerState: string|null}}
  */
 function getMicStateSnapshot() {
-    const track = globalThis.micTrack || null;
-    const sender = globalThis.micSender || null;
-    const stream = globalThis.micStream || null;
-    const peer = globalThis.pc || null;
+    const runtimeState = window.AppRuntime?.state;
+    const track = runtimeState?.media?.micTrack || null;
+    const sender = runtimeState?.media?.micSender || null;
+    const stream = runtimeState?.media?.micStream || null;
+    const peer = runtimeState?.webrtc?.pc || null;
 
     return {
         hasTrack: Boolean(track),
@@ -98,6 +99,17 @@ function updateWebSocketStatus(state) {
 
     wsStatusIndicator.classList.toggle('connected', isConnected);
     wsStatusText.textContent = `WebSocket: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
+}
+
+window.logger = logger;
+window.logMicrophoneState = logMicrophoneState;
+window.updatePeerConnectionStatus = updatePeerConnectionStatus;
+window.updateWebSocketStatus = updateWebSocketStatus;
+
+const runtime = window.AppRuntime;
+if (runtime && typeof runtime.on === 'function') {
+    runtime.on('status:peer', updatePeerConnectionStatus);
+    runtime.on('status:ws', updateWebSocketStatus);
 }
 
 updatePeerConnectionStatus('disconnected');

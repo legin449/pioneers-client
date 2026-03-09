@@ -45,6 +45,18 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "asarUnpack": [
+      "build/modules/*.node"
+    ],
+    "extraResources": [
+      {
+        "from": "build/modules",
+        "to": "build/modules",
+        "filter": [
+          "*.node"
+        ]
+      }
+    ],
     "mac": {
       "target": [
         "dmg"

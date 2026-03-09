@@ -1,7 +1,25 @@
 const INCOMING_RING_LOOP_MS = 1700;
-var incomingRingContext = null;
-var incomingRingLoopTimeoutId = null;
-var incomingRingActive = false;
+const INCOMING_OFFER_TIMEOUT_MS = 30000;
+const incomingState = {
+    ringContext: null,
+    ringLoopTimeoutId: null,
+    ringActive: false,
+    offerTimeoutId: null
+};
+
+/**
+ * Clears pending incoming-offer timeout timer.
+ *
+ * @returns {void}
+ */
+function clearIncomingOfferTimeout() {
+    if (!incomingState.offerTimeoutId) {
+        return;
+    }
+
+    clearTimeout(incomingState.offerTimeoutId);
+    incomingState.offerTimeoutId = null;
+}
 
 /**
  * Plays one short incoming-call melody burst.
@@ -14,22 +32,22 @@ function playIncomingRingBurst() {
         return;
     }
 
-    if (!incomingRingContext || incomingRingContext.state === 'closed') {
-        incomingRingContext = new AudioCtx();
+    if (!incomingState.ringContext || incomingState.ringContext.state === 'closed') {
+        incomingState.ringContext = new AudioCtx();
     }
 
-    if (incomingRingContext.state === 'suspended') {
-        incomingRingContext.resume().catch(() => {});
+    if (incomingState.ringContext.state === 'suspended') {
+        incomingState.ringContext.resume().catch(() => {});
     }
 
     const melody = [659.25, 783.99, 987.77];
     const noteDuration = 0.14;
     const pauseDuration = 0.05;
-    let cursor = incomingRingContext.currentTime + 0.01;
+    let cursor = incomingState.ringContext.currentTime + 0.01;
 
     melody.forEach((frequency) => {
-        const oscillator = incomingRingContext.createOscillator();
-        const gainNode = incomingRingContext.createGain();
+        const oscillator = incomingState.ringContext.createOscillator();
+        const gainNode = incomingState.ringContext.createGain();
         oscillator.type = 'sine';
         oscillator.frequency.value = frequency;
 
@@ -38,7 +56,7 @@ function playIncomingRingBurst() {
         gainNode.gain.exponentialRampToValueAtTime(0.0001, cursor + noteDuration);
 
         oscillator.connect(gainNode);
-        gainNode.connect(incomingRingContext.destination);
+        gainNode.connect(incomingState.ringContext.destination);
 
         oscillator.start(cursor);
         oscillator.stop(cursor + noteDuration);
@@ -52,17 +70,17 @@ function playIncomingRingBurst() {
  * @returns {void}
  */
 function startIncomingCallMelody() {
-    if (incomingRingActive) {
+    if (incomingState.ringActive) {
         return;
     }
 
-    incomingRingActive = true;
+    incomingState.ringActive = true;
     const scheduleLoop = () => {
-        if (!incomingRingActive) {
+        if (!incomingState.ringActive) {
             return;
         }
         playIncomingRingBurst();
-        incomingRingLoopTimeoutId = setTimeout(scheduleLoop, INCOMING_RING_LOOP_MS);
+        incomingState.ringLoopTimeoutId = setTimeout(scheduleLoop, INCOMING_RING_LOOP_MS);
     };
 
     scheduleLoop();
@@ -74,16 +92,16 @@ function startIncomingCallMelody() {
  * @returns {void}
  */
 function stopIncomingCallMelody() {
-    incomingRingActive = false;
-    if (incomingRingLoopTimeoutId) {
-        clearTimeout(incomingRingLoopTimeoutId);
-        incomingRingLoopTimeoutId = null;
+    incomingState.ringActive = false;
+    if (incomingState.ringLoopTimeoutId) {
+        clearTimeout(incomingState.ringLoopTimeoutId);
+        incomingState.ringLoopTimeoutId = null;
     }
 
-    if (incomingRingContext && incomingRingContext.state !== 'closed') {
-        incomingRingContext.close().catch(() => {});
+    if (incomingState.ringContext && incomingState.ringContext.state !== 'closed') {
+        incomingState.ringContext.close().catch(() => {});
     }
-    incomingRingContext = null;
+    incomingState.ringContext = null;
 }
 
 /**
@@ -92,10 +110,15 @@ function stopIncomingCallMelody() {
  * @returns {void}
  */
 function initIncomingCallUI() {
-    incomingCallContainer = document.getElementById('incoming-call-container');
-    incomingCallerName = document.getElementById('incoming-caller-name');
-    acceptCallButton = document.getElementById('accept-call');
-    rejectCallButton = document.getElementById('reject-call');
+    try {
+        incomingCallContainer = document.getElementById('incoming-call-container');
+        incomingCallerName = document.getElementById('incoming-caller-name');
+        acceptCallButton = document.getElementById('accept-call');
+        rejectCallButton = document.getElementById('reject-call');
+    } catch (error) {
+        console.error('Failed to init incoming call UI:', error);
+        return;
+    }
     
     if (acceptCallButton) {
         acceptCallButton.addEventListener('click', acceptIncomingCall);
@@ -117,18 +140,33 @@ function showIncomingCall(callerName, offer) {
     if (!incomingCallContainer || !incomingCallerName) {
         initIncomingCallUI();
     }
+
+    if (!incomingCallContainer || !incomingCallerName) {
+        console.error('Incoming call UI is not available');
+        if (typeof logger === 'function') {
+            logger({ scope: 'incoming', action: 'showIncomingCall', error: 'missing-dom-elements' });
+        }
+        return;
+    }
     
     incomingCallerName.textContent = callerName;
     pendingOffer = offer;
     incomingCallContainer.classList.remove('hidden');
     startIncomingCallMelody();
-    
-    // Автоматически скрыть через 30 секунд если не ответили
-    setTimeout(() => {
-        if (!incomingCallContainer.classList.contains('hidden')) {
+
+    clearIncomingOfferTimeout();
+    const scheduledOffer = offer;
+    // Автоматически скрыть через 30 секунд если не ответили.
+    incomingState.offerTimeoutId = setTimeout(() => {
+        incomingState.offerTimeoutId = null;
+        if (
+            pendingOffer === scheduledOffer &&
+            incomingCallContainer &&
+            !incomingCallContainer.classList.contains('hidden')
+        ) {
             rejectIncomingCall();
         }
-    }, 30000);
+    }, INCOMING_OFFER_TIMEOUT_MS);
 }
 
 /**
@@ -137,8 +175,11 @@ function showIncomingCall(callerName, offer) {
  * @returns {Promise<void>}
  */
 async function acceptIncomingCall() {
+    clearIncomingOfferTimeout();
     stopIncomingCallMelody();
-    incomingCallContainer.classList.add('hidden');
+    if (incomingCallContainer) {
+        incomingCallContainer.classList.add('hidden');
+    }
     activeCall = true;
     setVideoPanelVisible(true);
     ensureLocalCameraTile();
@@ -150,8 +191,10 @@ async function acceptIncomingCall() {
     syncLocalAvatarTile();
     
     // Обрабатываем сохраненный offer
-    if (pendingOffer) {
+    if (pendingOffer && pendingOffer.caller && pendingOffer.data) {
         handleIncomingOffer(pendingOffer.caller, pendingOffer.data);
+    } else if (pendingOffer) {
+        console.warn('Pending offer has invalid structure:', pendingOffer);
     }
     
     pendingOffer = null;
@@ -163,8 +206,11 @@ async function acceptIncomingCall() {
  * @returns {void}
  */
 function rejectIncomingCall() {
+    clearIncomingOfferTimeout();
     stopIncomingCallMelody();
-    incomingCallContainer.classList.add('hidden');
+    if (incomingCallContainer) {
+        incomingCallContainer.classList.add('hidden');
+    }
     
     // Если был offer, можно отправить сигнал об отклонении
     if (pendingOffer) {
@@ -197,9 +243,20 @@ function hasActiveCall() {
  * @returns {void}
  */
 function handleIncomingOffer(caller, offerData) {
+    if (!caller || !offerData) {
+        console.warn('Skip incoming offer: missing caller or offer data', { caller, offerData });
+        return;
+    }
+
     if (hasActiveCall()) {
-        // Если есть активный звонок, принимаем offer без вопросов
-        logger("Активный звонок обнаружен, принимаем offer автоматически");
+        if (Callee && caller !== Callee) {
+            logger(`Incoming offer from ${caller} rejected: active call with ${Callee}`);
+            sendCallSignal('reject', { reason: 'busy' }, caller);
+            return;
+        }
+
+        // Если есть активный звонок, принимаем offer от текущего собеседника.
+        logger("Активный звонок обнаружен, принимаем offer текущего собеседника автоматически");
         processOffer(caller, offerData);
     } else {
         // Если нет активного звонка, показываем плашку
@@ -220,7 +277,15 @@ function handleIncomingOffer(caller, offerData) {
  */
 async function processOffer(caller, offerData) {
     if (!pc) {
-        pc = new RTCPeerConnection(turn_config);
+        try {
+            pc = new RTCPeerConnection(turn_config);
+        } catch (error) {
+            console.error('Failed to create RTCPeerConnection for incoming offer:', error);
+            if (typeof logger === 'function') {
+                logger({ scope: 'webrtc', action: 'create-peer-for-incoming-offer', error: String(error) });
+            }
+            return;
+        }
         updatePeerConnectionStatus(pc.connectionState);
         initListenersPeerConn();
     }
@@ -228,7 +293,8 @@ async function processOffer(caller, offerData) {
     Callee = caller;
     ensureLocalCameraTile();
     try {
-        await ensureMicTrack(!micTrack.enabled);
+        const shouldEnableMic = !(micTrack && micTrack.enabled);
+        await ensureMicTrack(shouldEnableMic);
     } catch (error) {
         console.error("Microphone access failed:", error);
     }

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, desktopCapturer, session, ipcMain, systemPreferences} = require('electron');
 const { initMain } = require('electron-audio-loopback');
 const path = require('node:path');
+const fsSync = require('node:fs');
 const fs = require('node:fs/promises');
 const packageJson = require('../package.json');
 
@@ -24,8 +25,8 @@ app.whenReady().then(async () => {
 
 function buildWindowWebPreferences() {
   return {
-    contextIsolation: false,
-    nodeIntegration: true,
+    contextIsolation: true,
+    nodeIntegration: false,
     preload: path.join(__dirname, 'preload.js'),
     hardwareAcceleration: true,
   };
@@ -76,9 +77,88 @@ ipcMain.handle('get-app-author', () => packageJson.author?.name || 'unknown');
 ipcMain.handle('app-meta:get', () => ({ isPackaged: app.isPackaged }));
 
 const AUTH_SESSION_FILE_NAME = 'auth-session.json';
+const AUDIO_ROUTER_MODULE_RELATIVE_PATH = path.join('build', 'modules', 'audio_router_rs.node');
+const AUDIO_ROUTER_MODULE_CANDIDATES = [
+  path.resolve(__dirname, '..', AUDIO_ROUTER_MODULE_RELATIVE_PATH)
+];
+
+if (process.resourcesPath) {
+  AUDIO_ROUTER_MODULE_CANDIDATES.push(
+    path.join(process.resourcesPath, 'app.asar.unpacked', AUDIO_ROUTER_MODULE_RELATIVE_PATH)
+  );
+  AUDIO_ROUTER_MODULE_CANDIDATES.push(
+    path.join(process.resourcesPath, AUDIO_ROUTER_MODULE_RELATIVE_PATH)
+  );
+  AUDIO_ROUTER_MODULE_CANDIDATES.push(
+    path.join(process.resourcesPath, 'build', 'modules', 'audio_router_rs.node')
+  );
+  AUDIO_ROUTER_MODULE_CANDIDATES.push(
+    path.join(process.resourcesPath, 'modules', 'audio_router_rs.node')
+  );
+  AUDIO_ROUTER_MODULE_CANDIDATES.push(
+    path.join(process.resourcesPath, 'audio_router_rs.node')
+  );
+}
+
+let audioRouterModulePath = null;
+let audioRouterModule = null;
 
 function getAuthSessionFilePath() {
   return path.join(app.getPath('userData'), AUTH_SESSION_FILE_NAME);
+}
+
+function resolveAudioRouterModulePath() {
+  if (audioRouterModulePath && fsSync.existsSync(audioRouterModulePath)) {
+    return audioRouterModulePath;
+  }
+
+  const foundPath = AUDIO_ROUTER_MODULE_CANDIDATES.find((candidatePath) => fsSync.existsSync(candidatePath));
+  if (!foundPath) {
+    throw new Error(`audio_router_rs.node not found. Checked: ${AUDIO_ROUTER_MODULE_CANDIDATES.join(', ')}`);
+  }
+
+  audioRouterModulePath = foundPath;
+  return audioRouterModulePath;
+}
+
+function loadAudioRouterModule() {
+  if (audioRouterModule) {
+    return audioRouterModule;
+  }
+
+  audioRouterModule = require(resolveAudioRouterModulePath());
+  return audioRouterModule;
+}
+
+function unloadAudioRouterModule() {
+  const modulePath = audioRouterModulePath;
+  audioRouterModule = null;
+
+  if (!modulePath) {
+    return;
+  }
+
+  try {
+    delete require.cache[require.resolve(modulePath)];
+  } catch (_) {
+    // Nothing to unload from cache.
+  }
+}
+
+function normalizeAudioRouterStartOptions(rawOptions) {
+  const options = rawOptions && typeof rawOptions === 'object' ? rawOptions : {};
+  const virtualSinkName = typeof options.virtualSinkName === 'string' ? options.virtualSinkName.trim() : '';
+  const virtualMicName = typeof options.virtualMicName === 'string' ? options.virtualMicName.trim() : '';
+
+  if (!virtualSinkName) {
+    throw new Error('audio-router:start requires virtualSinkName');
+  }
+
+  if (!virtualMicName) {
+    throw new Error('audio-router:start requires virtualMicName');
+  }
+
+  return { virtualSinkName, virtualMicName };
 }
 
 ipcMain.handle('auth-session:write', async (_, rawPayload) => {
@@ -109,6 +189,65 @@ ipcMain.handle('auth-session:clear', async () => {
     }
   }
   return true;
+});
+
+ipcMain.handle('audio-router:start', (_event, rawOptions) => {
+  const { virtualSinkName, virtualMicName } = normalizeAudioRouterStartOptions(rawOptions);
+  const nativeModule = loadAudioRouterModule();
+
+  if (typeof nativeModule.startRouter !== 'function') {
+    throw new Error('audio_router_rs.node does not export startRouter');
+  }
+
+  if (typeof nativeModule.isRouterRunning === 'function' && nativeModule.isRouterRunning()) {
+    return true;
+  }
+
+  try {
+    nativeModule.startRouter({
+      virtualSinkName,
+      virtualMicName
+    });
+    return true;
+  } catch (error) {
+    const message = error && error.message ? error.message : String(error);
+    if (/already running/i.test(message)) {
+      return true;
+    }
+    throw error;
+  }
+});
+
+ipcMain.handle('audio-router:stop', () => {
+  let nativeModule = audioRouterModule;
+  if (!nativeModule) {
+    try {
+      nativeModule = loadAudioRouterModule();
+    } catch (_) {
+      return true;
+    }
+  }
+
+  try {
+    if (typeof nativeModule.stopRouter !== 'function') {
+      throw new Error('audio_router_rs.node does not export stopRouter');
+    }
+
+    if (typeof nativeModule.isRouterRunning === 'function' && !nativeModule.isRouterRunning()) {
+      return true;
+    }
+
+    nativeModule.stopRouter();
+    return true;
+  } catch (error) {
+    const message = error && error.message ? error.message : String(error);
+    if (/not running/i.test(message)) {
+      return true;
+    }
+    throw error;
+  } finally {
+    unloadAudioRouterModule();
+  }
 });
 
 initMain()

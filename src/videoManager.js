@@ -1,3 +1,7 @@
+function isSelfPreviewStream(streamId) {
+    return streamId === 'cameraVideo' || streamId === 'displayVideo';
+}
+
 /**
  * Manages video stream tiles and layout modes in the call panel.
  */
@@ -81,6 +85,10 @@ class VideoStreamManager {
 
         if (options.muted) videoElement.muted = true;
         if (options.controls) videoElement.controls = true;
+        if (isSelfPreviewStream(streamId)) {
+            videoElement.volume = 0;
+            videoElement.muted = true;
+        }
         if (typeof quickMuteSnapshot !== 'undefined' && quickMuteSnapshot) {
             if (typeof registerQuickMuteVideoState === 'function') {
                 registerQuickMuteVideoState(streamId, videoElement);
@@ -136,6 +144,11 @@ class VideoStreamManager {
         event.preventDefault();
         event.stopPropagation();
         const videoElement = event.currentTarget;
+        const tile = videoElement ? videoElement.closest('.video-tile') : null;
+        const streamId = tile && tile.dataset ? tile.dataset.streamId : '';
+        if (isSelfPreviewStream(streamId)) {
+            return;
+        }
         this.openVolumeMenu(videoElement, event.clientX, event.clientY);
     }
 

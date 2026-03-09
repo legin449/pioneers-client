@@ -80,11 +80,10 @@ npm run dist:appimage
 ## Ограничения
 - Renderer пока на shared globals, без централизованного store.
 - Чат работает как демо-режим (in-memory).
-- В main process включены `nodeIntegration: true` и `contextIsolation: false`.
 - Нет автотестов и линтера (скрипт `lint` заглушка).
 
 ## Рекомендации для production
-- Перейти на `contextIsolation: true`, `nodeIntegration: false`, безопасный preload API.
+- Проверить и зафиксировать текущий безопасный режим Electron (`contextIsolation: true`, `nodeIntegration: false`, `preload` API only).
 - Использовать только `https://` и `wss://`.
 - Вынести shared state в явный store/event bus.
 - Добавить lint/format/test pipeline.

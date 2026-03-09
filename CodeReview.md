@@ -10,83 +10,45 @@
 
 ## Findings
 
-### P0-1: Во время активного звонка автоматически принимается offer от любого пользователя
+### P1-1: Нет полной защиты от glare при обработке входящего offer
 Где:
-- `src/incoming.js:224`
-- `src/incoming.js:227`
-- `src/incoming.js:260`
-
-Как есть:
-- При `hasActiveCall() === true` любой входящий `offer` сразу уходит в `processOffer(caller, offerData)`.
-- Внутри `processOffer` выполняется `Callee = caller`, то есть текущий собеседник перезаписывается.
-
-Как должно быть:
-- Если звонок уже активен и `caller !== Callee`, нужно отправить `reject/busy` и игнорировать offer.
-- Автообработка offer допустима только для текущего `Callee` (renegotiation того же peer).
-
-Почему:
-- Иначе возможно «перехватывание» активной сессии третьим пользователем.
-- Это ломает инвариант «один активный peer на звонок».
-
-### P0-2: При восстановлении WebSocket возможна двойная отправка offer
-Где:
-- `src/websocket.js:381`
-- `src/websocket.js:385`
-- `src/webrtc.js:467`
-
-Как есть:
-- В `ws.onopen` при `activeCall` вызывается `createOffer()`.
-- Затем в том же `onopen` вызывается `handleWebSocketReconnected(...)`, который тоже запускает re-offer через `attemptWebRtcReconnect(...)`.
-
-Как должно быть:
-- Оставить один источник re-offer (лучше `handleWebSocketReconnected`).
-- Добавить дедупликацию/lock на период pending renegotiation.
-
-Почему:
-- Два offer подряд повышают вероятность `InvalidStateError`, glare и рассинхронизации signaling state.
-
-### P1-1: Вызов `createOffer()` в `ws.onopen` без обработки Promise
-Где:
-- `src/websocket.js:382`
-
-Как есть:
-- `createOffer()` вызывается без `await` и без `.catch(...)`.
-
-Как должно быть:
-- `createOffer().catch(...)` или `await` внутри `async`-обработчика.
-
-Почему:
-- Ошибки negotiation теряются как unhandled rejection, ухудшается наблюдаемость и стабильность.
-
-### P1-2: Нет защиты от glare при обработке входящего offer
-Где:
-- `src/webrtc.js:321`
 - `src/webrtc.js:323`
+- `src/webrtc.js:327`
 
 Как есть:
-- Код сразу делает `setRemoteDescription(offer)` без проверки `pc.signalingState`.
+- Код сразу вызывает `setRemoteDescription(offer)` и формирует `answer`.
+- Нет pattern `perfect negotiation` (`makingOffer`, `isPolite`, `ignoreOffer`, rollback).
 
 Как должно быть:
-- Реализовать pattern perfect negotiation (`makingOffer`, `isPolite`, `ignoreOffer`, rollback при необходимости).
+- Добавить `perfect negotiation` flow и проверки `pc.signalingState` перед применением offer.
+- Обрабатывать коллизии renegotiation через rollback/ignore, в зависимости от роли peer.
 
 Почему:
-- При пересекающихся renegotiation с обеих сторон возможны ошибки состояния и «зависшие» звонки.
+- Иначе при одновременной renegotiation возможны ошибки состояния и зависание звонка.
 
-### P2-1: Таймер авто-отклонения входящего звонка не привязан к конкретному offer
+### P1-2: Есть окно гонки при активном звонке, если `Callee` еще не зафиксирован
 Где:
-- `src/incoming.js:140`
+- `src/incoming.js:249`
+- `src/incoming.js:250`
+- `src/incoming.js:291`
 
 Как есть:
-- `setTimeout(..., 30000)` создается каждый раз, но его id не хранится и не отменяется при новом входящем offer.
+- Busy-защита срабатывает только при `Callee && caller !== Callee`.
+- Если `activeCall === true`, но `Callee` еще пустой, входящий `offer` может уйти в `processOffer(...)`, где `Callee` перезапишется.
 
 Как должно быть:
-- Хранить `incomingOfferTimeoutId`, сбрасывать перед созданием нового таймера.
-- Привязывать таймер к `pendingOffer` (id/timestamp), чтобы старый таймер не влиял на новый offer.
+- При `hasActiveCall() === true` и неизвестном `Callee` отклонять внешние `offer` как `busy` до завершения инициализации текущей сессии.
+- Либо фиксировать `Callee` раньше в call-flow и не допускать состояния `activeCall=true && !Callee`.
 
 Почему:
-- При серии входящих offer возможны гонки и недетерминированные отклонения.
+- Это редкий, но реальный race, который может нарушить инвариант «один активный peer».
+
+## Закрыто с прошлого ревью
+- Исправлен сценарий auto-accept offer от третьего пользователя при активном звонке (`busy` reject для `caller !== Callee`): `src/incoming.js:250-253`.
+- Убрана двойная отправка `offer` при `WebSocket onopen`; восстановление перенесено в единый flow `handleWebSocketReconnected`: `src/websocket.js:382-385`, `src/webrtc.js:451-475`.
+- Закрыт unhandled promise в negotiation: `createOffer().catch(...)` в `src/webrtc.js:376-378`.
+- Таймер входящего вызова теперь хранится/сбрасывается и привязан к конкретному `pendingOffer`: `src/incoming.js:5`, `src/incoming.js:154-166`.
 
 ## Итог
-- Критично исправить `P0-1` и `P0-2` перед релизом.
-- После этого закрыть `P1` блок для устойчивости reconnect/renegotiation.
-- `P2-1` снижает риск UI/сигнальных гонок и улучшает предсказуемость UX.
+- Критичных (`P0`) проблем в ревью-области не обнаружено.
+- Перед релизом желательно закрыть `P1-1` (glare) и `P1-2` (race при незаданном `Callee`).

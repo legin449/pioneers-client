@@ -10,21 +10,13 @@
 - В `media/call-controls.js` выделен общий синхронизатор UI-состояний кнопок.
 - В `webrtc.js` сокращены повторы в управлении reconnect-таймерами.
 - Для WebSocket уже реализован heartbeat + backoff reconnect + ручной reconnect fallback.
+- Electron переведен на безопасную конфигурацию `contextIsolation: true` + `nodeIntegration: false` (`src/index.js`).
+- Базовый серверный URL по умолчанию переведен на `https://`, для `http://` оставлен только localhost (`src/config/server-config.js`).
+- Закрыты прошлые P0-проблемы из `CodeReview.md` (busy-reject третьего peer и двойной `offer` при WS reconnect).
 
 ## 2. Актуальные риски
 ### P0
-1. Безопасность Electron:
-- `contextIsolation: false`
-- `nodeIntegration: true`
-
-2. Нешифрованный транспорт по умолчанию:
-- базовый адрес в проекте сейчас `http://...` / `ws://...`.
-
-3. Конкурирующая renegotiation логика при восстановлении WebSocket.
-- Возможна двойная отправка `offer` при reconnect (см. `CodeReview.md`).
-
-4. Во время активного звонка может быть автоматически обработан `offer` от другого пользователя.
-- Нарушает инвариант единственного активного peer (см. `CodeReview.md`).
+1. Критичных открытых рисков (`P0`) по текущему обзору не зафиксировано.
 
 ### P1
 1. Shared global scope в renderer.
@@ -36,7 +28,10 @@
 3. Нет полной защиты от WebRTC glare.
 - Отсутствует реализация perfect negotiation.
 
-4. Чат пока демо.
+4. Осталось окно гонки при `activeCall === true && !Callee`.
+- В этот момент возможна обработка входящего `offer` до фиксации текущего собеседника (см. `CodeReview.md`).
+
+5. Чат пока демо.
 - Сообщения и история не синхронизируются с сервером.
 
 ### P2
@@ -49,17 +44,14 @@
 
 ## 3. Рекомендуемый порядок работ
 ### Этап 1: Безопасность и стабильность
-1. Перевести Electron на безопасную конфигурацию (`contextIsolation: true`, `nodeIntegration: false`).
-2. Перейти на `https/wss` окружения и валидацию URL на уровне конфигурации.
-3. Убрать дублирующую отправку `offer` при reconnect и зафиксировать единый flow восстановления.
-4. Запретить авто-обработку `offer` от третьего пользователя во время активного звонка.
-5. Ввести централизованный обработчик ошибок UI/transport.
+1. Реализовать `perfect negotiation` для защиты от glare.
+2. Закрыть race в `incoming.js` для состояния `activeCall === true && !Callee`.
+3. Ввести централизованный обработчик ошибок UI/transport.
 
 ### Этап 2: Управляемость кода
 1. Вынести runtime-state в единый store/event bus.
 2. Унифицировать async-стиль на `async/await`.
-3. Реализовать perfect negotiation для WebRTC.
-4. Добавить lint + formatter + базовые unit/integration тесты.
+3. Добавить lint + formatter + базовые unit/integration тесты.
 
 ### Этап 3: Продуктовые улучшения
 1. Реализовать настоящий backend-чат (history/send/read states).

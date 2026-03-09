@@ -113,14 +113,16 @@ function beginOutgoingCallAttempt() {
  * Tries to restore peer connection with ICE restart and re-offer.
  *
  * @param {string} reason - Diagnostic reconnect reason.
+ * @param {{forceOffer?: boolean}} [options] - Reconnect options.
  * @returns {Promise<void>}
  */
-async function attemptWebRtcReconnect(reason) {
+async function attemptWebRtcReconnect(reason, options = {}) {
     if (!pc || !Callee) {
         return;
     }
 
-    if (pc.connectionState === 'connected') {
+    const forceOffer = Boolean(options.forceOffer);
+    if (pc.connectionState === 'connected' && !forceOffer) {
         return;
     }
 
@@ -130,7 +132,7 @@ async function attemptWebRtcReconnect(reason) {
     }
 
     webrtcReconnectAttempts += 1;
-    logger(`Attempting WebRTC reconnect #${webrtcReconnectAttempts} due to ${reason}`);
+    logger(`Attempting WebRTC reconnect #${webrtcReconnectAttempts} due to ${reason}${forceOffer ? ' (forced offer)' : ''}`);
 
     try {
         if (typeof pc.restartIce === 'function') {
@@ -463,7 +465,10 @@ function handleWebSocketReconnected(context = {}) {
     }
 
     // Try immediate re-offer after websocket recovery to restore signaling-driven WebRTC state.
-    attemptWebRtcReconnect('websocket-reconnected');
+    const shouldForceOffer = wasWebSocketBlink && state === 'connected';
+    attemptWebRtcReconnect('websocket-reconnected', {
+        forceOffer: shouldForceOffer
+    });
 
     if (state !== 'connected') {
         scheduleWebRtcReconnect('websocket-reconnected');

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, desktopCapturer, session, ipcMain} = require('electron');
+const { app, BrowserWindow, desktopCapturer, session, ipcMain, systemPreferences} = require('electron');
 const { initMain } = require('electron-audio-loopback');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -13,6 +13,14 @@ const WINDOW_BOUNDS = {
   minWidth: 800,
   minHeight: 600,
 };
+
+app.whenReady().then(async () => {
+  if (process.platform === 'darwin') {
+    await systemPreferences.askForMediaAccess('microphone');
+    await systemPreferences.askForMediaAccess('camera');
+  }
+});
+
 
 function buildWindowWebPreferences() {
   return {
@@ -124,7 +132,7 @@ const createMainWindow = () => {
     // will not be invoked.
   }, { useSystemPicker })
   session.defaultSession.setDevicePermissionHandler((details) => {
-  if (details.deviceType === 'camera') {
+  if (details.deviceType === 'camera' || details.deviceType === 'microphone') {
     // Return true to grant permission automatically, 
     // or false to deny, or implement custom logic/prompt.
     return true; 

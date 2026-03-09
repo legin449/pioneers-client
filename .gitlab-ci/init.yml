@@ -23,7 +23,8 @@ init_vars:
       ARCHLINUX_PKG_NAME="$PKG_NAME-$PKGVER.pkg.tar.zst"
       APPIMAGE_NAME="$PACKAGE_BASENAME.AppImage"
       echo "ARCHLINUX_PKG_NAME=${ARCHLINUX_PKG_NAME}" > build.env
-      echo "PACKAGE_BASENAME=${PKG_NAME}" >> build.env
+      echo "PKG_NAME=${PKG_NAME}" >> build.env
+      echo "PACKAGE_BASENAME=${PACKAGE_BASENAME}" >> build.env
       echo "VERSION=${VERSION}" >> build.env
       echo "WIN_NAME=${WIN_NAME}" >> build.env
       echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env

@@ -2,9 +2,7 @@ publish_appimage:
   stage: publish
   image: curlimages/curl:latest
   rules:
-    - if: '$CI_COMMIT_TAG'
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - when: never
+    - when: on_success
   needs:
     - job: init_vars
       artifacts: true
@@ -22,7 +20,9 @@ publish_archlinux:
   stage: publish
   image: archlinux
   rules:
-    - when: on_success
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - when: never
   needs:
     - job: init_vars
       artifacts: true

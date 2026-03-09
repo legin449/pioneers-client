@@ -42,7 +42,9 @@ function updateCameraButtonState() {
  */
 function updateStreamButtonState() {
     const sharing = videoManager.streams.has("displayVideo");
+    const isPending = Boolean(isScreenShareStartPending && !sharing);
     streamButton.classList.toggle('is-active', sharing);
+    streamButton.disabled = isPending;
 
     const icon = streamButton.querySelector('.btn-icon');
     if (icon) {
@@ -50,7 +52,81 @@ function updateStreamButtonState() {
             ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/><rect x="8" y="8" width="8" height="8" fill="currentColor"/></svg>'
             : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/><rect x="8" y="8" width="8" height="8" fill="currentColor" fill-opacity="0.3"/></svg>';
     }
-    streamButton.title = sharing ? 'Stop screen share' : 'Start screen share';
+    if (sharing) {
+        streamButton.title = 'Stop screen share';
+        return;
+    }
+
+    streamButton.title = isPending
+        ? 'Waiting for screen share to appear...'
+        : 'Start screen share';
+}
+
+const SCREEN_SHARE_START_UNLOCK_TIMEOUT_MS = 5000;
+var isScreenShareStartPending = false;
+var screenShareStartUnlockTimeoutId = null;
+var screenShareStartAttemptId = 0;
+
+function clearScreenShareStartUnlockTimer() {
+    if (!screenShareStartUnlockTimeoutId) {
+        return;
+    }
+
+    clearTimeout(screenShareStartUnlockTimeoutId);
+    screenShareStartUnlockTimeoutId = null;
+}
+
+/**
+ * Marks screen share start operation as pending and auto-unlocks button after timeout.
+ *
+ * @returns {number} Current start attempt id.
+ */
+function beginScreenShareStartPending() {
+    screenShareStartAttemptId += 1;
+    const attemptId = screenShareStartAttemptId;
+
+    isScreenShareStartPending = true;
+    clearScreenShareStartUnlockTimer();
+    screenShareStartUnlockTimeoutId = setTimeout(() => {
+        if (attemptId !== screenShareStartAttemptId || videoManager.streams.has("displayVideo")) {
+            return;
+        }
+
+        isScreenShareStartPending = false;
+        updateStreamButtonState();
+    }, SCREEN_SHARE_START_UNLOCK_TIMEOUT_MS);
+
+    updateStreamButtonState();
+    return attemptId;
+}
+
+/**
+ * Checks whether provided id matches current screen share start attempt.
+ *
+ * @param {number} attemptId
+ * @returns {boolean}
+ */
+function isCurrentScreenShareStartAttempt(attemptId) {
+    return attemptId === screenShareStartAttemptId;
+}
+
+/**
+ * Clears pending state for screen share start operation.
+ *
+ * @param {number} [attemptId]
+ * @returns {void}
+ */
+function finishScreenShareStartPending(attemptId) {
+    if (
+        typeof attemptId === 'number' &&
+        attemptId !== screenShareStartAttemptId
+    ) {
+        return;
+    }
+
+    isScreenShareStartPending = false;
+    clearScreenShareStartUnlockTimer();
+    updateStreamButtonState();
 }
 
 /**

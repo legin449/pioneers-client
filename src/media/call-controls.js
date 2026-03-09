@@ -1,13 +1,35 @@
 /**
  * Starts screen sharing and publishes display stream into the current peer session.
  *
+ * @param {number} [startAttemptId] - Screen share start attempt identifier.
  * @returns {Promise<boolean>}
  */
-async function startScreenShare() {
+async function startScreenShare(startAttemptId) {
     const settings = getScreenShareSettings();
 
     try {
         const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
+
+        if (
+            typeof startAttemptId === 'number' &&
+            !isCurrentScreenShareStartAttempt(startAttemptId)
+        ) {
+            nextDisplayStream.getTracks().forEach((track) => {
+                if (track.readyState === 'live') {
+                    track.stop();
+                }
+            });
+            return false;
+        }
+
+        if (videoManager.streams.has("displayVideo")) {
+            nextDisplayStream.getTracks().forEach((track) => {
+                if (track.readyState === 'live') {
+                    track.stop();
+                }
+            });
+            return true;
+        }
 
         displayStream = nextDisplayStream;
         videoManager.addStream(displayStream, "displayVideo");
@@ -39,6 +61,8 @@ async function startScreenShare() {
  * @returns {void}
  */
 function stopScreenShare() {
+    finishScreenShareStartPending();
+
     if (!displayStream && !videoManager.streams.has("displayVideo")) {
         return;
     }
@@ -590,7 +614,12 @@ streamButton.addEventListener('click', async () => {
     if (videoManager.streams.has("displayVideo")) {
         stopScreenShare();
     } else {
-        await startScreenShare();
+        const startAttemptId = beginScreenShareStartPending();
+        const didStart = await startScreenShare(startAttemptId);
+
+        if (didStart || isCurrentScreenShareStartAttempt(startAttemptId)) {
+            finishScreenShareStartPending(startAttemptId);
+        }
     }
 });
 
@@ -624,6 +653,7 @@ endCall.addEventListener("click", () => {
  * @returns {Promise<void>}
  */
 async function emptyStreams() {
+    finishScreenShareStartPending();
     videoManager.removeAllStreams();
     displaySender = null;
     displayStream = null;

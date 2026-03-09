@@ -1,39 +1,26 @@
-var socket
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
 const WS_AUTO_RECONNECT_TIMEOUT_MS = 30000;
 const WS_PING_CHECK_INTERVAL_MS = 5000;
 const WS_HEARTBEAT_TIMEOUT_MS = 15000;
 const WS_CONNECTING_STALE_TIMEOUT_MS = 10000;
-var wsReconnectTimeoutId = null;
-var wsReconnectAttempts = 0;
-var wsShouldReconnect = false;
-var wsReconnectStartedAt = null;
-var wsManualReconnectRequired = false;
-var wsReconnectButtonBound = false;
-var wsPingCheckIntervalId = null;
-var wsConnectingSince = null;
-var wsLastHeartbeatAt = null;
-var wsLastPingSentAt = null;
-var wsDisconnectedDuringCall = false;
-var Caller
-var Callee
-var displaySender
-var displayStream
-var cameraSender
-var cameraStream
-var micSender
-var micStream
-var cameraTrack
-var micTrack
-var quickMuteSnapshot
-
-var activeCall = false;
-var incomingCallContainer = null;
-var incomingCallerName = null;
-var acceptCallButton = null;
-var rejectCallButton = null;
-var pendingOffer = null;
+if (typeof wsReconnectTimeoutId === 'undefined') wsReconnectTimeoutId = null;
+if (typeof wsReconnectAttempts === 'undefined') wsReconnectAttempts = 0;
+if (typeof wsShouldReconnect === 'undefined') wsShouldReconnect = false;
+if (typeof wsReconnectStartedAt === 'undefined') wsReconnectStartedAt = null;
+if (typeof wsManualReconnectRequired === 'undefined') wsManualReconnectRequired = false;
+if (typeof wsReconnectButtonBound === 'undefined') wsReconnectButtonBound = false;
+if (typeof wsPingCheckIntervalId === 'undefined') wsPingCheckIntervalId = null;
+if (typeof wsConnectingSince === 'undefined') wsConnectingSince = null;
+if (typeof wsLastHeartbeatAt === 'undefined') wsLastHeartbeatAt = null;
+if (typeof wsLastPingSentAt === 'undefined') wsLastPingSentAt = null;
+if (typeof wsDisconnectedDuringCall === 'undefined') wsDisconnectedDuringCall = false;
+if (typeof activeCall === 'undefined') activeCall = false;
+if (typeof incomingCallContainer === 'undefined') incomingCallContainer = null;
+if (typeof incomingCallerName === 'undefined') incomingCallerName = null;
+if (typeof acceptCallButton === 'undefined') acceptCallButton = null;
+if (typeof rejectCallButton === 'undefined') rejectCallButton = null;
+if (typeof pendingOffer === 'undefined') pendingOffer = null;
 
 /**
  * Registers current user in signaling backend after WebSocket connection opens.

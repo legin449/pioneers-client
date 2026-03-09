@@ -1,15 +1,17 @@
-var pc
 const videoManager = new VideoStreamManager('video-container');
 const OUTGOING_CALL_CONNECT_TIMEOUT_MS = 30000;
 const WEBRTC_RECONNECT_DELAY_MS = 2000;
 const WEBRTC_RECONNECT_TIMEOUT_MS = 30000;
-var outgoingCallTimeoutId = null;
-var webrtcReconnectTimeoutId = null;
-var webrtcReconnectWindowTimeoutId = null;
-var webrtcReconnectAttempts = 0;
-var isOutgoingCallAttempt = false;
-var isResettingCallSession = false;
-var turn_config
+const webrtcRuntimeState = {
+    outgoingCallTimeoutId: null,
+    reconnectTimeoutId: null,
+    reconnectWindowTimeoutId: null,
+    reconnectAttempts: 0,
+    isOutgoingCallAttempt: false,
+    isResettingCallSession: false
+};
+if (typeof pc === 'undefined') pc = null;
+if (typeof turn_config === 'undefined') turn_config = null;
 const remoteTrackEndBound = new WeakSet();
 const remoteStreamLifecycleBound = new WeakSet();
 
@@ -28,7 +30,7 @@ function clearTimer(timerId) {
  * @returns {void}
  */
 function clearOutgoingCallConnectTimeout() {
-    outgoingCallTimeoutId = clearTimer(outgoingCallTimeoutId);
+    webrtcRuntimeState.outgoingCallTimeoutId = clearTimer(webrtcRuntimeState.outgoingCallTimeoutId);
 }
 
 /**
@@ -37,7 +39,7 @@ function clearOutgoingCallConnectTimeout() {
  * @returns {void}
  */
 function clearWebRtcReconnectTimer() {
-    webrtcReconnectTimeoutId = clearTimer(webrtcReconnectTimeoutId);
+    webrtcRuntimeState.reconnectTimeoutId = clearTimer(webrtcRuntimeState.reconnectTimeoutId);
 }
 
 /**
@@ -46,14 +48,14 @@ function clearWebRtcReconnectTimer() {
  * @returns {void}
  */
 function clearWebRtcReconnectWindowTimeout() {
-    webrtcReconnectWindowTimeoutId = clearTimer(webrtcReconnectWindowTimeoutId);
+    webrtcRuntimeState.reconnectWindowTimeoutId = clearTimer(webrtcRuntimeState.reconnectWindowTimeoutId);
 }
 
 function resetWebRtcReconnectState() {
     clearWebRtcReconnectTimer();
     clearWebRtcReconnectWindowTimeout();
-    webrtcReconnectAttempts = 0;
-    isOutgoingCallAttempt = false;
+    webrtcRuntimeState.reconnectAttempts = 0;
+    webrtcRuntimeState.isOutgoingCallAttempt = false;
 }
 
 /**
@@ -63,13 +65,13 @@ function resetWebRtcReconnectState() {
  * @returns {void}
  */
 function startWebRtcReconnectWindow(reason) {
-    if (webrtcReconnectWindowTimeoutId) {
+    if (webrtcRuntimeState.reconnectWindowTimeoutId) {
         return;
     }
 
     logger(`WebRTC reconnect window started (${WEBRTC_RECONNECT_TIMEOUT_MS / 1000}s) due to ${reason}`);
-    webrtcReconnectWindowTimeoutId = setTimeout(() => {
-        webrtcReconnectWindowTimeoutId = null;
+    webrtcRuntimeState.reconnectWindowTimeoutId = setTimeout(() => {
+        webrtcRuntimeState.reconnectWindowTimeoutId = null;
         if (!pc || pc.connectionState === 'connected') {
             return;
         }
@@ -85,11 +87,11 @@ function startWebRtcReconnectWindow(reason) {
 function scheduleOutgoingCallConnectTimeout() {
     clearOutgoingCallConnectTimeout();
 
-    if (!pc || !isOutgoingCallAttempt) {
+    if (!pc || !webrtcRuntimeState.isOutgoingCallAttempt) {
         return;
     }
 
-    outgoingCallTimeoutId = setTimeout(() => {
+    webrtcRuntimeState.outgoingCallTimeoutId = setTimeout(() => {
         if (!pc || pc.connectionState === 'connected') {
             return;
         }
@@ -105,7 +107,7 @@ function scheduleOutgoingCallConnectTimeout() {
  * @returns {void}
  */
 function beginOutgoingCallAttempt() {
-    isOutgoingCallAttempt = true;
+    webrtcRuntimeState.isOutgoingCallAttempt = true;
     scheduleOutgoingCallConnectTimeout();
 }
 
@@ -131,8 +133,8 @@ async function attemptWebRtcReconnect(reason, options = {}) {
         return;
     }
 
-    webrtcReconnectAttempts += 1;
-    logger(`Attempting WebRTC reconnect #${webrtcReconnectAttempts} due to ${reason}${forceOffer ? ' (forced offer)' : ''}`);
+    webrtcRuntimeState.reconnectAttempts += 1;
+    logger(`Attempting WebRTC reconnect #${webrtcRuntimeState.reconnectAttempts} due to ${reason}${forceOffer ? ' (forced offer)' : ''}`);
 
     try {
         if (typeof pc.restartIce === 'function') {
@@ -146,7 +148,7 @@ async function attemptWebRtcReconnect(reason, options = {}) {
         console.error('WebRTC reconnect attempt failed:', error);
     }
 
-    if (pc && pc.connectionState !== 'connected' && webrtcReconnectWindowTimeoutId) {
+    if (pc && pc.connectionState !== 'connected' && webrtcRuntimeState.reconnectWindowTimeoutId) {
         scheduleWebRtcReconnect(reason);
     }
 }
@@ -158,14 +160,14 @@ async function attemptWebRtcReconnect(reason, options = {}) {
  * @returns {void}
  */
 function scheduleWebRtcReconnect(reason) {
-    if (!pc || webrtcReconnectTimeoutId) {
+    if (!pc || webrtcRuntimeState.reconnectTimeoutId) {
         return;
     }
 
     startWebRtcReconnectWindow(reason);
 
-    webrtcReconnectTimeoutId = setTimeout(async () => {
-        webrtcReconnectTimeoutId = null;
+    webrtcRuntimeState.reconnectTimeoutId = setTimeout(async () => {
+        webrtcRuntimeState.reconnectTimeoutId = null;
         await attemptWebRtcReconnect(reason);
     }, WEBRTC_RECONNECT_DELAY_MS);
 }
@@ -177,11 +179,11 @@ function scheduleWebRtcReconnect(reason) {
  * @returns {void}
  */
 function resetCallSession(reason = 'unknown') {
-    if (isResettingCallSession) {
+    if (webrtcRuntimeState.isResettingCallSession) {
         return;
     }
 
-    isResettingCallSession = true;
+    webrtcRuntimeState.isResettingCallSession = true;
     clearOutgoingCallConnectTimeout();
     resetWebRtcReconnectState();
 
@@ -232,7 +234,7 @@ function resetCallSession(reason = 'unknown') {
         pendingOffer = null;
         logger(`Call session reset: ${reason}`);
     } finally {
-        isResettingCallSession = false;
+        webrtcRuntimeState.isResettingCallSession = false;
     }
 }
 

@@ -19,10 +19,11 @@ function logger(logMessage) {
  * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, hasSender: boolean, streamTracks: number, peerState: string|null}}
  */
 function getMicStateSnapshot() {
-    const track = globalThis.micTrack || null;
-    const sender = globalThis.micSender || null;
-    const stream = globalThis.micStream || null;
-    const peer = globalThis.pc || null;
+    const runtimeState = window.AppRuntime?.state;
+    const track = runtimeState?.media?.micTrack || null;
+    const sender = runtimeState?.media?.micSender || null;
+    const stream = runtimeState?.media?.micStream || null;
+    const peer = runtimeState?.webrtc?.pc || null;
 
     return {
         hasTrack: Boolean(track),

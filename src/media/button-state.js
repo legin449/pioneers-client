@@ -42,7 +42,7 @@ function updateCameraButtonState() {
  */
 function updateStreamButtonState() {
     const sharing = videoManager.streams.has("displayVideo");
-    const isPending = Boolean(isScreenShareStartPending && !sharing);
+    const isPending = Boolean(screenShareUiState.isStartPending && !sharing);
     streamButton.classList.toggle('is-active', sharing);
     streamButton.disabled = isPending;
 
@@ -63,17 +63,19 @@ function updateStreamButtonState() {
 }
 
 const SCREEN_SHARE_START_UNLOCK_TIMEOUT_MS = 5000;
-var isScreenShareStartPending = false;
-var screenShareStartUnlockTimeoutId = null;
-var screenShareStartAttemptId = 0;
+const screenShareUiState = {
+    isStartPending: false,
+    startUnlockTimeoutId: null,
+    startAttemptId: 0
+};
 
 function clearScreenShareStartUnlockTimer() {
-    if (!screenShareStartUnlockTimeoutId) {
+    if (!screenShareUiState.startUnlockTimeoutId) {
         return;
     }
 
-    clearTimeout(screenShareStartUnlockTimeoutId);
-    screenShareStartUnlockTimeoutId = null;
+    clearTimeout(screenShareUiState.startUnlockTimeoutId);
+    screenShareUiState.startUnlockTimeoutId = null;
 }
 
 /**
@@ -82,17 +84,17 @@ function clearScreenShareStartUnlockTimer() {
  * @returns {number} Current start attempt id.
  */
 function beginScreenShareStartPending() {
-    screenShareStartAttemptId += 1;
-    const attemptId = screenShareStartAttemptId;
+    screenShareUiState.startAttemptId += 1;
+    const attemptId = screenShareUiState.startAttemptId;
 
-    isScreenShareStartPending = true;
+    screenShareUiState.isStartPending = true;
     clearScreenShareStartUnlockTimer();
-    screenShareStartUnlockTimeoutId = setTimeout(() => {
-        if (attemptId !== screenShareStartAttemptId || videoManager.streams.has("displayVideo")) {
+    screenShareUiState.startUnlockTimeoutId = setTimeout(() => {
+        if (attemptId !== screenShareUiState.startAttemptId || videoManager.streams.has("displayVideo")) {
             return;
         }
 
-        isScreenShareStartPending = false;
+        screenShareUiState.isStartPending = false;
         updateStreamButtonState();
     }, SCREEN_SHARE_START_UNLOCK_TIMEOUT_MS);
 
@@ -107,7 +109,7 @@ function beginScreenShareStartPending() {
  * @returns {boolean}
  */
 function isCurrentScreenShareStartAttempt(attemptId) {
-    return attemptId === screenShareStartAttemptId;
+    return attemptId === screenShareUiState.startAttemptId;
 }
 
 /**
@@ -119,12 +121,12 @@ function isCurrentScreenShareStartAttempt(attemptId) {
 function finishScreenShareStartPending(attemptId) {
     if (
         typeof attemptId === 'number' &&
-        attemptId !== screenShareStartAttemptId
+        attemptId !== screenShareUiState.startAttemptId
     ) {
         return;
     }
 
-    isScreenShareStartPending = false;
+    screenShareUiState.isStartPending = false;
     clearScreenShareStartUnlockTimer();
     updateStreamButtonState();
 }
@@ -175,8 +177,10 @@ const SCREEN_SHARE_RESOLUTION_PRESETS = [
 
 const SCREEN_SHARE_FPS_PRESETS = [30, 60, 90, 120];
 
-var selectedScreenShareResolutionId = '1080p';
-var selectedScreenShareFps = 60;
+const screenShareSettingsState = {
+    selectedResolutionId: '1080p',
+    selectedFps: 60
+};
 
 /**
  * Returns supported screen share resolution presets.
@@ -202,7 +206,7 @@ function getScreenShareFpsPresets() {
  * @returns {string}
  */
 function getSelectedScreenShareResolutionId() {
-    return selectedScreenShareResolutionId;
+    return screenShareSettingsState.selectedResolutionId;
 }
 
 /**
@@ -211,7 +215,7 @@ function getSelectedScreenShareResolutionId() {
  * @returns {number}
  */
 function getSelectedScreenShareFps() {
-    return selectedScreenShareFps;
+    return screenShareSettingsState.selectedFps;
 }
 
 /**
@@ -223,7 +227,7 @@ function getSelectedScreenShareFps() {
 function setSelectedScreenShareResolutionId(resolutionId) {
     const exists = SCREEN_SHARE_RESOLUTION_PRESETS.some((preset) => preset.id === resolutionId);
     if (exists) {
-        selectedScreenShareResolutionId = resolutionId;
+        screenShareSettingsState.selectedResolutionId = resolutionId;
     }
 }
 
@@ -236,7 +240,7 @@ function setSelectedScreenShareResolutionId(resolutionId) {
 function setSelectedScreenShareFps(fps) {
     const nextFps = Number(fps);
     if (SCREEN_SHARE_FPS_PRESETS.includes(nextFps)) {
-        selectedScreenShareFps = nextFps;
+        screenShareSettingsState.selectedFps = nextFps;
     }
 }
 
@@ -247,11 +251,11 @@ function setSelectedScreenShareFps(fps) {
  */
 function getScreenShareSettings() {
     const resolutionPreset = SCREEN_SHARE_RESOLUTION_PRESETS.find(
-        (preset) => preset.id === selectedScreenShareResolutionId
+        (preset) => preset.id === screenShareSettingsState.selectedResolutionId
     ) || SCREEN_SHARE_RESOLUTION_PRESETS[1];
 
-    const fps = SCREEN_SHARE_FPS_PRESETS.includes(selectedScreenShareFps)
-        ? selectedScreenShareFps
+    const fps = SCREEN_SHARE_FPS_PRESETS.includes(screenShareSettingsState.selectedFps)
+        ? screenShareSettingsState.selectedFps
         : 60;
 
     return {

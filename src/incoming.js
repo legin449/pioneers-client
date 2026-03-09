@@ -1,9 +1,11 @@
 const INCOMING_RING_LOOP_MS = 1700;
 const INCOMING_OFFER_TIMEOUT_MS = 30000;
-var incomingRingContext = null;
-var incomingRingLoopTimeoutId = null;
-var incomingRingActive = false;
-var incomingOfferTimeoutId = null;
+const incomingState = {
+    ringContext: null,
+    ringLoopTimeoutId: null,
+    ringActive: false,
+    offerTimeoutId: null
+};
 
 /**
  * Clears pending incoming-offer timeout timer.
@@ -11,12 +13,12 @@ var incomingOfferTimeoutId = null;
  * @returns {void}
  */
 function clearIncomingOfferTimeout() {
-    if (!incomingOfferTimeoutId) {
+    if (!incomingState.offerTimeoutId) {
         return;
     }
 
-    clearTimeout(incomingOfferTimeoutId);
-    incomingOfferTimeoutId = null;
+    clearTimeout(incomingState.offerTimeoutId);
+    incomingState.offerTimeoutId = null;
 }
 
 /**
@@ -30,22 +32,22 @@ function playIncomingRingBurst() {
         return;
     }
 
-    if (!incomingRingContext || incomingRingContext.state === 'closed') {
-        incomingRingContext = new AudioCtx();
+    if (!incomingState.ringContext || incomingState.ringContext.state === 'closed') {
+        incomingState.ringContext = new AudioCtx();
     }
 
-    if (incomingRingContext.state === 'suspended') {
-        incomingRingContext.resume().catch(() => {});
+    if (incomingState.ringContext.state === 'suspended') {
+        incomingState.ringContext.resume().catch(() => {});
     }
 
     const melody = [659.25, 783.99, 987.77];
     const noteDuration = 0.14;
     const pauseDuration = 0.05;
-    let cursor = incomingRingContext.currentTime + 0.01;
+    let cursor = incomingState.ringContext.currentTime + 0.01;
 
     melody.forEach((frequency) => {
-        const oscillator = incomingRingContext.createOscillator();
-        const gainNode = incomingRingContext.createGain();
+        const oscillator = incomingState.ringContext.createOscillator();
+        const gainNode = incomingState.ringContext.createGain();
         oscillator.type = 'sine';
         oscillator.frequency.value = frequency;
 
@@ -54,7 +56,7 @@ function playIncomingRingBurst() {
         gainNode.gain.exponentialRampToValueAtTime(0.0001, cursor + noteDuration);
 
         oscillator.connect(gainNode);
-        gainNode.connect(incomingRingContext.destination);
+        gainNode.connect(incomingState.ringContext.destination);
 
         oscillator.start(cursor);
         oscillator.stop(cursor + noteDuration);
@@ -68,17 +70,17 @@ function playIncomingRingBurst() {
  * @returns {void}
  */
 function startIncomingCallMelody() {
-    if (incomingRingActive) {
+    if (incomingState.ringActive) {
         return;
     }
 
-    incomingRingActive = true;
+    incomingState.ringActive = true;
     const scheduleLoop = () => {
-        if (!incomingRingActive) {
+        if (!incomingState.ringActive) {
             return;
         }
         playIncomingRingBurst();
-        incomingRingLoopTimeoutId = setTimeout(scheduleLoop, INCOMING_RING_LOOP_MS);
+        incomingState.ringLoopTimeoutId = setTimeout(scheduleLoop, INCOMING_RING_LOOP_MS);
     };
 
     scheduleLoop();
@@ -90,16 +92,16 @@ function startIncomingCallMelody() {
  * @returns {void}
  */
 function stopIncomingCallMelody() {
-    incomingRingActive = false;
-    if (incomingRingLoopTimeoutId) {
-        clearTimeout(incomingRingLoopTimeoutId);
-        incomingRingLoopTimeoutId = null;
+    incomingState.ringActive = false;
+    if (incomingState.ringLoopTimeoutId) {
+        clearTimeout(incomingState.ringLoopTimeoutId);
+        incomingState.ringLoopTimeoutId = null;
     }
 
-    if (incomingRingContext && incomingRingContext.state !== 'closed') {
-        incomingRingContext.close().catch(() => {});
+    if (incomingState.ringContext && incomingState.ringContext.state !== 'closed') {
+        incomingState.ringContext.close().catch(() => {});
     }
-    incomingRingContext = null;
+    incomingState.ringContext = null;
 }
 
 /**
@@ -155,8 +157,8 @@ function showIncomingCall(callerName, offer) {
     clearIncomingOfferTimeout();
     const scheduledOffer = offer;
     // Автоматически скрыть через 30 секунд если не ответили.
-    incomingOfferTimeoutId = setTimeout(() => {
-        incomingOfferTimeoutId = null;
+    incomingState.offerTimeoutId = setTimeout(() => {
+        incomingState.offerTimeoutId = null;
         if (
             pendingOffer === scheduledOffer &&
             incomingCallContainer &&

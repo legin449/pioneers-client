@@ -1,10 +1,13 @@
-var apiKey = '';
-var authState = {
-    username: '',
-    password: '',
-    client: ''
-};
-var tokenRefreshPromise = null;
+const appState = window.AppRuntime?.state;
+if (appState) {
+    if (typeof authState === 'undefined' || !authState || typeof authState !== 'object') {
+        authState = {
+            username: '',
+            password: '',
+            client: ''
+        };
+    }
+}
 const AUTH_SESSION_BACKUP_KEY = 'pioneers_auth_session_backup';
 
 if (serverUrlField) {

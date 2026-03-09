@@ -92,10 +92,15 @@ function stopIncomingCallMelody() {
  * @returns {void}
  */
 function initIncomingCallUI() {
-    incomingCallContainer = document.getElementById('incoming-call-container');
-    incomingCallerName = document.getElementById('incoming-caller-name');
-    acceptCallButton = document.getElementById('accept-call');
-    rejectCallButton = document.getElementById('reject-call');
+    try {
+        incomingCallContainer = document.getElementById('incoming-call-container');
+        incomingCallerName = document.getElementById('incoming-caller-name');
+        acceptCallButton = document.getElementById('accept-call');
+        rejectCallButton = document.getElementById('reject-call');
+    } catch (error) {
+        console.error('Failed to init incoming call UI:', error);
+        return;
+    }
     
     if (acceptCallButton) {
         acceptCallButton.addEventListener('click', acceptIncomingCall);
@@ -116,6 +121,14 @@ function initIncomingCallUI() {
 function showIncomingCall(callerName, offer) {
     if (!incomingCallContainer || !incomingCallerName) {
         initIncomingCallUI();
+    }
+
+    if (!incomingCallContainer || !incomingCallerName) {
+        console.error('Incoming call UI is not available');
+        if (typeof logger === 'function') {
+            logger({ scope: 'incoming', action: 'showIncomingCall', error: 'missing-dom-elements' });
+        }
+        return;
     }
     
     incomingCallerName.textContent = callerName;
@@ -138,7 +151,9 @@ function showIncomingCall(callerName, offer) {
  */
 async function acceptIncomingCall() {
     stopIncomingCallMelody();
-    incomingCallContainer.classList.add('hidden');
+    if (incomingCallContainer) {
+        incomingCallContainer.classList.add('hidden');
+    }
     activeCall = true;
     setVideoPanelVisible(true);
     ensureLocalCameraTile();
@@ -150,8 +165,10 @@ async function acceptIncomingCall() {
     syncLocalAvatarTile();
     
     // Обрабатываем сохраненный offer
-    if (pendingOffer) {
+    if (pendingOffer && pendingOffer.caller && pendingOffer.data) {
         handleIncomingOffer(pendingOffer.caller, pendingOffer.data);
+    } else if (pendingOffer) {
+        console.warn('Pending offer has invalid structure:', pendingOffer);
     }
     
     pendingOffer = null;
@@ -164,7 +181,9 @@ async function acceptIncomingCall() {
  */
 function rejectIncomingCall() {
     stopIncomingCallMelody();
-    incomingCallContainer.classList.add('hidden');
+    if (incomingCallContainer) {
+        incomingCallContainer.classList.add('hidden');
+    }
     
     // Если был offer, можно отправить сигнал об отклонении
     if (pendingOffer) {
@@ -197,6 +216,11 @@ function hasActiveCall() {
  * @returns {void}
  */
 function handleIncomingOffer(caller, offerData) {
+    if (!caller || !offerData) {
+        console.warn('Skip incoming offer: missing caller or offer data', { caller, offerData });
+        return;
+    }
+
     if (hasActiveCall()) {
         // Если есть активный звонок, принимаем offer без вопросов
         logger("Активный звонок обнаружен, принимаем offer автоматически");
@@ -220,7 +244,15 @@ function handleIncomingOffer(caller, offerData) {
  */
 async function processOffer(caller, offerData) {
     if (!pc) {
-        pc = new RTCPeerConnection(turn_config);
+        try {
+            pc = new RTCPeerConnection(turn_config);
+        } catch (error) {
+            console.error('Failed to create RTCPeerConnection for incoming offer:', error);
+            if (typeof logger === 'function') {
+                logger({ scope: 'webrtc', action: 'create-peer-for-incoming-offer', error: String(error) });
+            }
+            return;
+        }
         updatePeerConnectionStatus(pc.connectionState);
         initListenersPeerConn();
     }
@@ -228,7 +260,8 @@ async function processOffer(caller, offerData) {
     Callee = caller;
     ensureLocalCameraTile();
     try {
-        await ensureMicTrack(!micTrack.enabled);
+        const shouldEnableMic = !(micTrack && micTrack.enabled);
+        await ensureMicTrack(shouldEnableMic);
     } catch (error) {
         console.error("Microphone access failed:", error);
     }

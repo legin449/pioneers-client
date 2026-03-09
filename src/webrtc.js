@@ -240,10 +240,23 @@ function resetCallSession(reason = 'unknown') {
  * @returns {Promise<void>}
  */
 async function createOffer() {
-    const offer = await pc.createOffer();
-    logger(offer)
-    await pc.setLocalDescription(offer);
-    sendCallSignal('offer', offer, Callee);
+    if (!pc) {
+        console.warn('Skip createOffer: peer connection is missing');
+        return;
+    }
+
+    try {
+        const offer = await pc.createOffer();
+        logger(offer);
+        await pc.setLocalDescription(offer);
+        sendCallSignal('offer', offer, Callee);
+    } catch (error) {
+        console.error('Failed to create/send offer:', error);
+        if (typeof logger === 'function') {
+            logger({ scope: 'webrtc', action: 'createOffer', error: String(error) });
+        }
+        throw error;
+    }
 }
 
 /**
@@ -253,11 +266,28 @@ async function createOffer() {
  * @returns {Promise<void>}
  */
 async function getAnswer(answer) {
-    const value = answer
-    await pc.setRemoteDescription(
-        new RTCSessionDescription(value),
-    );
-    scheduleOutgoingCallConnectTimeout();
+    if (!pc) {
+        console.warn('Skip getAnswer: peer connection is missing');
+        return;
+    }
+
+    if (!answer) {
+        console.warn('Skip getAnswer: answer payload is empty');
+        return;
+    }
+
+    try {
+        await pc.setRemoteDescription(
+            new RTCSessionDescription(answer),
+        );
+        scheduleOutgoingCallConnectTimeout();
+    } catch (error) {
+        console.error('Failed to apply remote answer:', error);
+        if (typeof logger === 'function') {
+            logger({ scope: 'webrtc', action: 'getAnswer', error: String(error) });
+        }
+        throw error;
+    }
 }
 
 /**
@@ -267,6 +297,16 @@ async function getAnswer(answer) {
  * @returns {Promise<void>}
  */
 async function getOffer(offer) {
+    if (!pc) {
+        console.warn('Skip getOffer: peer connection is missing');
+        return;
+    }
+
+    if (!offer) {
+        console.warn('Skip getOffer: offer payload is empty');
+        return;
+    }
+
     let normalizedOffer = offer;
     if (typeof offer === 'string') {
         try {
@@ -275,15 +315,22 @@ async function getOffer(offer) {
             normalizedOffer = offer;
         }
     }
-    logger(offer)
-    await pc.setRemoteDescription(
-	    new RTCSessionDescription(normalizedOffer),
-    );
-    // Создаём answer — ответ с нашими параметрами
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    // Отправляем ANSWER SDP собеседнику
-    sendCallSignal('answer', answer, Callee); 
+
+    try {
+        logger(offer);
+        await pc.setRemoteDescription(
+	        new RTCSessionDescription(normalizedOffer),
+        );
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        sendCallSignal('answer', answer, Callee);
+    } catch (error) {
+        console.error('Failed to process incoming offer:', error);
+        if (typeof logger === 'function') {
+            logger({ scope: 'webrtc', action: 'getOffer', error: String(error) });
+        }
+        throw error;
+    }
 }
 
 /**
@@ -292,11 +339,21 @@ async function getOffer(offer) {
  * @returns {Promise<void>}
  */
 async function iceCandidate() {
-    pc.addEventListener('icecandidate', event => {
-    if (event.candidate) {
-        // Отправляем ICE кандидата собеседнику через сигналинг
-        sendCallSignal('candidate', event.candidate, Callee);
+    if (!pc) {
+        return;
     }
+
+    pc.addEventListener('icecandidate', event => {
+        try {
+            if (event.candidate) {
+                sendCallSignal('candidate', event.candidate, Callee);
+            }
+        } catch (error) {
+            console.error('Failed to send local ICE candidate:', error);
+            if (typeof logger === 'function') {
+                logger({ scope: 'webrtc', action: 'sendIceCandidate', error: String(error) });
+            }
+        }
     });
 }
 
@@ -306,14 +363,30 @@ async function iceCandidate() {
  * @returns {void}
  */
 function initListenersPeerConn(){
+    if (!pc) {
+        console.warn('Skip initListenersPeerConn: peer connection is missing');
+        return;
+    }
+
     updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
     pc.addEventListener("negotiationneeded", (ev) => {
-        logger(ev)
-        createOffer()
-    })
+        logger(ev);
+        createOffer().catch((error) => {
+            console.error('Negotiation offer creation failed:', error);
+        });
+    });
     pc.ontrack = ({ streams: [stream] }) => {
-        logger("something happend with streams")
-        videoManager.addStream(stream, stream.id)
+        if (!stream) {
+            console.warn('ontrack received without stream');
+            return;
+        }
+
+        logger("something happend with streams");
+        try {
+            videoManager.addStream(stream, stream.id);
+        } catch (error) {
+            console.error('Failed to attach remote stream to video manager:', error);
+        }
         if (typeof bindRemoteAvatarSync === 'function') {
             bindRemoteAvatarSync(stream);
         }
@@ -322,8 +395,8 @@ function initListenersPeerConn(){
             bindRemoteTrackEndedListener(track, stream);
         });
         handleRemoteStreamStateChange(stream);
-        logger(stream.getTracks())
-    }
+        logger(stream.getTracks());
+    };
 
     pc.onconnectionstatechange = async (ev) => {
         const state = pc ? pc.connectionState : 'disconnected';
@@ -364,7 +437,7 @@ function initListenersPeerConn(){
         resetCallSession(`connection-${state}`);
         }
     };
-    iceCandidate()
+    iceCandidate();
 }
 
 /**

@@ -395,8 +395,15 @@ function initListenersPeerConn(){
         }
 
         logger("something happend with streams");
+        const isNewRemoteStream = !videoManager.streams.has(stream.id);
         try {
             videoManager.addStream(stream, stream.id);
+            if (
+                isNewRemoteStream &&
+                typeof playAppNotificationSound === "function"
+            ) {
+                playAppNotificationSound('new-remote-stream');
+            }
         } catch (error) {
             console.error('Failed to attach remote stream to video manager:', error);
         }

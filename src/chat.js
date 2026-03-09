@@ -169,6 +169,12 @@ function appendMessage(user, message) {
     history.push(message);
     chatStore.set(user, history);
 
+    const myUsername = Caller || "me";
+    const isIncomingMessage = Boolean(message && message.from && message.from !== myUsername);
+    if (isIncomingMessage && typeof playAppNotificationSound === "function") {
+        playAppNotificationSound('new-chat-message');
+    }
+
     if (activeChatUser === user) {
         renderChatMessages(history);
         chatStatus.textContent = `Демо-история: ${history.length} сообщений`;

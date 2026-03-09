@@ -22,6 +22,15 @@ if (typeof acceptCallButton === 'undefined') acceptCallButton = null;
 if (typeof rejectCallButton === 'undefined') rejectCallButton = null;
 if (typeof pendingOffer === 'undefined') pendingOffer = null;
 
+function publishWebSocketStatus(state) {
+    if (window.AppRuntime && typeof window.AppRuntime.emit === 'function') {
+        window.AppRuntime.emit('status:ws', state);
+    }
+    if (typeof updateWebSocketStatus === 'function') {
+        updateWebSocketStatus(state);
+    }
+}
+
 /**
  * Registers current user in signaling backend after WebSocket connection opens.
  *
@@ -263,9 +272,7 @@ function scheduleWsReconnect() {
     if (remaining <= 0) {
         wsShouldReconnect = false;
         wsManualReconnectRequired = true;
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('reconnect-timeout');
-        }
+        publishWebSocketStatus('reconnect-timeout');
         setManualWsReconnectVisibility(true);
         logger(`WebSocket reconnect timed out after ${Math.round(WS_AUTO_RECONNECT_TIMEOUT_MS / 1000)}s`);
         return;
@@ -330,17 +337,13 @@ async function connectWS() {
     initManualWsReconnectButton();
     ensureWsPingCheck();
     setManualWsReconnectVisibility(false);
-    if (typeof updateWebSocketStatus === 'function') {
-        updateWebSocketStatus('connecting');
-    }
+    publishWebSocketStatus('connecting');
     let currentSocket = null;
     try {
         currentSocket = new WebSocket(getWsUrl() + "?token=" + apiKey);
     } catch (error) {
         console.error('Failed to create websocket instance:', error);
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('failed');
-        }
+        publishWebSocketStatus('failed');
         return false;
     }
     socket = currentSocket;
@@ -362,9 +365,7 @@ async function connectWS() {
         markWsHeartbeatReceived();
         wsLastPingSentAt = null;
         setManualWsReconnectVisibility(false);
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('connected');
-        }
+        publishWebSocketStatus('connected');
         Register();
         if (typeof handleWebSocketReconnected === 'function') {
             handleWebSocketReconnected({
@@ -480,9 +481,7 @@ async function connectWS() {
         }
 
         resetWsHeartbeatState();
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('failed');
-        }
+        publishWebSocketStatus('failed');
         console.error("WebSocket error:", event);
     });
 
@@ -495,9 +494,7 @@ async function connectWS() {
             wsDisconnectedDuringCall = true;
         }
 
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('disconnected');
-        }
+        publishWebSocketStatus('disconnected');
         resetWsHeartbeatState();
         socket = null;
         wsConnectingSince = null;

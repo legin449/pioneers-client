@@ -8,8 +8,8 @@ function logger(logMessage) {
     if (!app.isPackaged) {
         console.log(logMessage);
     }
-    if (socket != null) {
-        sendCallSignal("log", logMessage)
+    if (window.socket != null && typeof window.sendCallSignal === 'function') {
+        window.sendCallSignal("log", logMessage);
     }
 }
 
@@ -99,6 +99,12 @@ function updateWebSocketStatus(state) {
 
     wsStatusIndicator.classList.toggle('connected', isConnected);
     wsStatusText.textContent = `WebSocket: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
+}
+
+const runtime = window.AppRuntime;
+if (runtime && typeof runtime.on === 'function') {
+    runtime.on('status:peer', updatePeerConnectionStatus);
+    runtime.on('status:ws', updateWebSocketStatus);
 }
 
 updatePeerConnectionStatus('disconnected');

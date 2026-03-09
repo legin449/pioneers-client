@@ -1,4 +1,5 @@
 (function initAppRuntime(globalScope) {
+    const eventHandlers = new Map();
     const state = {
         auth: {
             apiKey: '',
@@ -172,7 +173,44 @@
 
     bindStateAliases();
 
+    function on(eventName, handler) {
+        if (typeof eventName !== 'string' || typeof handler !== 'function') {
+            return () => {};
+        }
+
+        if (!eventHandlers.has(eventName)) {
+            eventHandlers.set(eventName, new Set());
+        }
+
+        const handlers = eventHandlers.get(eventName);
+        handlers.add(handler);
+
+        return () => {
+            handlers.delete(handler);
+            if (handlers.size === 0) {
+                eventHandlers.delete(eventName);
+            }
+        };
+    }
+
+    function emit(eventName, payload) {
+        const handlers = eventHandlers.get(eventName);
+        if (!handlers || handlers.size === 0) {
+            return;
+        }
+
+        handlers.forEach((handler) => {
+            try {
+                handler(payload);
+            } catch (error) {
+                console.error(`AppRuntime event handler error for "${eventName}":`, error);
+            }
+        });
+    }
+
     globalScope.AppRuntime = {
-        state
+        state,
+        on,
+        emit
     };
 })(typeof window !== 'undefined' ? window : globalThis);

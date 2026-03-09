@@ -15,6 +15,15 @@ if (typeof turn_config === 'undefined') turn_config = null;
 const remoteTrackEndBound = new WeakSet();
 const remoteStreamLifecycleBound = new WeakSet();
 
+function publishPeerStatus(state) {
+    if (window.AppRuntime && typeof window.AppRuntime.emit === 'function') {
+        window.AppRuntime.emit('status:peer', state);
+    }
+    if (typeof updatePeerConnectionStatus === 'function') {
+        updatePeerConnectionStatus(state);
+    }
+}
+
 function clearTimer(timerId) {
     if (!timerId) {
         return null;
@@ -216,7 +225,7 @@ function resetCallSession(reason = 'unknown') {
         buttons.hidden = true;
         callButton2.hidden = false;
         activeCall = false;
-        updatePeerConnectionStatus('disconnected');
+        publishPeerStatus('disconnected');
         if (typeof updateCallActionButtonState === 'function') {
             updateCallActionButtonState();
         }
@@ -372,7 +381,7 @@ function initListenersPeerConn(){
         return;
     }
 
-    updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
+    publishPeerStatus(pc ? pc.connectionState : 'disconnected');
     pc.addEventListener("negotiationneeded", (ev) => {
         logger(ev);
         createOffer().catch((error) => {
@@ -404,7 +413,7 @@ function initListenersPeerConn(){
 
     pc.onconnectionstatechange = async (ev) => {
         const state = pc ? pc.connectionState : 'disconnected';
-        updatePeerConnectionStatus(state);
+        publishPeerStatus(state);
         logger(state)
         if (state === 'connected') {
         clearOutgoingCallConnectTimeout();

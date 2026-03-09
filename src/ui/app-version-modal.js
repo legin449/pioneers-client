@@ -3,7 +3,17 @@ const appVersionModal = document.getElementById('app-version-modal');
 const appVersionCloseButton = document.getElementById('app-version-close');
 const appVersionValue = document.querySelector('.app-version-value');
 const appAuthorValue = document.querySelector('.app-author-value');
-const { ipcRenderer } = require('electron');
+
+/**
+ * @returns {{invoke: (channel: string, ...args: unknown[]) => Promise<unknown>}|null}
+ */
+function getAppBridge() {
+    if (typeof window === 'undefined' || !window.appBridge || typeof window.appBridge.invoke !== 'function') {
+        return null;
+    }
+
+    return window.appBridge;
+}
 /**
  * Shows app version modal.
  *
@@ -46,24 +56,34 @@ document.addEventListener('keydown', (event) => {
     }
 });
 
-// get version project
-ipcRenderer.invoke('get-app-version').then((version) => {
-    if (appVersionValue) {
-        appVersionValue.textContent = version;
-    }
-}).catch(() => {
+const appBridge = getAppBridge();
+if (!appBridge) {
     if (appVersionValue) {
         appVersionValue.textContent = 'unknown';
     }
-});
-
-// get autor project
-ipcRenderer.invoke('get-app-author').then((authorName) => {
-    if (appAuthorValue) {
-        appAuthorValue.textContent = `Developer: ${authorName}`;
-    }
-}).catch(() => {
     if (appAuthorValue) {
         appAuthorValue.textContent = 'Developer: unknown';
     }
-});
+} else {
+    // get version project
+    appBridge.invoke('get-app-version').then((version) => {
+        if (appVersionValue) {
+            appVersionValue.textContent = typeof version === 'string' ? version : 'unknown';
+        }
+    }).catch(() => {
+        if (appVersionValue) {
+            appVersionValue.textContent = 'unknown';
+        }
+    });
+
+    // get author project
+    appBridge.invoke('get-app-author').then((authorName) => {
+        if (appAuthorValue) {
+            appAuthorValue.textContent = `Developer: ${typeof authorName === 'string' ? authorName : 'unknown'}`;
+        }
+    }).catch(() => {
+        if (appAuthorValue) {
+            appAuthorValue.textContent = 'Developer: unknown';
+        }
+    });
+}

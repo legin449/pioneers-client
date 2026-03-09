@@ -24,8 +24,8 @@ app.whenReady().then(async () => {
 
 function buildWindowWebPreferences() {
   return {
-    contextIsolation: false,
-    nodeIntegration: true,
+    contextIsolation: true,
+    nodeIntegration: false,
     preload: path.join(__dirname, 'preload.js'),
     hardwareAcceleration: true,
   };

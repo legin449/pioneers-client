@@ -1,7 +1,23 @@
 const INCOMING_RING_LOOP_MS = 1700;
+const INCOMING_OFFER_TIMEOUT_MS = 30000;
 var incomingRingContext = null;
 var incomingRingLoopTimeoutId = null;
 var incomingRingActive = false;
+var incomingOfferTimeoutId = null;
+
+/**
+ * Clears pending incoming-offer timeout timer.
+ *
+ * @returns {void}
+ */
+function clearIncomingOfferTimeout() {
+    if (!incomingOfferTimeoutId) {
+        return;
+    }
+
+    clearTimeout(incomingOfferTimeoutId);
+    incomingOfferTimeoutId = null;
+}
 
 /**
  * Plays one short incoming-call melody burst.
@@ -135,13 +151,20 @@ function showIncomingCall(callerName, offer) {
     pendingOffer = offer;
     incomingCallContainer.classList.remove('hidden');
     startIncomingCallMelody();
-    
-    // Автоматически скрыть через 30 секунд если не ответили
-    setTimeout(() => {
-        if (!incomingCallContainer.classList.contains('hidden')) {
+
+    clearIncomingOfferTimeout();
+    const scheduledOffer = offer;
+    // Автоматически скрыть через 30 секунд если не ответили.
+    incomingOfferTimeoutId = setTimeout(() => {
+        incomingOfferTimeoutId = null;
+        if (
+            pendingOffer === scheduledOffer &&
+            incomingCallContainer &&
+            !incomingCallContainer.classList.contains('hidden')
+        ) {
             rejectIncomingCall();
         }
-    }, 30000);
+    }, INCOMING_OFFER_TIMEOUT_MS);
 }
 
 /**
@@ -150,6 +173,7 @@ function showIncomingCall(callerName, offer) {
  * @returns {Promise<void>}
  */
 async function acceptIncomingCall() {
+    clearIncomingOfferTimeout();
     stopIncomingCallMelody();
     if (incomingCallContainer) {
         incomingCallContainer.classList.add('hidden');
@@ -180,6 +204,7 @@ async function acceptIncomingCall() {
  * @returns {void}
  */
 function rejectIncomingCall() {
+    clearIncomingOfferTimeout();
     stopIncomingCallMelody();
     if (incomingCallContainer) {
         incomingCallContainer.classList.add('hidden');
@@ -222,8 +247,14 @@ function handleIncomingOffer(caller, offerData) {
     }
 
     if (hasActiveCall()) {
-        // Если есть активный звонок, принимаем offer без вопросов
-        logger("Активный звонок обнаружен, принимаем offer автоматически");
+        if (Callee && caller !== Callee) {
+            logger(`Incoming offer from ${caller} rejected: active call with ${Callee}`);
+            sendCallSignal('reject', { reason: 'busy' }, caller);
+            return;
+        }
+
+        // Если есть активный звонок, принимаем offer от текущего собеседника.
+        logger("Активный звонок обнаружен, принимаем offer текущего собеседника автоматически");
         processOffer(caller, offerData);
     } else {
         // Если нет активного звонка, показываем плашку

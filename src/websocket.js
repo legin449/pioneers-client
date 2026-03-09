@@ -378,9 +378,6 @@ async function connectWS() {
         if (typeof updateWebSocketStatus === 'function') {
             updateWebSocketStatus('connected');
         }
-        if (activeCall){
-            createOffer()
-        }
         Register();
         if (typeof handleWebSocketReconnected === 'function') {
             handleWebSocketReconnected({

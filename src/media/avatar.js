@@ -74,22 +74,22 @@ function syncLocalAvatarTile() {
  */
 function syncLocalCameraStateToPeer(hasCallSession, isCameraEnabled) {
     if (!hasCallSession || !Callee) {
-        lastSentCameraEnabledState = null;
-        lastSentCameraStatePeer = null;
+        avatarState.lastSentCameraEnabledState = null;
+        avatarState.lastSentCameraStatePeer = null;
         return;
     }
 
-    if (lastSentCameraStatePeer === Callee && lastSentCameraEnabledState === isCameraEnabled) {
+    if (avatarState.lastSentCameraStatePeer === Callee && avatarState.lastSentCameraEnabledState === isCameraEnabled) {
         return;
     }
 
     const sent = sendCallSignal('media_state', { cameraEnabled: isCameraEnabled }, Callee);
     if (sent) {
-        lastSentCameraStatePeer = Callee;
-        lastSentCameraEnabledState = isCameraEnabled;
+        avatarState.lastSentCameraStatePeer = Callee;
+        avatarState.lastSentCameraEnabledState = isCameraEnabled;
     } else {
-        lastSentCameraStatePeer = null;
-        lastSentCameraEnabledState = null;
+        avatarState.lastSentCameraStatePeer = null;
+        avatarState.lastSentCameraEnabledState = null;
     }
 }
 
@@ -107,6 +107,12 @@ function ensureLocalCameraTile() {
         videoManager.addStream(cameraStream, "cameraVideo", {
             muted: true
         });
+    }
+
+    const localCameraVideo = videoManager.videoElements.get("cameraVideo");
+    if (localCameraVideo) {
+        localCameraVideo.volume = 0;
+        localCameraVideo.muted = true;
     }
 }
 
@@ -149,6 +155,8 @@ function recreateLocalCameraStream() {
     const videoElement = videoManager.videoElements.get("cameraVideo");
     if (videoElement) {
         videoElement.srcObject = cameraStream;
+        videoElement.volume = 0;
+        videoElement.muted = true;
         videoElement.play().catch(() => {});
     }
 }
@@ -230,7 +238,7 @@ function bindRemoteAvatarSync(stream) {
  * @returns {void}
  */
 function setRemoteCameraEnabled(cameraEnabled) {
-    remoteCameraEnabled = Boolean(cameraEnabled);
+    avatarState.remoteCameraEnabled = Boolean(cameraEnabled);
     syncRemoteAvatarTiles();
 }
 
@@ -240,9 +248,9 @@ function setRemoteCameraEnabled(cameraEnabled) {
  * @returns {void}
  */
 function resetRemoteAvatarState() {
-    remoteCameraEnabled = null;
-    lastSentCameraEnabledState = null;
-    lastSentCameraStatePeer = null;
+    avatarState.remoteCameraEnabled = null;
+    avatarState.lastSentCameraEnabledState = null;
+    avatarState.lastSentCameraStatePeer = null;
 }
 
 /**
@@ -321,7 +329,9 @@ function attachCameraTrackToPeer() {
     cameraSender = pc.addTrack(trackToSend, cameraStream);
 }
 
-var lastSentCameraEnabledState = null;
-var lastSentCameraStatePeer = null;
-var remoteCameraEnabled = null;
+const avatarState = {
+    lastSentCameraEnabledState: null,
+    lastSentCameraStatePeer: null,
+    remoteCameraEnabled: null
+};
 const remoteAvatarBoundStreams = new WeakSet();

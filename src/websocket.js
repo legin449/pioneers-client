@@ -1,38 +1,35 @@
-var socket
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
 const WS_AUTO_RECONNECT_TIMEOUT_MS = 30000;
 const WS_PING_CHECK_INTERVAL_MS = 5000;
 const WS_HEARTBEAT_TIMEOUT_MS = 15000;
 const WS_CONNECTING_STALE_TIMEOUT_MS = 10000;
-var wsReconnectTimeoutId = null;
-var wsReconnectAttempts = 0;
-var wsShouldReconnect = false;
-var wsReconnectStartedAt = null;
-var wsManualReconnectRequired = false;
-var wsReconnectButtonBound = false;
-var wsPingCheckIntervalId = null;
-var wsConnectingSince = null;
-var wsLastHeartbeatAt = null;
-var wsLastPingSentAt = null;
-var Caller
-var Callee
-var displaySender
-var displayStream
-var cameraSender
-var cameraStream
-var micSender
-var micStream
-var cameraTrack
-var micTrack
-var quickMuteSnapshot
+if (typeof wsReconnectTimeoutId === 'undefined') wsReconnectTimeoutId = null;
+if (typeof wsReconnectAttempts === 'undefined') wsReconnectAttempts = 0;
+if (typeof wsShouldReconnect === 'undefined') wsShouldReconnect = false;
+if (typeof wsReconnectStartedAt === 'undefined') wsReconnectStartedAt = null;
+if (typeof wsManualReconnectRequired === 'undefined') wsManualReconnectRequired = false;
+if (typeof wsReconnectButtonBound === 'undefined') wsReconnectButtonBound = false;
+if (typeof wsPingCheckIntervalId === 'undefined') wsPingCheckIntervalId = null;
+if (typeof wsConnectingSince === 'undefined') wsConnectingSince = null;
+if (typeof wsLastHeartbeatAt === 'undefined') wsLastHeartbeatAt = null;
+if (typeof wsLastPingSentAt === 'undefined') wsLastPingSentAt = null;
+if (typeof wsDisconnectedDuringCall === 'undefined') wsDisconnectedDuringCall = false;
+if (typeof activeCall === 'undefined') activeCall = false;
+if (typeof incomingCallContainer === 'undefined') incomingCallContainer = null;
+if (typeof incomingCallerName === 'undefined') incomingCallerName = null;
+if (typeof acceptCallButton === 'undefined') acceptCallButton = null;
+if (typeof rejectCallButton === 'undefined') rejectCallButton = null;
+if (typeof pendingOffer === 'undefined') pendingOffer = null;
 
-var activeCall = false;
-var incomingCallContainer = null;
-var incomingCallerName = null;
-var acceptCallButton = null;
-var rejectCallButton = null;
-var pendingOffer = null;
+function publishWebSocketStatus(state) {
+    if (window.AppRuntime && typeof window.AppRuntime.emit === 'function') {
+        window.AppRuntime.emit('status:ws', state);
+    }
+    if (typeof updateWebSocketStatus === 'function') {
+        updateWebSocketStatus(state);
+    }
+}
 
 /**
  * Registers current user in signaling backend after WebSocket connection opens.
@@ -40,7 +37,14 @@ var pendingOffer = null;
  * @returns {Promise<void>}
  */
 async function Register() {
-    sendCallSignal("connect", Caller)
+    try {
+        sendCallSignal("connect", Caller);
+    } catch (error) {
+        console.error('Failed to register websocket session:', error);
+        if (typeof logger === 'function') {
+            logger({ scope: 'websocket', action: 'register', error: String(error) });
+        }
+    }
 }
 
 /**
@@ -57,15 +61,20 @@ function sendCallSignal(type, data, to) {
         return false;
     }
 
-    const json = JSON.stringify({
-        type: type,
-        from: Caller,
-        to: to,
-        data: data,
-        token: apiKey
-    });
-    socket.send(json);
-    return true;
+    try {
+        const json = JSON.stringify({
+            type: type,
+            from: Caller,
+            to: to,
+            data: data,
+            token: apiKey
+        });
+        socket.send(json);
+        return true;
+    } catch (error) {
+        console.error(`Failed to send signaling "${type}":`, error);
+        return false;
+    }
 }
 
 /**
@@ -263,9 +272,7 @@ function scheduleWsReconnect() {
     if (remaining <= 0) {
         wsShouldReconnect = false;
         wsManualReconnectRequired = true;
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('reconnect-timeout');
-        }
+        publishWebSocketStatus('reconnect-timeout');
         setManualWsReconnectVisibility(true);
         logger(`WebSocket reconnect timed out after ${Math.round(WS_AUTO_RECONNECT_TIMEOUT_MS / 1000)}s`);
         return;
@@ -309,8 +316,13 @@ async function connectWS() {
     }
 
     if (!apiKey && typeof refreshAuthToken === 'function') {
-        const refreshed = await refreshAuthToken({ silent: true });
-        if (!refreshed) {
+        try {
+            const refreshed = await refreshAuthToken({ silent: true });
+            if (!refreshed) {
+                return false;
+            }
+        } catch (error) {
+            console.error('Failed to refresh auth token before websocket connect:', error);
             return false;
         }
     }
@@ -325,10 +337,15 @@ async function connectWS() {
     initManualWsReconnectButton();
     ensureWsPingCheck();
     setManualWsReconnectVisibility(false);
-    if (typeof updateWebSocketStatus === 'function') {
-        updateWebSocketStatus('connecting');
+    publishWebSocketStatus('connecting');
+    let currentSocket = null;
+    try {
+        currentSocket = new WebSocket(getWsUrl() + "?token=" + apiKey);
+    } catch (error) {
+        console.error('Failed to create websocket instance:', error);
+        publishWebSocketStatus('failed');
+        return false;
     }
-    const currentSocket = new WebSocket(getWsUrl()+"?token="+apiKey);
     socket = currentSocket;
     resetWsHeartbeatState();
     initIncomingCallUI();
@@ -338,6 +355,8 @@ async function connectWS() {
             return;
         }
 
+        const shouldRecoverWebRtcAfterWsReconnect = wsDisconnectedDuringCall;
+        wsDisconnectedDuringCall = false;
         wsReconnectAttempts = 0;
         wsReconnectStartedAt = null;
         wsManualReconnectRequired = false;
@@ -346,94 +365,114 @@ async function connectWS() {
         markWsHeartbeatReceived();
         wsLastPingSentAt = null;
         setManualWsReconnectVisibility(false);
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('connected');
-        }
-        Register()
+        publishWebSocketStatus('connected');
+        Register();
         if (typeof handleWebSocketReconnected === 'function') {
-            handleWebSocketReconnected();
+            handleWebSocketReconnected({
+                recoveredAfterWebSocketBlink: shouldRecoverWebRtcAfterWsReconnect
+            });
         }
     });
 
-    currentSocket.addEventListener("message", (event) => {
+    currentSocket.addEventListener("message", async (event) => {
       if (socket !== currentSocket) {
           return;
       }
-      console.log("Message from server ", event.data);
-      markWsHeartbeatReceived();
-      let jsObject = null;
-      if (typeof event.data === 'string') {
-          try {
-              jsObject = JSON.parse(event.data);
-          } catch (error) {
-              if (event.data === 'ping') {
-                  sendWsHeartbeat(currentSocket, "pong", { ts: Date.now() });
+      try {
+          console.log("Message from server ", event.data);
+          markWsHeartbeatReceived();
+          let jsObject = null;
+          if (typeof event.data === 'string') {
+              try {
+                  jsObject = JSON.parse(event.data);
+              } catch (error) {
+                  if (event.data === 'ping') {
+                      sendWsHeartbeat(currentSocket, "pong", { ts: Date.now() });
+                      return;
+                  }
+                  if (event.data === 'pong' || event.data === 'pingpong') {
+                      return;
+                  }
+                  console.warn('Unexpected non-JSON websocket message:', event.data);
                   return;
               }
-              if (event.data === 'pong' || event.data === 'pingpong') {
-                  return;
-              }
-              console.warn('Unexpected non-JSON websocket message:', event.data);
+          }
+          if (!jsObject || typeof jsObject !== 'object') {
               return;
           }
+          switch (jsObject.type) {
+          case "ping":
+              sendWsHeartbeat(currentSocket, "pong", jsObject.data);
+              break;
+          case "pong":
+          case "pingpong":
+              break;
+          case "answer":
+              await getAnswer(jsObject.data);
+              logger("answer");
+              break;
+          case "offer":
+              handleIncomingOffer(jsObject.from, jsObject.data);
+              logger("offer получен от: " + jsObject.from);
+              break;
+          case "candidate":
+              if (pc && jsObject.data) {
+                  try {
+                      await pc.addIceCandidate(jsObject.data);
+                  } catch (error) {
+                      console.error('Failed to add remote ICE candidate:', error);
+                      if (typeof logger === 'function') {
+                          logger({ scope: 'webrtc', action: 'addIceCandidate', error: String(error) });
+                      }
+                  }
+              }
+              break;
+          case "update":
+              if (jsObject.data === "onliners") {
+                  GetOnliners();
+              }
+              break;
+          case "reject":
+              logger("Вызов отклонен пользователем " + jsObject.from);
+              resetCallSession('ended-by-peer');
+              break;
+          case "call_ended":
+              logger("Звонок завершен пользователем " + jsObject.from);
+              resetCallSession('ended-by-peer');
+              break;
+          case "media_state":
+              if (jsObject.from && !Callee) {
+                  Callee = jsObject.from;
+              }
+              if (jsObject.data && typeof setRemoteCameraEnabled === 'function') {
+                  setRemoteCameraEnabled(Boolean(jsObject.data.cameraEnabled));
+              }
+              break;
+          case "turn_secret":
+              if (jsObject.data && jsObject.data.urls) {
+                  turn_config = {
+                      iceServers: [
+                          {
+                              urls: jsObject.data.urls,
+                              username: jsObject.data.username,
+                              credential: jsObject.data.password
+                          }
+                      ]
+                  };
+                  logger(turn_config);
+              } else {
+                  console.warn('Received invalid turn_secret payload:', jsObject.data);
+              }
+              break;
+          default:
+              console.warn('Unknown websocket message type:', jsObject.type);
+          }
+      } catch (error) {
+          console.error('Unhandled websocket message processing error:', error, event.data);
+          if (typeof logger === 'function') {
+              logger({ scope: 'websocket', action: 'message-handler', error: String(error) });
+          }
       }
-      if (!jsObject || typeof jsObject !== 'object') {
-          return;
-      }
-      switch (jsObject.type){
-    case "ping":
-        sendWsHeartbeat(currentSocket, "pong", jsObject.data);
-        break;
-    case "pong":
-    case "pingpong":
-        break;
-    case "answer":
-        getAnswer(jsObject.data)
-        logger("answer")
-        break;
-    case "offer":
-        handleIncomingOffer(jsObject.from, jsObject.data);
-        logger("offer получен от: " + jsObject.from);
-        break;
-    case "candidate":
-        if (pc) {
-            pc.addIceCandidate(jsObject.data);
-        }
-        break;
-    case "update":
-        const value = jsObject.data
-        if (value === "onliners"){
-            GetOnliners()
-        }
-        break;
-    case "reject":
-        logger("Вызов отклонен пользователем " + jsObject.from);
-        resetCallSession('ended-by-peer');
-        break;
-    case "call_ended":
-        logger("Звонок завершен пользователем " + jsObject.from);
-        resetCallSession('ended-by-peer');
-        break;
-    case "media_state":
-        if (jsObject.from && !Callee) {
-            Callee = jsObject.from;
-        }
-        if (jsObject.data && typeof setRemoteCameraEnabled === 'function') {
-            setRemoteCameraEnabled(Boolean(jsObject.data.cameraEnabled));
-        }
-        break;
-    case "turn_secret":
-        turn_config = {
-            iceServers: [
-                { urls: jsObject.data.urls,
-                    username: jsObject.data.username,
-                    credential: jsObject.data.password
-                 }
-
-            ]
-        }
-        logger(turn_config)
-}
     });
 
     currentSocket.addEventListener("error", (event) => {
@@ -442,9 +481,7 @@ async function connectWS() {
         }
 
         resetWsHeartbeatState();
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('failed');
-        }
+        publishWebSocketStatus('failed');
         console.error("WebSocket error:", event);
     });
 
@@ -453,23 +490,33 @@ async function connectWS() {
             return;
         }
 
-        if (typeof updateWebSocketStatus === 'function') {
-            updateWebSocketStatus('disconnected');
+        if (pc && pc.connectionState !== 'closed') {
+            wsDisconnectedDuringCall = true;
         }
+
+        publishWebSocketStatus('disconnected');
         resetWsHeartbeatState();
         socket = null;
         wsConnectingSince = null;
 
         if (isWebSocketAuthFailure(event) && typeof refreshAuthToken === 'function') {
             logger('WebSocket closed because of auth error, refreshing token');
-            const refreshed = await refreshAuthToken({ silent: true });
-            if (refreshed) {
-                connectWS();
-                return;
+            try {
+                const refreshed = await refreshAuthToken({ silent: true });
+                if (refreshed) {
+                    connectWS();
+                    return;
+                }
+            } catch (error) {
+                console.error('Failed to refresh token after websocket close:', error);
             }
 
             if (typeof performLogout === 'function') {
-                await performLogout({ clearStoredSession: false });
+                try {
+                    await performLogout({ clearStoredSession: false });
+                } catch (error) {
+                    console.error('Failed to perform logout after auth websocket close:', error);
+                }
             }
             return;
         }

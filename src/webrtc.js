@@ -1,17 +1,28 @@
-var pc
 const videoManager = new VideoStreamManager('video-container');
 const OUTGOING_CALL_CONNECT_TIMEOUT_MS = 30000;
 const WEBRTC_RECONNECT_DELAY_MS = 2000;
 const WEBRTC_RECONNECT_TIMEOUT_MS = 30000;
-var outgoingCallTimeoutId = null;
-var webrtcReconnectTimeoutId = null;
-var webrtcReconnectWindowTimeoutId = null;
-var webrtcReconnectAttempts = 0;
-var isOutgoingCallAttempt = false;
-var isResettingCallSession = false;
-var turn_config
+const webrtcRuntimeState = {
+    outgoingCallTimeoutId: null,
+    reconnectTimeoutId: null,
+    reconnectWindowTimeoutId: null,
+    reconnectAttempts: 0,
+    isOutgoingCallAttempt: false,
+    isResettingCallSession: false
+};
+if (typeof pc === 'undefined') pc = null;
+if (typeof turn_config === 'undefined') turn_config = null;
 const remoteTrackEndBound = new WeakSet();
 const remoteStreamLifecycleBound = new WeakSet();
+
+function publishPeerStatus(state) {
+    if (window.AppRuntime && typeof window.AppRuntime.emit === 'function') {
+        window.AppRuntime.emit('status:peer', state);
+    }
+    if (typeof updatePeerConnectionStatus === 'function') {
+        updatePeerConnectionStatus(state);
+    }
+}
 
 function clearTimer(timerId) {
     if (!timerId) {
@@ -28,7 +39,7 @@ function clearTimer(timerId) {
  * @returns {void}
  */
 function clearOutgoingCallConnectTimeout() {
-    outgoingCallTimeoutId = clearTimer(outgoingCallTimeoutId);
+    webrtcRuntimeState.outgoingCallTimeoutId = clearTimer(webrtcRuntimeState.outgoingCallTimeoutId);
 }
 
 /**
@@ -37,7 +48,7 @@ function clearOutgoingCallConnectTimeout() {
  * @returns {void}
  */
 function clearWebRtcReconnectTimer() {
-    webrtcReconnectTimeoutId = clearTimer(webrtcReconnectTimeoutId);
+    webrtcRuntimeState.reconnectTimeoutId = clearTimer(webrtcRuntimeState.reconnectTimeoutId);
 }
 
 /**
@@ -46,14 +57,14 @@ function clearWebRtcReconnectTimer() {
  * @returns {void}
  */
 function clearWebRtcReconnectWindowTimeout() {
-    webrtcReconnectWindowTimeoutId = clearTimer(webrtcReconnectWindowTimeoutId);
+    webrtcRuntimeState.reconnectWindowTimeoutId = clearTimer(webrtcRuntimeState.reconnectWindowTimeoutId);
 }
 
 function resetWebRtcReconnectState() {
     clearWebRtcReconnectTimer();
     clearWebRtcReconnectWindowTimeout();
-    webrtcReconnectAttempts = 0;
-    isOutgoingCallAttempt = false;
+    webrtcRuntimeState.reconnectAttempts = 0;
+    webrtcRuntimeState.isOutgoingCallAttempt = false;
 }
 
 /**
@@ -63,13 +74,13 @@ function resetWebRtcReconnectState() {
  * @returns {void}
  */
 function startWebRtcReconnectWindow(reason) {
-    if (webrtcReconnectWindowTimeoutId) {
+    if (webrtcRuntimeState.reconnectWindowTimeoutId) {
         return;
     }
 
     logger(`WebRTC reconnect window started (${WEBRTC_RECONNECT_TIMEOUT_MS / 1000}s) due to ${reason}`);
-    webrtcReconnectWindowTimeoutId = setTimeout(() => {
-        webrtcReconnectWindowTimeoutId = null;
+    webrtcRuntimeState.reconnectWindowTimeoutId = setTimeout(() => {
+        webrtcRuntimeState.reconnectWindowTimeoutId = null;
         if (!pc || pc.connectionState === 'connected') {
             return;
         }
@@ -85,11 +96,11 @@ function startWebRtcReconnectWindow(reason) {
 function scheduleOutgoingCallConnectTimeout() {
     clearOutgoingCallConnectTimeout();
 
-    if (!pc || !isOutgoingCallAttempt) {
+    if (!pc || !webrtcRuntimeState.isOutgoingCallAttempt) {
         return;
     }
 
-    outgoingCallTimeoutId = setTimeout(() => {
+    webrtcRuntimeState.outgoingCallTimeoutId = setTimeout(() => {
         if (!pc || pc.connectionState === 'connected') {
             return;
         }
@@ -105,7 +116,10 @@ function scheduleOutgoingCallConnectTimeout() {
  * @returns {void}
  */
 function beginOutgoingCallAttempt() {
-    isOutgoingCallAttempt = true;
+    webrtcRuntimeState.isOutgoingCallAttempt = true;
+    if (typeof startOutgoingCallMelody === 'function') {
+        startOutgoingCallMelody();
+    }
     scheduleOutgoingCallConnectTimeout();
 }
 
@@ -113,14 +127,16 @@ function beginOutgoingCallAttempt() {
  * Tries to restore peer connection with ICE restart and re-offer.
  *
  * @param {string} reason - Diagnostic reconnect reason.
+ * @param {{forceOffer?: boolean}} [options] - Reconnect options.
  * @returns {Promise<void>}
  */
-async function attemptWebRtcReconnect(reason) {
+async function attemptWebRtcReconnect(reason, options = {}) {
     if (!pc || !Callee) {
         return;
     }
 
-    if (pc.connectionState === 'connected') {
+    const forceOffer = Boolean(options.forceOffer);
+    if (pc.connectionState === 'connected' && !forceOffer) {
         return;
     }
 
@@ -129,8 +145,8 @@ async function attemptWebRtcReconnect(reason) {
         return;
     }
 
-    webrtcReconnectAttempts += 1;
-    logger(`Attempting WebRTC reconnect #${webrtcReconnectAttempts} due to ${reason}`);
+    webrtcRuntimeState.reconnectAttempts += 1;
+    logger(`Attempting WebRTC reconnect #${webrtcRuntimeState.reconnectAttempts} due to ${reason}${forceOffer ? ' (forced offer)' : ''}`);
 
     try {
         if (typeof pc.restartIce === 'function') {
@@ -144,7 +160,7 @@ async function attemptWebRtcReconnect(reason) {
         console.error('WebRTC reconnect attempt failed:', error);
     }
 
-    if (pc && pc.connectionState !== 'connected' && webrtcReconnectWindowTimeoutId) {
+    if (pc && pc.connectionState !== 'connected' && webrtcRuntimeState.reconnectWindowTimeoutId) {
         scheduleWebRtcReconnect(reason);
     }
 }
@@ -156,14 +172,14 @@ async function attemptWebRtcReconnect(reason) {
  * @returns {void}
  */
 function scheduleWebRtcReconnect(reason) {
-    if (!pc || webrtcReconnectTimeoutId) {
+    if (!pc || webrtcRuntimeState.reconnectTimeoutId) {
         return;
     }
 
     startWebRtcReconnectWindow(reason);
 
-    webrtcReconnectTimeoutId = setTimeout(async () => {
-        webrtcReconnectTimeoutId = null;
+    webrtcRuntimeState.reconnectTimeoutId = setTimeout(async () => {
+        webrtcRuntimeState.reconnectTimeoutId = null;
         await attemptWebRtcReconnect(reason);
     }, WEBRTC_RECONNECT_DELAY_MS);
 }
@@ -175,11 +191,11 @@ function scheduleWebRtcReconnect(reason) {
  * @returns {void}
  */
 function resetCallSession(reason = 'unknown') {
-    if (isResettingCallSession) {
+    if (webrtcRuntimeState.isResettingCallSession) {
         return;
     }
 
-    isResettingCallSession = true;
+    webrtcRuntimeState.isResettingCallSession = true;
     clearOutgoingCallConnectTimeout();
     resetWebRtcReconnectState();
 
@@ -212,7 +228,7 @@ function resetCallSession(reason = 'unknown') {
         buttons.hidden = true;
         callButton2.hidden = false;
         activeCall = false;
-        updatePeerConnectionStatus('disconnected');
+        publishPeerStatus('disconnected');
         if (typeof updateCallActionButtonState === 'function') {
             updateCallActionButtonState();
         }
@@ -223,6 +239,9 @@ function resetCallSession(reason = 'unknown') {
         if (typeof stopIncomingCallMelody === 'function') {
             stopIncomingCallMelody();
         }
+        if (typeof stopOutgoingCallMelody === 'function') {
+            stopOutgoingCallMelody();
+        }
 
         if (incomingCallContainer) {
             incomingCallContainer.classList.add('hidden');
@@ -230,7 +249,7 @@ function resetCallSession(reason = 'unknown') {
         pendingOffer = null;
         logger(`Call session reset: ${reason}`);
     } finally {
-        isResettingCallSession = false;
+        webrtcRuntimeState.isResettingCallSession = false;
     }
 }
 
@@ -240,10 +259,23 @@ function resetCallSession(reason = 'unknown') {
  * @returns {Promise<void>}
  */
 async function createOffer() {
-    const offer = await pc.createOffer();
-    logger(offer)
-    await pc.setLocalDescription(offer);
-    sendCallSignal('offer', offer, Callee);
+    if (!pc) {
+        console.warn('Skip createOffer: peer connection is missing');
+        return;
+    }
+
+    try {
+        const offer = await pc.createOffer();
+        logger(offer);
+        await pc.setLocalDescription(offer);
+        sendCallSignal('offer', offer, Callee);
+    } catch (error) {
+        console.error('Failed to create/send offer:', error);
+        if (typeof logger === 'function') {
+            logger({ scope: 'webrtc', action: 'createOffer', error: String(error) });
+        }
+        throw error;
+    }
 }
 
 /**
@@ -253,11 +285,31 @@ async function createOffer() {
  * @returns {Promise<void>}
  */
 async function getAnswer(answer) {
-    const value = answer
-    await pc.setRemoteDescription(
-        new RTCSessionDescription(value),
-    );
-    scheduleOutgoingCallConnectTimeout();
+    if (!pc) {
+        console.warn('Skip getAnswer: peer connection is missing');
+        return;
+    }
+
+    if (!answer) {
+        console.warn('Skip getAnswer: answer payload is empty');
+        return;
+    }
+
+    try {
+        await pc.setRemoteDescription(
+            new RTCSessionDescription(answer),
+        );
+        if (typeof stopOutgoingCallMelody === 'function') {
+            stopOutgoingCallMelody();
+        }
+        scheduleOutgoingCallConnectTimeout();
+    } catch (error) {
+        console.error('Failed to apply remote answer:', error);
+        if (typeof logger === 'function') {
+            logger({ scope: 'webrtc', action: 'getAnswer', error: String(error) });
+        }
+        throw error;
+    }
 }
 
 /**
@@ -267,6 +319,16 @@ async function getAnswer(answer) {
  * @returns {Promise<void>}
  */
 async function getOffer(offer) {
+    if (!pc) {
+        console.warn('Skip getOffer: peer connection is missing');
+        return;
+    }
+
+    if (!offer) {
+        console.warn('Skip getOffer: offer payload is empty');
+        return;
+    }
+
     let normalizedOffer = offer;
     if (typeof offer === 'string') {
         try {
@@ -275,15 +337,22 @@ async function getOffer(offer) {
             normalizedOffer = offer;
         }
     }
-    logger(offer)
-    await pc.setRemoteDescription(
-	    new RTCSessionDescription(normalizedOffer),
-    );
-    // Создаём answer — ответ с нашими параметрами
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    // Отправляем ANSWER SDP собеседнику
-    sendCallSignal('answer', answer, Callee); 
+
+    try {
+        logger(offer);
+        await pc.setRemoteDescription(
+	        new RTCSessionDescription(normalizedOffer),
+        );
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        sendCallSignal('answer', answer, Callee);
+    } catch (error) {
+        console.error('Failed to process incoming offer:', error);
+        if (typeof logger === 'function') {
+            logger({ scope: 'webrtc', action: 'getOffer', error: String(error) });
+        }
+        throw error;
+    }
 }
 
 /**
@@ -292,11 +361,21 @@ async function getOffer(offer) {
  * @returns {Promise<void>}
  */
 async function iceCandidate() {
-    pc.addEventListener('icecandidate', event => {
-    if (event.candidate) {
-        // Отправляем ICE кандидата собеседнику через сигналинг
-        sendCallSignal('candidate', event.candidate, Callee);
+    if (!pc) {
+        return;
     }
+
+    pc.addEventListener('icecandidate', event => {
+        try {
+            if (event.candidate) {
+                sendCallSignal('candidate', event.candidate, Callee);
+            }
+        } catch (error) {
+            console.error('Failed to send local ICE candidate:', error);
+            if (typeof logger === 'function') {
+                logger({ scope: 'webrtc', action: 'sendIceCandidate', error: String(error) });
+            }
+        }
     });
 }
 
@@ -306,14 +385,37 @@ async function iceCandidate() {
  * @returns {void}
  */
 function initListenersPeerConn(){
-    updatePeerConnectionStatus(pc ? pc.connectionState : 'disconnected');
+    if (!pc) {
+        console.warn('Skip initListenersPeerConn: peer connection is missing');
+        return;
+    }
+
+    publishPeerStatus(pc ? pc.connectionState : 'disconnected');
     pc.addEventListener("negotiationneeded", (ev) => {
-        logger(ev)
-        createOffer()
-    })
+        logger(ev);
+        createOffer().catch((error) => {
+            console.error('Negotiation offer creation failed:', error);
+        });
+    });
     pc.ontrack = ({ streams: [stream] }) => {
-        logger("something happend with streams")
-        videoManager.addStream(stream, stream.id)
+        if (!stream) {
+            console.warn('ontrack received without stream');
+            return;
+        }
+
+        logger("something happend with streams");
+        const isNewRemoteStream = !videoManager.streams.has(stream.id);
+        try {
+            videoManager.addStream(stream, stream.id);
+            if (
+                isNewRemoteStream &&
+                typeof playAppNotificationSound === "function"
+            ) {
+                playAppNotificationSound('new-remote-stream');
+            }
+        } catch (error) {
+            console.error('Failed to attach remote stream to video manager:', error);
+        }
         if (typeof bindRemoteAvatarSync === 'function') {
             bindRemoteAvatarSync(stream);
         }
@@ -322,16 +424,19 @@ function initListenersPeerConn(){
             bindRemoteTrackEndedListener(track, stream);
         });
         handleRemoteStreamStateChange(stream);
-        logger(stream.getTracks())
-    }
+        logger(stream.getTracks());
+    };
 
     pc.onconnectionstatechange = async (ev) => {
         const state = pc ? pc.connectionState : 'disconnected';
-        updatePeerConnectionStatus(state);
+        publishPeerStatus(state);
         logger(state)
         if (state === 'connected') {
         clearOutgoingCallConnectTimeout();
         resetWebRtcReconnectState();
+        if (typeof stopOutgoingCallMelody === 'function') {
+            stopOutgoingCallMelody();
+        }
         activeCall = true
         if (typeof setVideoPanelVisible === 'function') {
             setVideoPanelVisible(true);
@@ -344,6 +449,9 @@ function initListenersPeerConn(){
         syncLocalAvatarTile()
         }
         if (state === 'new' || state === 'connecting') {
+        if (state === 'connecting' && typeof stopOutgoingCallMelody === 'function') {
+            stopOutgoingCallMelody();
+        }
         scheduleOutgoingCallConnectTimeout();
         if (typeof updateCallActionButtonState === 'function') {
             updateCallActionButtonState();
@@ -364,25 +472,40 @@ function initListenersPeerConn(){
         resetCallSession(`connection-${state}`);
         }
     };
-    iceCandidate()
+    iceCandidate();
 }
 
 /**
  * Kicks WebRTC restore flow when signaling websocket gets connected again.
  *
+ * @param {{recoveredAfterWebSocketBlink?: boolean}} [context]
  * @returns {void}
  */
-function handleWebSocketReconnected() {
+function handleWebSocketReconnected(context = {}) {
     if (!pc) {
         return;
     }
 
     const state = pc.connectionState;
-    if (state === 'connected') {
+    const wasWebSocketBlink = Boolean(context.recoveredAfterWebSocketBlink);
+
+    if (state === 'connected' && !wasWebSocketBlink) {
         return;
     }
 
-    scheduleWebRtcReconnect('websocket-reconnected');
+    if (!Callee || !socket || socket.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    // Try immediate re-offer after websocket recovery to restore signaling-driven WebRTC state.
+    const shouldForceOffer = wasWebSocketBlink && state === 'connected';
+    attemptWebRtcReconnect('websocket-reconnected', {
+        forceOffer: shouldForceOffer
+    });
+
+    if (state !== 'connected') {
+        scheduleWebRtcReconnect('websocket-reconnected');
+    }
 }
 
 /**

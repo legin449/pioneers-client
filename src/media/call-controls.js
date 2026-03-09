@@ -1,16 +1,314 @@
+const APP_NAME = 'pioneers-client';
+const SCREENSHARE_SINK_LABEL = `${APP_NAME}_stream_sink`;
+const SCREENSHARE_SOURCE_LABEL = `${APP_NAME}_stream_source`;
+const SCREENSHARE_AUDIO_DEVICE_LOOKUP_ATTEMPTS = 12;
+const SCREENSHARE_AUDIO_DEVICE_LOOKUP_RETRY_DELAY_MS = 200;
+
+let screenShareAudioStream = null;
+let screenShareAudioMuted = true;
+
+function getActiveScreenShareAudioTracks() {
+    const tracks = [];
+
+    if (displayStream && typeof displayStream.getAudioTracks === 'function') {
+        tracks.push(...displayStream.getAudioTracks());
+    }
+
+    if (screenShareAudioStream && typeof screenShareAudioStream.getAudioTracks === 'function') {
+        tracks.push(...screenShareAudioStream.getAudioTracks());
+    }
+
+    return Array.from(new Set(tracks.filter(Boolean)));
+}
+
+function hasScreenShareAudioTrack() {
+    return getActiveScreenShareAudioTracks().some((track) => track.readyState === 'live');
+}
+
+function isScreenShareAudioMuted() {
+    return screenShareAudioMuted;
+}
+
+function applyScreenShareAudioMuteState() {
+    const shouldEnableAudio = !screenShareAudioMuted;
+    getActiveScreenShareAudioTracks().forEach((track) => {
+        track.enabled = shouldEnableAudio;
+    });
+
+    if (typeof updateScreenShareAudioMuteButtonState === 'function') {
+        updateScreenShareAudioMuteButtonState();
+    }
+}
+
+function setScreenShareAudioMuted(nextMuted) {
+    screenShareAudioMuted = Boolean(nextMuted);
+    applyScreenShareAudioMuteState();
+}
+
+function toggleScreenShareAudioMute() {
+    setScreenShareAudioMuted(!screenShareAudioMuted);
+}
+
+function getAudioRouterBridge() {
+    if (
+        typeof window !== 'undefined' &&
+        window.appBridge &&
+        typeof window.appBridge.invoke === 'function'
+    ) {
+        return window.appBridge;
+    }
+
+    if (
+        typeof globalThis !== 'undefined' &&
+        globalThis.appBridge &&
+        typeof globalThis.appBridge.invoke === 'function'
+    ) {
+        return globalThis.appBridge;
+    }
+
+    return null;
+}
+
+async function startAudioRouterForScreenShare() {
+    const appBridge = getAudioRouterBridge();
+    if (!appBridge) {
+        return true;
+    }
+
+    try {
+        await appBridge.invoke('audio-router:start', {
+            virtualSinkName: SCREENSHARE_SINK_LABEL,
+            virtualMicName: SCREENSHARE_SOURCE_LABEL
+        });
+        return true;
+    } catch (error) {
+        console.error('Failed to start native audio router for screen share:', error);
+        return false;
+    }
+}
+
+async function stopAudioRouterForScreenShare() {
+    const appBridge = getAudioRouterBridge();
+    if (!appBridge) {
+        return true;
+    }
+
+    try {
+        await appBridge.invoke('audio-router:stop');
+        return true;
+    } catch (error) {
+        console.error('Failed to stop native audio router for screen share:', error);
+        return false;
+    }
+}
+
+function hasMediaDevicesApi() {
+    return Boolean(
+        typeof navigator !== 'undefined' &&
+        navigator.mediaDevices &&
+        typeof navigator.mediaDevices.enumerateDevices === 'function' &&
+        typeof navigator.mediaDevices.getUserMedia === 'function'
+    );
+}
+
+function delay(ms) {
+    return new Promise((resolve) => {
+        setTimeout(resolve, ms);
+    });
+}
+
+function normalizeDeviceLabel(label) {
+    return String(label || '').trim().toLowerCase();
+}
+
+function findScreenShareSourceDevice(devices) {
+    const targetLabel = normalizeDeviceLabel(SCREENSHARE_SOURCE_LABEL);
+    const audioInputs = devices.filter((device) => device && device.kind === 'audioinput');
+
+    const exactMatch = audioInputs.find(
+        (device) => normalizeDeviceLabel(device.label) === targetLabel
+    );
+    if (exactMatch) {
+        return exactMatch;
+    }
+
+    return audioInputs.find((device) =>
+        normalizeDeviceLabel(device.label).includes(targetLabel)
+    ) || null;
+}
+
+async function resolveScreenShareSourceDeviceId() {
+    if (!hasMediaDevicesApi()) {
+        return '';
+    }
+
+    for (let attempt = 0; attempt < SCREENSHARE_AUDIO_DEVICE_LOOKUP_ATTEMPTS; attempt += 1) {
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const sourceDevice = findScreenShareSourceDevice(devices);
+            if (sourceDevice && sourceDevice.deviceId) {
+                return sourceDevice.deviceId;
+            }
+
+            if (attempt === SCREENSHARE_AUDIO_DEVICE_LOOKUP_ATTEMPTS - 1) {
+                const audioInputLabels = devices
+                    .filter((device) => device && device.kind === 'audioinput')
+                    .map((device) => device.label || '(hidden-label)');
+                console.warn(
+                    `Screen share source "${SCREENSHARE_SOURCE_LABEL}" was not found in audio inputs:`,
+                    audioInputLabels
+                );
+            }
+        } catch (error) {
+            console.warn('Failed to enumerate devices for screen share audio source:', error);
+            return '';
+        }
+
+        if (attempt < SCREENSHARE_AUDIO_DEVICE_LOOKUP_ATTEMPTS - 1) {
+            await delay(SCREENSHARE_AUDIO_DEVICE_LOOKUP_RETRY_DELAY_MS);
+        }
+    }
+
+    return '';
+}
+
+async function acquireScreenShareVirtualAudioStream() {
+    const deviceId = await resolveScreenShareSourceDeviceId();
+    if (!deviceId || !hasMediaDevicesApi()) {
+        return null;
+    }
+
+    const preferredConstraints = {
+        video: false,
+        audio: {
+            deviceId: { exact: deviceId },
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+        }
+    };
+
+    try {
+        return await navigator.mediaDevices.getUserMedia(preferredConstraints);
+    } catch (error) {
+        if (error && error.name !== 'OverconstrainedError') {
+            throw error;
+        }
+
+        return navigator.mediaDevices.getUserMedia({
+            video: false,
+            audio: { deviceId: { exact: deviceId } }
+        });
+    }
+}
+
+function stopScreenShareVirtualAudioStream() {
+    if (!screenShareAudioStream) {
+        return;
+    }
+
+    screenShareAudioStream.getTracks().forEach((track) => {
+        if (track.readyState === 'live') {
+            track.stop();
+        }
+    });
+    screenShareAudioStream = null;
+
+    if (typeof updateScreenShareAudioMuteButtonState === 'function') {
+        updateScreenShareAudioMuteButtonState();
+    }
+}
+
+async function attachVirtualAudioToScreenShare(displayMediaStream) {
+    if (!displayMediaStream) {
+        return false;
+    }
+
+    try {
+        const virtualAudioStream = await acquireScreenShareVirtualAudioStream();
+        if (!virtualAudioStream) {
+            return false;
+        }
+
+        const [virtualAudioTrack] = virtualAudioStream.getAudioTracks();
+        if (!virtualAudioTrack) {
+            virtualAudioStream.getTracks().forEach((track) => track.stop());
+            return false;
+        }
+
+        displayMediaStream.getAudioTracks().forEach((track) => {
+            displayMediaStream.removeTrack(track);
+            if (track.readyState === 'live') {
+                track.stop();
+            }
+        });
+
+        displayMediaStream.addTrack(virtualAudioTrack);
+        screenShareAudioStream = virtualAudioStream;
+        applyScreenShareAudioMuteState();
+        virtualAudioTrack.addEventListener('ended', () => {
+            if (screenShareAudioStream === virtualAudioStream) {
+                screenShareAudioStream = null;
+                if (typeof updateScreenShareAudioMuteButtonState === 'function') {
+                    updateScreenShareAudioMuteButtonState();
+                }
+            }
+        });
+
+        return true;
+    } catch (error) {
+        console.warn('Failed to attach virtual source audio to screen share stream:', error);
+        return false;
+    }
+}
+
 /**
  * Starts screen sharing and publishes display stream into the current peer session.
  *
+ * @param {number} [startAttemptId] - Screen share start attempt identifier.
  * @returns {Promise<boolean>}
  */
-async function startScreenShare() {
+async function startScreenShare(startAttemptId) {
+    const didStartRouter = await startAudioRouterForScreenShare();
+    if (!didStartRouter) {
+        console.warn('Screen share will continue without native audio router.');
+    }
+
+    setScreenShareAudioMuted(true);
+
     const settings = getScreenShareSettings();
 
     try {
         const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
 
+        if (
+            typeof startAttemptId === 'number' &&
+            !isCurrentScreenShareStartAttempt(startAttemptId)
+        ) {
+            nextDisplayStream.getTracks().forEach((track) => {
+                if (track.readyState === 'live') {
+                    track.stop();
+                }
+            });
+            return false;
+        }
+
+        if (videoManager.streams.has("displayVideo")) {
+            nextDisplayStream.getTracks().forEach((track) => {
+                if (track.readyState === 'live') {
+                    track.stop();
+                }
+            });
+            return true;
+        }
+
+        await attachVirtualAudioToScreenShare(nextDisplayStream);
+
         displayStream = nextDisplayStream;
-        videoManager.addStream(displayStream, "displayVideo");
+        applyScreenShareAudioMuteState();
+        videoManager.addStream(displayStream, "displayVideo", {
+            muted: true
+        });
 
         displayStream.getTracks().forEach((track) => {
             track.addEventListener('ended', () => {
@@ -29,6 +327,8 @@ async function startScreenShare() {
         return true;
     } catch (error) {
         console.error('Screen share access failed:', error);
+        stopScreenShareVirtualAudioStream();
+        await stopAudioRouterForScreenShare();
         return false;
     }
 }
@@ -39,6 +339,11 @@ async function startScreenShare() {
  * @returns {void}
  */
 function stopScreenShare() {
+    finishScreenShareStartPending();
+    setScreenShareAudioMuted(true);
+    stopScreenShareVirtualAudioStream();
+    void stopAudioRouterForScreenShare();
+
     if (!displayStream && !videoManager.streams.has("displayVideo")) {
         return;
     }
@@ -136,6 +441,9 @@ function syncMediaControlStates() {
     updateMicButtonState();
     updateCameraButtonState();
     updateStreamButtonState();
+    if (typeof updateScreenShareAudioMuteButtonState === 'function') {
+        updateScreenShareAudioMuteButtonState();
+    }
     updateQuickMuteAllButtonState();
     syncLocalAvatarTile();
 }
@@ -590,9 +898,20 @@ streamButton.addEventListener('click', async () => {
     if (videoManager.streams.has("displayVideo")) {
         stopScreenShare();
     } else {
-        await startScreenShare();
+        const startAttemptId = beginScreenShareStartPending();
+        const didStart = await startScreenShare(startAttemptId);
+
+        if (didStart || isCurrentScreenShareStartAttempt(startAttemptId)) {
+            finishScreenShareStartPending(startAttemptId);
+        }
     }
 });
+
+if (typeof screenShareAudioMuteButton !== 'undefined' && screenShareAudioMuteButton) {
+    screenShareAudioMuteButton.addEventListener('click', () => {
+        toggleScreenShareAudioMute();
+    });
+}
 
 micButton.addEventListener('click', async () => {
     await toggleMic();
@@ -624,6 +943,10 @@ endCall.addEventListener("click", () => {
  * @returns {Promise<void>}
  */
 async function emptyStreams() {
+    finishScreenShareStartPending();
+    setScreenShareAudioMuted(true);
+    stopScreenShareVirtualAudioStream();
+    void stopAudioRouterForScreenShare();
     videoManager.removeAllStreams();
     displaySender = null;
     displayStream = null;

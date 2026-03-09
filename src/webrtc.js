@@ -117,6 +117,9 @@ function scheduleOutgoingCallConnectTimeout() {
  */
 function beginOutgoingCallAttempt() {
     webrtcRuntimeState.isOutgoingCallAttempt = true;
+    if (typeof startOutgoingCallMelody === 'function') {
+        startOutgoingCallMelody();
+    }
     scheduleOutgoingCallConnectTimeout();
 }
 
@@ -236,6 +239,9 @@ function resetCallSession(reason = 'unknown') {
         if (typeof stopIncomingCallMelody === 'function') {
             stopIncomingCallMelody();
         }
+        if (typeof stopOutgoingCallMelody === 'function') {
+            stopOutgoingCallMelody();
+        }
 
         if (incomingCallContainer) {
             incomingCallContainer.classList.add('hidden');
@@ -293,6 +299,9 @@ async function getAnswer(answer) {
         await pc.setRemoteDescription(
             new RTCSessionDescription(answer),
         );
+        if (typeof stopOutgoingCallMelody === 'function') {
+            stopOutgoingCallMelody();
+        }
         scheduleOutgoingCallConnectTimeout();
     } catch (error) {
         console.error('Failed to apply remote answer:', error);
@@ -425,6 +434,9 @@ function initListenersPeerConn(){
         if (state === 'connected') {
         clearOutgoingCallConnectTimeout();
         resetWebRtcReconnectState();
+        if (typeof stopOutgoingCallMelody === 'function') {
+            stopOutgoingCallMelody();
+        }
         activeCall = true
         if (typeof setVideoPanelVisible === 'function') {
             setVideoPanelVisible(true);
@@ -437,6 +449,9 @@ function initListenersPeerConn(){
         syncLocalAvatarTile()
         }
         if (state === 'new' || state === 'connecting') {
+        if (state === 'connecting' && typeof stopOutgoingCallMelody === 'function') {
+            stopOutgoingCallMelody();
+        }
         scheduleOutgoingCallConnectTimeout();
         if (typeof updateCallActionButtonState === 'function') {
             updateCallActionButtonState();

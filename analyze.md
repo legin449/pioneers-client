@@ -5,22 +5,25 @@
 
 ## 1. Что уже улучшено
 - Вынесена единая конфигурация сервера в `src/config/server-config.js`.
+- Добавлен runtime-store `AppRuntime` с доменным state и alias-совместимостью (`src/core/app-runtime.js`).
+- Добавлен preload bridge с allowlist IPC каналов (`src/preload.js`).
+- Реализовано хранение auth-сессии через localStorage + IPC-файл (`src/session-storage.js`, `src/index.js`).
+- Добавлено восстановление сессии на старте и refresh токена с retry API на `401` (`src/login.js`).
 - Устранены дубли URL-логики (`getApiUrl/getWsUrl`) в `login.js`, `usersPanel.js`, `websocket.js`.
 - Убрана устаревшая дублирующая реализация `src/mediaControls.js`.
 - В `media/call-controls.js` выделен общий синхронизатор UI-состояний кнопок.
 - В `webrtc.js` сокращены повторы в управлении reconnect-таймерами.
-- Для WebSocket уже реализован heartbeat + backoff reconnect + ручной reconnect fallback.
+- Для WebSocket реализован heartbeat + stale-connecting check + backoff reconnect + ручной reconnect fallback.
 - Electron переведен на безопасную конфигурацию `contextIsolation: true` + `nodeIntegration: false` (`src/index.js`).
-- Базовый серверный URL по умолчанию переведен на `https://`, для `http://` оставлен только localhost (`src/config/server-config.js`).
-- Закрыты прошлые P0-проблемы из `CodeReview.md` (busy-reject третьего peer и двойной `offer` при WS reconnect).
+- Добавлены runtime-level обработчики ошибок (`window.onerror`, `unhandledrejection`) в `src/ui/runtime-errors.js`.
 
 ## 2. Актуальные риски
 ### P0
 1. Критичных открытых рисков (`P0`) по текущему обзору не зафиксировано.
 
 ### P1
-1. Shared global scope в renderer.
-- Состояние размазано по файлам и связано через глобальные переменные.
+1. Mixed модель state management в renderer.
+- Часть модулей уже опирается на `AppRuntime.state`, но остаются legacy-глобалы и косвенные связи.
 
 2. Непоследовательный async-стиль.
 - В коде одновременно используются `then/catch` и `async/await`.
@@ -46,10 +49,10 @@
 ### Этап 1: Безопасность и стабильность
 1. Реализовать `perfect negotiation` для защиты от glare.
 2. Закрыть race в `incoming.js` для состояния `activeCall === true && !Callee`.
-3. Ввести централизованный обработчик ошибок UI/transport.
+3. Добавить тест-кейсы на auth/session restore и token refresh с websocket reconnect.
 
 ### Этап 2: Управляемость кода
-1. Вынести runtime-state в единый store/event bus.
+1. Довести миграцию к явному store API (`AppRuntime`) без прямых legacy-глобалов.
 2. Унифицировать async-стиль на `async/await`.
 3. Добавить lint + formatter + базовые unit/integration тесты.
 

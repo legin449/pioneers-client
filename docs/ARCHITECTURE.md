@@ -4,46 +4,72 @@
 
 ## 1. Контекст
 Приложение состоит из двух слоёв:
-- Main process (`src/index.js`) — lifecycle Electron-окна, права на media, IPC.
-- Renderer process (`src/index.html` + `src/**/*.js`) — UI, signaling, WebRTC, media-controls.
+- Main process (`src/index.js`) — lifecycle Electron-окна, media permissions, IPC.
+- Renderer process (`src/index.html` + `src/**/*.js`) — UI, signaling, WebRTC, media-controls, auth/session runtime.
 
 ## 2. Main Process
 Файл: `src/index.js`
 
 Основные задачи:
-- Создание главного и дополнительного `BrowserWindow`.
+- Создание главного и дополнительного `BrowserWindow` с `contextIsolation: true`, `nodeIntegration: false`, `preload`.
 - Настройка `desktopCapturer` через `setDisplayMediaRequestHandler`.
-- Выдача разрешений на устройство камеры через `setDevicePermissionHandler`.
+- Выдача разрешений на устройства камеры/микрофона через `setDevicePermissionHandler`.
 - Обработка IPC-событий:
   - `quit-app`
   - `toggle-fullscreen`
   - `second` (второе окно)
+- Обработка IPC `invoke`-каналов:
+  - `get-app-version`
+  - `get-app-author`
+  - `app-meta:get`
+  - `auth-session:write`
+  - `auth-session:read`
+  - `auth-session:clear`
 
-## 3. Renderer Modules
-### 3.1 UI слой
+## 3. Preload bridge
+Файл: `src/preload.js`
+
+- Экспортирует `window.appBridge.invoke(...)` через `contextBridge`.
+- Доступны только allowlist-каналы (см. список выше).
+- Прямой доступ renderer к `ipcRenderer` не предполагается, fallback есть только для legacy-совместимости.
+
+## 4. Renderer Modules
+### 4.1 Runtime и bootstrap
+- `src/core/app-runtime.js` — централизованный runtime-store и event bus (`AppRuntime.on/emit`).
+- `src/ui/bootstrap.js` — точка модульной инициализации UI-хуков.
+- `src/ui/runtime-errors.js` — глобальные `error/unhandledrejection` handlers.
+
+### 4.2 UI слой
 - `src/ui/dom-elements.js` — централизованный доступ к DOM-элементам.
 - `src/ui/app-status.js` — статус WebRTC/WebSocket + runtime-логи.
 - `src/ui/video-panel-resize.js` — resize видеопанели.
-- `src/ui/app-version-modal.js` — модалка версии.
+- `src/ui/app-version-modal.js` — модалка версии через IPC bridge.
 
-### 3.2 Конфигурация
+### 4.3 Конфигурация
 - `src/config/server-config.js`
   - нормализация URL сервера;
   - генерация `getApiUrl` / `getWsUrl`;
   - хранение адреса сервера в `localStorage`.
 
-### 3.3 Сеть и signaling
+### 4.4 Auth/session
+- `src/session-storage.js`
+  - restore/save/clear auth-session;
+  - синхронизация между localStorage и IPC-файлом в `userData`.
 - `src/login.js`
   - авторизация;
-  - инициализация runtime-пользователя;
-  - запуск `connectWS()`.
+  - refresh токена;
+  - startup restore сессии;
+  - logout и cleanup runtime.
+
+### 4.5 Сеть и signaling
 - `src/websocket.js`
   - WebSocket transport;
   - обработка inbound/outbound signaling;
   - heartbeat-проверка + reconnect/backoff;
-  - хранение shared runtime state.
+  - ручной reconnect fallback;
+  - реакция на auth-close с попыткой refresh токена.
 
-### 3.4 WebRTC
+### 4.6 WebRTC
 - `src/webrtc.js`
   - создание/сброс `RTCPeerConnection`;
   - `offer/answer` обработка;
@@ -51,65 +77,75 @@
   - reconnect-окно и попытки восстановления RTC;
   - восстановление после reconnect signaling через `handleWebSocketReconnected`.
 
-### 3.5 Media
+### 4.7 Media
 - `src/media/avatar.js` — аватар-трек при отсутствии live-видео.
 - `src/media/local-tracks.js` — lifecycle mic/camera tracks.
-- `src/media/screen-share-utils.js` — ограничения screen-share и Linux fallback.
+- `src/media/screen-share-utils.js` — screen-share constraints и Linux audio fallback.
 - `src/media/button-state.js` — состояние иконок и кнопок.
 - `src/media/call-controls.js` — call UI actions + quick mute snapshot.
 
-### 3.6 Остальные модули
+### 4.8 Остальные модули
 - `src/incoming.js` — UX входящего звонка.
-- `src/usersPanel.js` — online users list + выбор Callee.
+- `src/usersPanel.js` — online users list + фильтрация + выбор Callee.
 - `src/chat.js` — demo chat.
 - `src/videoManager.js` — рендер и управление видеоплитками.
 
-## 4. Основные сценарии
-### 4.1 Авторизация
+## 5. Основные сценарии
+### 5.1 Авторизация
 1. Пользователь вводит логин/пароль/URL сервера.
 2. `login.js` вызывает `POST /api/v1/login`.
 3. При успехе:
 - скрывается login panel;
 - инициализируются `Caller` и `apiKey`;
+- сессия сохраняется через `saveAuthSession`;
 - запускается `connectWS()`.
 
-### 4.2 Исходящий звонок
+### 5.2 Восстановление сессии на старте
+1. На `window.load` вызывается `restoreAuthSessionOnStartup()`.
+2. Сессия читается через IPC (`auth-session:read`) или localStorage backup.
+3. При валидных данных токен при необходимости обновляется.
+4. UI сразу переводится в авторизованное состояние и запускается `connectWS()`.
+
+### 5.3 Исходящий звонок
 1. Нажатие `call` в `media/call-controls.js`.
 2. Инициализация `RTCPeerConnection`.
 3. Гарантируется локальный mic track.
 4. Отправляется `offer` через signaling.
 5. После `connected` открываются in-call controls.
 
-### 4.3 Входящий звонок
+### 5.4 Входящий звонок
 1. В `websocket.js` приходит `offer`.
 2. `incoming.js` показывает баннер или обрабатывает offer сразу.
 3. При accept:
 - подготавливаются локальные медиа;
 - выполняется `getOffer()` и отправляется `answer`.
 
-### 4.4 Screen share
-1. Получение `getDisplayMedia` constraints.
-2. Linux fallback логика для audio restrictions.
-3. Добавление track-ов в peer.
+### 5.5 Screen share
+1. Формируются `getDisplayMedia` constraints (preset + fps).
+2. На Linux используется fallback: повторная попытка без `restrictOwnAudio`.
+3. Треки добавляются в peer.
 4. Остановка по `ended` или вручную.
 
-### 4.5 Reconnect signaling/RTC
+### 5.6 Reconnect signaling/RTC
 1. `websocket.js` поднимает reconnect c heartbeat и backoff.
 2. После `WebSocket open` вызывается `Register()` и `handleWebSocketReconnected(...)`.
 3. `webrtc.js` запускает попытку re-offer/ICE restart при необходимости.
-4. Подробные известные проблемы flow указаны в `CodeReview.md`.
+4. При auth-ошибке websocket выполняется silent refresh токена и повторное подключение.
 
-## 5. Глобальное состояние
-Состояние shared между renderer-скриптами (global scope).
+## 6. Runtime state
+Каноничное состояние — `window.AppRuntime.state`.
 
-Ключевые группы:
-- Пользователь/сессия: `Caller`, `Callee`, `apiKey`.
-- Transport: `socket`.
-- RTC: `pc`, `turn_config`, sender-ы.
-- Media: track/stream ссылки.
-- UI flags: `activeCall`, `pendingOffer`, reconnect flags.
+Ключевые домены:
+- `auth`: токен, authState, promise refresh.
+- `call`: Caller/Callee, activeCall, pendingOffer.
+- `media`: треки/стримы/sender-ы, quick mute snapshot.
+- `webrtc`: `pc`, `turnConfig`.
+- `ws`: socket, reconnect timers/flags, heartbeat timestamps.
+- `ui`: ссылки на элементы входящего звонка.
 
-## 6. Текущие архитектурные риски
-- Сильная связность между модулями через глобальные переменные.
-- Отсутствие типизированного контракта между слоями.
-- Нет автотестов на ключевые сценарии call lifecycle.
+Для совместимости поддерживаются alias-глобалы (`Caller`, `Callee`, `apiKey`, `socket`, `pc` и т.д.).
+
+## 7. Текущие архитектурные риски
+- В проекте всё ещё mixed-модель state management (часть кода опирается на legacy globals).
+- Отсутствует типизированный контракт между signaling и renderer-модулями.
+- Нет автотестов на ключевые сценарии call lifecycle и auth/session restore.

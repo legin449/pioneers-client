@@ -417,7 +417,7 @@ body {
   min-height: 0;
   background: var(--content-bg);
   display: grid;
-  grid-template-rows: minmax(240px, 48vh) auto minmax(0, 1fr) auto;
+  grid-template-rows: var(--video-panel-row, minmax(240px, 48vh)) auto minmax(0, 1fr) auto;
 }
 
 .content.chat-only {
@@ -605,7 +605,7 @@ body.app-video-only .video-panel {
 }
 
 .chat-messages {
-  min-height: 0;
+  min-height: var(--chat-messages-min-height, 92px);
   overflow-y: auto;
   padding: 14px 16px;
 }

@@ -63,3 +63,26 @@ build_win:
     paths:
       - ./pkg
     expire_in: 1 hour
+
+
+build_macos:
+  stage: build
+  tags:
+    - mac-mini-runner
+  rules:
+    - when: on_success
+  needs:
+    - job: init_vars
+      artifacts: true
+  script:
+    - mkdir -p ./pkg
+
+    # сбока macos пакета
+    - npm i -D electron-builder
+    - npm run dist:mac -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
+    - MAC_SRC=$(find ./dist -maxdepth 1 -type f -name "*.dmg" | head -n 1)
+    - mv "$MAC_SRC" "./pkg/$MAC_NAME"
+  artifacts:
+    paths:
+      - ./pkg
+    expire_in: 1 hour

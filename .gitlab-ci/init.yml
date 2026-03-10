@@ -22,6 +22,7 @@ init_vars:
       ARCHLINUX_NAME="$PACKAGE_BASENAME.pkg.tar.zst"
       ARCHLINUX_PKG_NAME="$PKG_NAME-$PKGVER.pkg.tar.zst"
       APPIMAGE_NAME="$PACKAGE_BASENAME.AppImage"
+      MAC_NAME="$PACKAGE_BASENAME.dmg"
       echo "ARCHLINUX_PKG_NAME=${ARCHLINUX_PKG_NAME}" > build.env
       echo "PKG_NAME=${PKG_NAME}" >> build.env
       echo "PACKAGE_BASENAME=${PACKAGE_BASENAME}" >> build.env
@@ -29,6 +30,7 @@ init_vars:
       echo "WIN_NAME=${WIN_NAME}" >> build.env
       echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env
       echo "APPIMAGE_NAME=${APPIMAGE_NAME}" >> build.env
+      echo "MAC_NAME=${MAC_NAME}" >> build.env
   artifacts:
     reports:
       dotenv: build.env

@@ -8,7 +8,7 @@ build_appimage:
       artifacts: true
   script:
     - mkdir -p ./pkg
-
+    - npm ci
     # сбока AppImage пакета
     - npm run dist:appimage -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
     - APPIMAGE_SRC=$(find ./dist -maxdepth 1 -type f -name "*.AppImage" -printf "%f\n" | head -n 1)
@@ -31,7 +31,7 @@ build_archlinux:
       artifacts: true
   script:
     - mkdir -p ./pkg
-
+    - npm ci
     # сборка archlinux пакета
     - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
     - ARCHLINUX_SRC=$(find ./dist -maxdepth 1 -type f -name "*.pacman" -printf "%f\n" | head -n 1)
@@ -54,7 +54,7 @@ build_win:
       artifacts: true
   script:
     - mkdir -p ./pkg
-
+    - npm ci
     # сбока windows пакета
     - npm run dist:win -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
     - WIN_SRC=$(find ./dist -maxdepth 1 -type f -name "*.exe" -printf "%f\n" | head -n 1)
@@ -76,7 +76,7 @@ build_macos:
       artifacts: true
   script:
     - mkdir -p ./pkg
-
+    - npm ci
     # сбока macos пакета
     - npm i -D electron-builder
     - npm run dist:mac -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"

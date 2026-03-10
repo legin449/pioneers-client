@@ -83,3 +83,21 @@ publish_win:
         --upload-file "./pkg/${WIN_NAME}" \
         "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${WIN_NAME}"
 
+publish_macos:
+  stage: publish
+  tags:
+    - mac-mini-runner
+  rules:
+    - when: on_success
+  needs:
+    - job: init_vars
+      artifacts: true
+    - job: build_macos
+      artifacts: true
+  script:
+    - echo "Публикация $MAC_NAME в Package Registry"
+    - |
+      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        --upload-file "./pkg/${MAC_NAME}" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${MAC_NAME}"
+

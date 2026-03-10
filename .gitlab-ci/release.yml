@@ -12,6 +12,8 @@ release:
       artifacts: true
     - job: build_win
       artifacts: true
+    - job: build_macos
+      artifacts: true
   before_script:
     - glab auth login --hostname "$CI_SERVER_HOST" --token "$GITLAB_TOKEN"
   script:
@@ -21,6 +23,7 @@ release:
         "./pkg/${APPIMAGE_NAME}" \
         "./pkg/${ARCHLINUX_NAME}" \
         "./pkg/${WIN_NAME}" \
+        "./pkg/${MAC_NAME}" \
         --ref "${CI_COMMIT_SHA}" \
         --name "Релиз ${CI_COMMIT_TAG}" \
         --notes "Релиз тега ${CI_COMMIT_TAG}"

@@ -41,13 +41,13 @@ publish_archlinux:
     ## перемещаем новую сборку в репозиторий
     - |
       mv "./pkg/$ARCHLINUX_NAME" \
-      "$PACKAGES_DIR/$ARCHLINUX_PKG_NAME"
+      "$PACKAGES_DIR/$ARCHLINUX_NAME"
     
     ## входим в каталог репозитория
     - cd "./$ARCHLINUX_REPO_NAME"
 
     ## индексируем новые пакеты в бд
-    - repo-add ./repo/x86_64/pioneers.db.tar.gz "./repo/x86_64/$ARCHLINUX_PKG_NAME"
+    - repo-add -R ./repo/x86_64/pioneers.db.tar.gz "./repo/x86_64/$ARCHLINUX_NAME"
 
     ## ВНИМАНИЕ! КОСТЫЛИ!
     ## удаляем ссылку pioneers.db на pioneers.db.tar.gz
@@ -56,6 +56,9 @@ publish_archlinux:
     ## удаляем ссылку pioneers.files на pioneers.files.tar.gz
     - rm ./repo/x86_64/pioneers.files
     - cp ./repo/x86_64/pioneers.files.tar.gz ./repo/x86_64/pioneers.files
+
+    ## удаление мусора
+    - rm ./repo/x86_64/*.old
 
     ## пушим в арч репчик
     - |
@@ -82,4 +85,22 @@ publish_win:
       curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
         --upload-file "./pkg/${WIN_NAME}" \
         "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${WIN_NAME}"
+
+publish_macos:
+  stage: publish
+  tags:
+    - mac-mini-runner
+  rules:
+    - when: on_success
+  needs:
+    - job: init_vars
+      artifacts: true
+    - job: build_macos
+      artifacts: true
+  script:
+    - echo "Публикация $MAC_NAME в Package Registry"
+    - |
+      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        --upload-file "./pkg/${MAC_NAME}" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${MAC_NAME}"
 

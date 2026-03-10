@@ -6,10 +6,24 @@ build_appimage:
   needs:
     - job: init_vars
       artifacts: true
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: "$CI_PROJECT_NAME-appimage"
+    paths:
+      - .npm/_cacache/
+      - .cache/electron/
+      - .cache/electron-builder/
+    policy: pull-push
+  variables:
+    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+    ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/electron"
+    ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
   script:
-    - mkdir -p ./pkg
-
-    # сбока AppImage пакета
+    - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
+    - npm ci --prefer-offline --no-audit
+    # сборка AppImage пакета
     - npm run dist:appimage -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
     - APPIMAGE_SRC=$(find ./dist -maxdepth 1 -type f -name "*.AppImage" -printf "%f\n" | head -n 1)
     - mv "./dist/$APPIMAGE_SRC" "./pkg/$APPIMAGE_NAME"
@@ -29,9 +43,23 @@ build_archlinux:
   needs:
     - job: init_vars
       artifacts: true
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: "$CI_PROJECT_NAME-archlinux"
+    paths:
+      - .npm/_cacache/
+      - .cache/electron/
+      - .cache/electron-builder/
+    policy: pull-push
+  variables:
+    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+    ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/electron"
+    ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
   script:
-    - mkdir -p ./pkg
-
+    - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
+    - npm ci --prefer-offline --no-audit
     # сборка archlinux пакета
     - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
     - ARCHLINUX_SRC=$(find ./dist -maxdepth 1 -type f -name "*.pacman" -printf "%f\n" | head -n 1)
@@ -52,13 +80,50 @@ build_win:
   needs:
     - job: init_vars
       artifacts: true
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: "$CI_PROJECT_NAME-windows"
+    paths:
+      - .npm/_cacache/
+      - .cache/electron/
+      - .cache/electron-builder/
+    policy: pull-push
+  variables:
+    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+    ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/electron"
+    ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
   script:
-    - mkdir -p ./pkg
-
+    - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
+    - npm ci --prefer-offline --no-audit
     # сбока windows пакета
     - npm run dist:win -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
     - WIN_SRC=$(find ./dist -maxdepth 1 -type f -name "*.exe" -printf "%f\n" | head -n 1)
     - mv "./dist/$WIN_SRC" "./pkg/$WIN_NAME"
+  artifacts:
+    paths:
+      - ./pkg
+    expire_in: 1 hour
+
+
+build_macos:
+  stage: build
+  tags:
+    - mac-mini-runner
+  rules:
+    - when: on_success
+  needs:
+    - job: init_vars
+      artifacts: true
+  script:
+    - mkdir -p ./pkg
+    - npm ci
+    # сбока macos пакета
+    - npm i -D electron-builder
+    - npm run dist:mac -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
+    - MAC_SRC=$(find ./dist -maxdepth 1 -type f -name "*.dmg" | head -n 1)
+    - mv "$MAC_SRC" "./pkg/$MAC_NAME"
   artifacts:
     paths:
       - ./pkg

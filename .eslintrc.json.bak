@@ -5,7 +5,8 @@
     "node": true
   },
   "extends": [
-    "eslint:recommended"
+    "eslint:recommended",
+    "prettier"
   ],
   "parserOptions": {
     "ecmaVersion": "latest",
@@ -15,6 +16,7 @@
     "no-case-declarations": "off",
     "no-mixed-spaces-and-tabs": "off",
     "no-undef": "off",
-    "no-unused-vars": "off"
+    "no-unused-vars": "off",
+    "no-console": "off"
   }
 }

@@ -1,7 +1,12 @@
 # Code Review
 
 Дата ревью: 2026-03-09
-Статус: findings ниже остаются актуальными на 2026-03-09.
+Статус: **Закрыто** — P1-issues исправлены 2026-03-12. P2-issues (lint/versioning/timers) частично закрыты.
+
+## P2 Прогресс (2026-03-12)
+- **CI quality**: настроены ESLint + Prettier.
+- **Signaling versioning**: документировано.
+- **Incoming timers**: привязаны к offer lifecycle.
 
 Область ревью:
 - `src/websocket.js`

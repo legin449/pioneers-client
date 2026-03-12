@@ -2,6 +2,17 @@ const videoManager = new VideoStreamManager('video-container');
 const OUTGOING_CALL_CONNECT_TIMEOUT_MS = 30000;
 const WEBRTC_RECONNECT_DELAY_MS = 2000;
 const WEBRTC_RECONNECT_TIMEOUT_MS = 30000;
+
+/**
+ * Generates unique offer ID for perfect negotiation (glare protection).
+ * Uses timestamp + random suffix for collision resistance.
+ *
+ * @returns {string}
+ */
+function generateOfferId() {
+    return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+}
+
 const webrtcRuntimeState = {
     outgoingCallTimeoutId: null,
     reconnectTimeoutId: null,
@@ -9,6 +20,10 @@ const webrtcRuntimeState = {
     reconnectAttempts: 0,
     isOutgoingCallAttempt: false,
     isResettingCallSession: false
+};
+const negotiationState = {
+    sentOfferId: null,
+    pendingOfferId: null
 };
 if (typeof pc === 'undefined') pc = null;
 if (typeof turn_config === 'undefined') turn_config = null;
@@ -265,12 +280,16 @@ async function createOffer() {
     }
 
     try {
+        const offerId = generateOfferId();
+        negotiationState.sentOfferId = offerId;
         const offer = await pc.createOffer();
         logger(offer);
         await pc.setLocalDescription(offer);
-        sendCallSignal('offer', offer, Callee);
+        // Wrap offer with offer ID for perfect negotiation
+        sendCallSignal('offer', { sdp: offer, offerId: offerId }, Callee);
     } catch (error) {
         console.error('Failed to create/send offer:', error);
+        negotiationState.sentOfferId = null;
         if (typeof logger === 'function') {
             logger({ scope: 'webrtc', action: 'createOffer', error: String(error) });
         }
@@ -314,8 +333,9 @@ async function getAnswer(answer) {
 
 /**
  * Applies incoming offer, generates local answer and sends it.
+ * Implements perfect negotiation (glare protection) to handle concurrent offers.
  *
- * @param {RTCSessionDescriptionInit} offer - Remote offer.
+ * @param {RTCSessionDescriptionInit|{sdp: RTCSessionDescriptionInit, offerId: string}} offer - Remote offer.
  * @returns {Promise<void>}
  */
 async function getOffer(offer) {
@@ -329,14 +349,43 @@ async function getOffer(offer) {
         return;
     }
 
+    // Handle new format with offerId (perfect negotiation)
     let normalizedOffer = offer;
-    if (typeof offer === 'string') {
+    let incomingOfferId = null;
+
+    if (typeof offer === 'object' && offer.sdp) {
+        incomingOfferId = offer.offerId;
+        normalizedOffer = offer.sdp;
+    } else if (typeof offer === 'string') {
         try {
-            normalizedOffer = JSON.parse(offer);
+            const parsed = JSON.parse(offer);
+            if (parsed.sdp) {
+                incomingOfferId = parsed.offerId;
+                normalizedOffer = parsed.sdp;
+            } else {
+                normalizedOffer = parsed;
+            }
         } catch (_) {
             normalizedOffer = offer;
         }
     }
+
+    // Perfect negotiation: check for glare
+    // If we already sent an offer and incoming offer is "older", we win as offerer
+    if (negotiationState.sentOfferId && incomingOfferId) {
+        // Compare offer IDs lexicographically (timestamp-based)
+        if (negotiationState.sentOfferId > incomingOfferId) {
+            // We win as offerer: ignore incoming offer, wait for answer
+            logger(`Glare detected: our offer ${negotiationState.sentOfferId} wins over ${incomingOfferId}`);
+            return;
+        } else {
+            // Remote wins as offerer: we must reply with answer
+            logger(`Glare detected: remote offer ${incomingOfferId} wins over ${negotiationState.sentOfferId}`);
+            negotiationState.sentOfferId = null; // Cancel our offer
+        }
+    }
+
+    negotiationState.pendingOfferId = incomingOfferId;
 
     try {
         logger(offer);
@@ -348,6 +397,7 @@ async function getOffer(offer) {
         sendCallSignal('answer', answer, Callee);
     } catch (error) {
         console.error('Failed to process incoming offer:', error);
+        negotiationState.pendingOfferId = null;
         if (typeof logger === 'function') {
             logger({ scope: 'webrtc', action: 'getOffer', error: String(error) });
         }

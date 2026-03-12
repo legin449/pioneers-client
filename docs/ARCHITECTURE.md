@@ -1,6 +1,6 @@
 # Архитектура проекта
 
-Актуализировано: 2026-03-09.
+Актуализировано: 2026-03-12.
 
 ## 1. Контекст
 Приложение состоит из двух слоёв:
@@ -73,6 +73,7 @@
 - `src/webrtc.js`
   - создание/сброс `RTCPeerConnection`;
   - `offer/answer` обработка;
+  - **perfect negotiation** — защита от glare через `generateOfferId()` и `negotiationState`;
   - ICE кандидаты;
   - reconnect-окно и попытки восстановления RTC;
   - восстановление после reconnect signaling через `handleWebSocketReconnected`.
@@ -146,6 +147,7 @@
 Для совместимости поддерживаются alias-глобалы (`Caller`, `Callee`, `apiKey`, `socket`, `pc` и т.д.).
 
 ## 7. Текущие архитектурные риски
-- В проекте всё ещё mixed-модель state management (часть кода опирается на legacy globals).
+- P1-issues (glare protection, race condition) исправлены 2026-03-12.
+- P2-issues (CI/linting, signaling version, timer binding) частично закрыты 2026-03-12.
 - Отсутствует типизированный контракт между signaling и renderer-модулями.
 - Нет автотестов на ключевые сценарии call lifecycle и auth/session restore.

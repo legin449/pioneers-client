@@ -28,35 +28,37 @@ if (userSearchInput) {
  *
  * @returns {void}
  */
-function GetOnliners(){
-    const request = typeof authFetch === 'function'
-        ? authFetch('/api/v1/getOnline', {
-            method: 'GET',
-            headers: {
-                'Content-Type': 'application/json'
-            }
-        })
-        : fetch(getApiUrl('/api/v1/getOnline'), {
-            method: 'GET',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': 'Bearer ' + apiKey
-            }
-        });
+async function GetOnliners() {
+    try {
+        let response;
+        if (typeof authFetch === 'function') {
+            response = await authFetch('/api/v1/getOnline', {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+        } else {
+            response = await fetch(getApiUrl('/api/v1/getOnline'), {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + apiKey
+                }
+            });
+        }
 
-    request
-        .then(async (response) => {
-            if (!response.ok) {
-                throw new Error(`Failed to get online users: ${response.status}`);
-            }
-            return response.json();
-        })
-        .then((data) => {
-            logger(data);
-            onlineUsersCache = normalizeUsers(data);
-            renderUsersList();
-        })
-        .catch((error) => console.error('Error loading online users:', error));
+        if (!response.ok) {
+            throw new Error(`Failed to get online users: ${response.status}`);
+        }
+
+        const data = await response.json();
+        logger(data);
+        onlineUsersCache = normalizeUsers(data);
+        renderUsersList();
+    } catch (error) {
+        console.error('Error loading online users:', error);
+    }
 }
 
 /**

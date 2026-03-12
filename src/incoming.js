@@ -4,7 +4,8 @@ const incomingState = {
     ringContext: null,
     ringLoopTimeoutId: null,
     ringActive: false,
-    offerTimeoutId: null
+    offerTimeoutId: null,
+    activeOfferId: null  // Tracks the specific offer this timer belongs to
 };
 
 /**
@@ -19,6 +20,7 @@ function clearIncomingOfferTimeout() {
 
     clearTimeout(incomingState.offerTimeoutId);
     incomingState.offerTimeoutId = null;
+    incomingState.activeOfferId = null;
 }
 
 /**
@@ -149,18 +151,25 @@ function showIncomingCall(callerName, offer) {
         return;
     }
     
+    // Extract offerId from offer if available (for perfect negotiation)
+    const offerId = (offer && offer.offerId) ? offer.offerId : `incoming-${Date.now()}`;
+    
     incomingCallerName.textContent = callerName;
     pendingOffer = offer;
     incomingCallContainer.classList.remove('hidden');
     startIncomingCallMelody();
 
+    // Clear previous timer and associate new one with this specific offer
     clearIncomingOfferTimeout();
-    const scheduledOffer = offer;
+    incomingState.activeOfferId = offerId;
+    
+    const scheduledOfferId = offerId;
     // Автоматически скрыть через 30 секунд если не ответили.
     incomingState.offerTimeoutId = setTimeout(() => {
         incomingState.offerTimeoutId = null;
+        incomingState.activeOfferId = null;
         if (
-            pendingOffer === scheduledOffer &&
+            incomingState.activeOfferId === scheduledOfferId &&
             incomingCallContainer &&
             !incomingCallContainer.classList.contains('hidden')
         ) {
@@ -177,6 +186,7 @@ function showIncomingCall(callerName, offer) {
 async function acceptIncomingCall() {
     clearIncomingOfferTimeout();
     stopIncomingCallMelody();
+    incomingState.activeOfferId = null;
     if (incomingCallContainer) {
         incomingCallContainer.classList.add('hidden');
     }
@@ -208,6 +218,7 @@ async function acceptIncomingCall() {
 function rejectIncomingCall() {
     clearIncomingOfferTimeout();
     stopIncomingCallMelody();
+    incomingState.activeOfferId = null;
     if (incomingCallContainer) {
         incomingCallContainer.classList.add('hidden');
     }
@@ -248,24 +259,34 @@ function handleIncomingOffer(caller, offerData) {
         return;
     }
 
-    if (hasActiveCall()) {
+    // Check for active call - includes Callee validation to prevent race condition
+    // Race condition: activeCall === true && !Callee means we're in transition state
+    const hasEstablishedCall = activeCall && Callee;
+    const hasActivePeerConnection = pc && pc.connectionState === 'connected';
+    
+    if (hasEstablishedCall || hasActivePeerConnection) {
+        // If we have an established call with a known callee
         if (Callee && caller !== Callee) {
             logger(`Incoming offer from ${caller} rejected: active call with ${Callee}`);
             sendCallSignal('reject', { reason: 'busy' }, caller);
             return;
         }
 
-        // Если есть активный звонок, принимаем offer от текущего собеседника.
-        logger("Активный звонок обнаружен, принимаем offer текущего собеседника автоматически");
-        processOffer(caller, offerData);
-    } else {
-        // Если нет активного звонка, показываем плашку
-        logger("Нет активного звонка, показываем плашку входящего вызова");
-        showIncomingCall(caller, {
-            caller: caller,
-            data: offerData
-        });
+        // If activeCall is true but Callee is not set (race condition window),
+        // or caller matches current Callee, accept the offer
+        if (!Callee || caller === Callee) {
+            logger("Активный звонок обнаружен, принимаем offer текущего собеседника автоматически");
+            processOffer(caller, offerData);
+            return;
+        }
     }
+
+    // No active call - show incoming call banner
+    logger("Нет активного звонка, показываем плашку входящего вызова");
+    showIncomingCall(caller, {
+        caller: caller,
+        data: offerData
+    });
 }
 
 /**

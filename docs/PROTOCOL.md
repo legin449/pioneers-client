@@ -1,6 +1,6 @@
 # API и Signaling протокол
 
-Актуализировано: 2026-03-09.
+Актуализировано: 2026-03-12.
 
 ## 1. HTTP API
 Базовый URL формируется в `src/config/server-config.js`.
@@ -77,7 +77,7 @@ URL формируется `getWsUrl()` в `src/config/server-config.js` и от
 
 ### Outbound типы
 - `connect` — регистрация текущего пользователя в signaling backend.
-- `offer` — отправка SDP offer.
+- `offer` — отправка SDP offer. **Формат**: `{ sdp: RTCSessionDescriptionInit, offerId: string }` (offerId добавлен для perfect negotiation/glare protection).
 - `answer` — отправка SDP answer.
 - `candidate` — отправка ICE candidate.
 - `reject` — отклонение входящего звонка.
@@ -114,7 +114,41 @@ URL формируется `getWsUrl()` в `src/config/server-config.js` и от
 - reconnect window timeout (`WEBRTC_RECONNECT_TIMEOUT_MS`);
 - попытка восстановить signaling-состояние после reconnect WebSocket.
 
-## 5. Примечания
+## 5. Версионирование протокола
+Текущая версия: **v1** (не версионирована, de-facto).
+
+### Рекомендуемая схема для production:
+- Добавить поле `version` в каждый signaling message.
+- Формат: `major.minor` (например, `v1.0`).
+- При изменении контракта:
+  - `major` — ломающие изменения (новые обязательные поля, изменённый формат).
+  - `minor` — обратно-совместимые изменения (новые опциональные поля).
+
+### Пример расширенного сообщения:
+```json
+{
+  "type": "offer",
+  "version": "v1.1",
+  "from": "user1",
+  "to": "user2",
+  "data": {},
+  "token": "..."
+}
+```
+
+### Рекомендации:
+- Хранить версию контракта в отдельном конфиг-файле или константе.
+- При получении сообщения с несовместимой версией — логировать warning и опционально отклонять.
+- Добавить integration-тесты на ключевые сценарии signaling (offer/answer/candidate sequence).
+
+## 6. Perfect Negotiation (Glare Protection)
+При одновременном offer от обоих сторон (glare) используется timestamp-based разрешение:
+- Каждый offer содержит уникальный `offerId` формата `{timestamp}-{random}`.
+- При получении входящего offer клиент сравнивает свой `sentOfferId` с входящим `offerId`.
+- Если локальный `sentOfferId` больше (новее) — игнорируем входящий offer, ждём answer.
+- Если входящий `offerId` больше — отзываем локальный offer и отвечаем на входящий.
+
+## 7. Примечания
 - Протокол не версионирован и не типизирован.
 - Часть типов и payload-ов задается de-facto через код клиента/сервера.
 - Для production рекомендуется добавить версию протокола и контрактные тесты.

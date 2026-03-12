@@ -2,7 +2,7 @@
 
 Десктоп-клиент на Electron для авторизации, списка онлайн-пользователей, WebRTC-звонков (микрофон/камера/шаринг экрана) и встроенного чата.
 
-Последняя актуализация документации: 2026-03-09.
+Последняя актуализация документации: 2026-03-12.
 
 ## Возможности
 - Логин через backend (`/api/v1/login`) с хранением токена в runtime.
@@ -88,8 +88,18 @@ Renderer использует общий global scope, поэтому важен
 
 ## Ограничения
 - В renderer остаётся зависимость от shared globals (через алиасы к `AppRuntime.state`).
-- Чат работает как демо-режим (in-memory).
-- Нет автотестов и линтера (скрипт `lint` заглушка).
+- Чат работает как демо-режим (in-memory), требует серверную часть для полноценной работы.
+- Нет автотестов (только lint + format).
+
+## Исправления 2026-03-12 (P1)
+- **Perfect negotiation**: добавлена защита от WebRTC glare через `offerId` и `negotiationState`.
+- **Race condition**: исправлено окно гонки при `activeCall === true && !Callee`.
+- **Async/await**: унифицирован стиль в `GetOnliners()`.
+
+## Исправления 2026-03-12 (P2)
+- **CI quality checks**: настроены ESLint + Prettier, добавлены npm scripts.
+- **Signaling versioning**: документировано в `docs/PROTOCOL.md`.
+- **Incoming timers**: таймеры привязаны к конкретному offer через `activeOfferId`.
 
 ## Рекомендации для production
 - Сохранить текущий безопасный режим Electron (`contextIsolation: true`, `nodeIntegration: false`, IPC через preload allowlist).

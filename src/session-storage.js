@@ -6,24 +6,6 @@ const AUTH_SESSION_LEGACY_KEYS = [
     'pioneers_auth_session:test',
     'pioneers_auth_session:unknown'
 ];
-let ipcRendererInstance = null;
-
-/**
- * @returns {import('electron').IpcRenderer|null}
- */
-function getIpcRenderer() {
-    if (ipcRendererInstance) {
-        return ipcRendererInstance;
-    }
-
-    try {
-        const { ipcRenderer } = require('electron');
-        ipcRendererInstance = ipcRenderer;
-        return ipcRendererInstance;
-    } catch (_) {
-        return null;
-    }
-}
 
 /**
  * @returns {{invoke: (channel: string, ...args: unknown[]) => Promise<unknown>}|null}
@@ -45,16 +27,11 @@ function getAppBridge() {
  */
 async function invokeIpc(channel, ...args) {
     const bridge = getAppBridge();
-    if (bridge) {
-        return bridge.invoke(channel, ...args);
-    }
-
-    const ipcRenderer = getIpcRenderer();
-    if (!ipcRenderer) {
+    if (!bridge) {
         throw new Error('IPC transport is unavailable');
     }
 
-    return ipcRenderer.invoke(channel, ...args);
+    return bridge.invoke(channel, ...args);
 }
 
 /**
@@ -156,7 +133,7 @@ export async function saveAuthSession(session) {
     const rawPayload = JSON.stringify(payload);
     localStorage.setItem(AUTH_SESSION_STORAGE_KEY, rawPayload);
 
-    if (!getAppBridge() && !getIpcRenderer()) {
+    if (!getAppBridge()) {
         return;
     }
 
@@ -173,7 +150,7 @@ export async function saveAuthSession(session) {
 export async function clearAuthSession() {
     clearLocalAuthStorage();
 
-    if (!getAppBridge() && !getIpcRenderer()) {
+    if (!getAppBridge()) {
         return;
     }
 
@@ -188,7 +165,7 @@ export async function clearAuthSession() {
  * @returns {Promise<{username: string, password: string, token: string, serverUrl: string, client: string}|null>}
  */
 export async function loadAuthSession() {
-    if (getAppBridge() || getIpcRenderer()) {
+    if (getAppBridge()) {
         try {
             const raw = await invokeIpc('auth-session:read');
             const parsed = parseAndValidateRawAuthSession(raw);

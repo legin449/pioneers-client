@@ -1,7 +1,7 @@
 import {loginButton, logoutButton, loginField, passwordField, serverUrlField, loginPanel, app} from './ui/dom-elements.js';
 import {getApiUrl, normalizeServerBaseUrl, getApiBaseUrl, setServerBaseUrl} from './config/server-config.js';
 // socket imported dynamically to avoid circular dependency
-// import {saveAuthSession, clearAuthSession, loadAuthSession} from './session-storage.js';
+import {saveAuthSession, clearAuthSession, loadAuthSession} from './session-storage.js';
 import {resetCallSession} from './core/call-session-runtime.js';
 import {connectWS, clearWsReconnectTimer, setManualWsReconnectVisibility} from './websocket.js';
 import {Caller, Callee, apiKey, setCaller, setCallee, setApiKey} from './auth-state.js';

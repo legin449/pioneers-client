@@ -57,6 +57,24 @@ Legacy события `offer`, `answer`, `candidate`, `turn_secret` больше
 
 ## Что еще требует внимания
 
+### 0. Восстановить потерянный Electron-side функционал после перехода на Forge
+
+Во время сверки с оригиналом были найдены реальные регрессии вне LiveKit-слоя:
+
+- пропавший preload IPC bridge;
+- пропавшие `auth-session:*` handlers;
+- пропавшие `get-app-version/get-app-author`;
+- пропавшие `audio-router:start/stop`;
+- отсутствие `build/modules/audio_router_rs.node` в текущем дереве проекта.
+
+На 2026-03-14 это уже исправлено в текущей ветке:
+
+- `src/main.js` снова обслуживает нужные IPC каналы;
+- `src/preload.js` снова публикует `window.appBridge.invoke(...)`;
+- `src/session-storage.js` снова использует IPC-backed persistence;
+- `build/modules/audio_router_rs.node` и сопутствующие build resources возвращены;
+- `forge.config.js` обновлен для упаковки native `.node` ресурсов.
+
 ### 1. Проверить backend contract для LiveKit token endpoint
 
 Клиент теперь отправляет `roomName` при запросе токена и использует его же в payload `call`.
@@ -117,7 +135,16 @@ Legacy события `offer`, `answer`, `candidate`, `turn_secret` больше
 - local end / remote end;
 - свой preview screen share;
 - screen share stop;
+- screen share audio через native router на Linux;
+- version modal и startup restore auth-session после перезапуска приложения;
 - reconnect WebSocket во время звонка.
+
+### 3. Решить вопрос packaging parity с оригиналом
+
+С точки зрения desktop distribution часть функциональности пока не перенесена один в один:
+
+- в оригинале были `electron-builder` цели под `portable/dmg/pacman/AppImage`;
+- текущая ветка подтверждена на `electron-forge package`, но не повторяет весь набор исторических distributable targets.
 
 ## Короткий вывод
 

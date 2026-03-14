@@ -2,6 +2,8 @@ import {Caller, Callee} from '../auth-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 
+const remoteAvatarNamesByStreamId = new Map();
+
 function hasLegacyActiveCall() {
     return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
 }
@@ -193,18 +195,22 @@ function isCameraAvatarEligibleStreamId(streamId) {
     return streamId.endsWith('-camera');
 }
 
+function getRemoteAvatarNameForStream(streamId) {
+    return remoteAvatarNamesByStreamId.get(streamId) || (Callee || 'peer').trim() || 'peer';
+}
+
 /**
  * Syncs avatar overlay state for all remote streams.
  *
  * @returns {void}
  */
 function syncRemoteAvatarTiles() {
-    const remoteName = (Callee || 'peer').trim() || 'peer';
-    const remoteInitial = getAvatarInitialByName(remoteName);
-    const remoteColor = getAvatarColor(remoteName);
-
     videoManager.streams.forEach((stream, streamId) => {
         if (!stream || streamId === 'cameraVideo' || streamId === 'displayVideo') return;
+
+        const remoteName = getRemoteAvatarNameForStream(streamId);
+        const remoteInitial = getAvatarInitialByName(remoteName);
+        const remoteColor = getAvatarColor(remoteName);
 
         if (!isCameraAvatarEligibleStreamId(streamId)) {
             videoManager.setStreamAvatar(streamId, remoteInitial, remoteColor, false);
@@ -258,6 +264,31 @@ export function bindRemoteAvatarSync(stream) {
  * @returns {void}
  */
 export function resetRemoteAvatarState() {
+    remoteAvatarNamesByStreamId.clear();
+    syncRemoteAvatarTiles();
+}
+
+export function setRemoteAvatarParticipant(streamId, participantIdentity) {
+    if (!streamId) {
+        return;
+    }
+
+    const normalizedIdentity = String(participantIdentity || '').trim();
+    if (!normalizedIdentity) {
+        remoteAvatarNamesByStreamId.delete(streamId);
+    } else {
+        remoteAvatarNamesByStreamId.set(streamId, normalizedIdentity);
+    }
+
+    syncRemoteAvatarTiles();
+}
+
+export function clearRemoteAvatarParticipant(streamId) {
+    if (!streamId) {
+        return;
+    }
+
+    remoteAvatarNamesByStreamId.delete(streamId);
     syncRemoteAvatarTiles();
 }
 

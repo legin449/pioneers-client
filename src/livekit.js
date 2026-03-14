@@ -4,7 +4,7 @@ import { getLiveKitTokenUrl, getLiveKitUrl } from './config/server-config.js';
 import { videoManager } from './core/video-manager-runtime.js';
 import { buttons, callButton2, setVideoPanelVisible } from './ui/dom-elements.js';
 import { logger } from './ui/app-status.js';
-import { bindRemoteAvatarSync } from './media/avatar.js';
+import { bindRemoteAvatarSync, clearRemoteAvatarParticipant, setRemoteAvatarParticipant } from './media/avatar.js';
 
 const LOCAL_SCREEN_SHARE_STREAM_ID = 'displayVideo';
 export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-updated';
@@ -246,6 +246,7 @@ function cleanupSubscribedTrack(trackKey) {
     }
 
     if (entry.kind === Track.Kind.Video && entry.streamId) {
+        clearRemoteAvatarParticipant(entry.streamId);
         videoManager.removeStream(entry.streamId);
     }
 
@@ -289,6 +290,7 @@ function showRemoteCameraPlaceholder(publication, participant) {
     const placeholderStream = new MediaStream();
 
     videoManager.addStream(placeholderStream, streamId);
+    setRemoteAvatarParticipant(streamId, participant?.identity || '');
     bindRemoteAvatarSync(placeholderStream);
 
     subscribedTrackEntries.set(getRemoteCameraPlaceholderTrackKey(participant), {
@@ -352,6 +354,7 @@ function handleTrackSubscribed(track, publication, participant) {
     }
 
     videoManager.addStream(mediaStream, streamId);
+    setRemoteAvatarParticipant(streamId, participant?.identity || '');
     bindRemoteAvatarSync(mediaStream);
     logLiveKit('track-subscribed', {
         participant: participant?.identity || '',

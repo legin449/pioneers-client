@@ -66,8 +66,30 @@ export class VideoStreamManager {
      */
     addStream(stream, streamId, options = {}) {
         if (this.videoElements.has(streamId)) {
-            console.warn(`Stream with id ${streamId} already exists.`);
-            return null;
+            const existingVideoElement = this.videoElements.get(streamId) || null;
+            const existingTile = this.tileElements.get(streamId) || null;
+
+            this.streams.set(streamId, stream);
+
+            if (existingVideoElement) {
+                existingVideoElement.srcObject = stream;
+                if (options.muted) existingVideoElement.muted = true;
+                if (options.controls) existingVideoElement.controls = true;
+                if (isSelfPreviewStream(streamId)) {
+                    existingVideoElement.volume = 0;
+                    existingVideoElement.muted = true;
+                }
+                existingVideoElement.play().catch((error) => {
+                    console.warn('Autoplay failed:', error);
+                });
+            }
+
+            if (existingTile && this.layoutMode !== 'pip') {
+                this.updateGridLayout();
+            }
+
+            this.syncFullscreenUiState();
+            return existingVideoElement;
         }
 
         const tile = document.createElement('div');

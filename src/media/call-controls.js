@@ -939,6 +939,11 @@ callButton.addEventListener('click', async () => {
 
     ensureLocalCameraTile();
     try {
+        await startCameraTrack();
+    } catch (error) {
+        console.error('Camera access failed:', error);
+    }
+    try {
         await ensureMicTrack(true);
     } catch (error) {
         console.error('Microphone access failed:', error);

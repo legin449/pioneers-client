@@ -134,6 +134,12 @@ function getTrackKey(track, publication, participant) {
     return publication?.trackSid || track?.sid || `${participant?.identity || 'remote'}-${track?.kind || 'track'}`;
 }
 
+function getRemoteStreamId(track, publication, participant) {
+    const identity = participant?.identity || 'remote';
+    const source = publication?.source || track?.source || track?.kind || 'track';
+    return `livekit-${identity}-${source}`;
+}
+
 function cleanupSubscribedTrack(trackKey) {
     const entry = subscribedTrackEntries.get(trackKey);
     if (!entry) {
@@ -176,7 +182,7 @@ function handleTrackSubscribed(track, publication, participant) {
     const mediaStream = attachedElement.srcObject instanceof MediaStream
         ? attachedElement.srcObject
         : new MediaStream([track.mediaStreamTrack]);
-    const streamId = `livekit-${participant?.identity || 'remote'}-${trackKey}`;
+    const streamId = getRemoteStreamId(track, publication, participant);
 
     videoManager.addStream(mediaStream, streamId);
     track.detach(attachedElement);
@@ -353,6 +359,7 @@ async function syncLocalTrackPublication(trackKey, explicitTrack = undefined) {
         publishedLocalTracks[trackKey] = track;
         publishedLocalPublications[trackKey] = publication;
         await syncPublicationMuteState(trackKey, track);
+        syncLocalScreenSharePreview(activeRoom);
     } catch (error) {
         console.error(`Failed to publish LiveKit ${trackKey} track:`, error);
         publishedLocalPublications[trackKey] = previousPublication || null;

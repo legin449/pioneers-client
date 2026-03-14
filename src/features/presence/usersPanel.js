@@ -58,7 +58,7 @@ function getAuthFetch() {
 }
 
 function hasActiveLiveKitRoom() {
-    return Boolean(window.AppRuntime?.state?.livekit?.roomName || window.livekitRoomName || window.livekitRoom);
+    return Boolean(window.AppRuntime?.state?.livekit?.roomName || window.AppRuntime?.state?.livekit?.room);
 }
 
 function inviteUserToCurrentRoom(username) {

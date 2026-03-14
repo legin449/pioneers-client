@@ -62,7 +62,7 @@
 Статус:
 
 - целевая модель уже работает;
-- в коде еще остались ignored-ветки deprecated типов, которые нужно удалить как финальный cleanup.
+- deprecated signaling ветки уже удалены из клиента.
 
 ## 3. LiveKit service
 
@@ -191,7 +191,6 @@
 
 ## 9. Что осталось до полностью чистого состояния
 
-1. Удалить ignored-ветки `offer/answer/candidate/turn_secret`.
-2. Сократить compatibility aliases там, где они больше не нужны.
-3. Доформализовать backend contract для `roomName` и token endpoint.
-4. Убрать последние исторические названия в runtime/media-слое.
+1. Сократить compatibility aliases там, где они больше не нужны.
+2. Доформализовать backend contract для `roomName` и token endpoint.
+3. Убрать последние исторические названия в runtime/media-слое.

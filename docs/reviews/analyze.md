@@ -30,7 +30,7 @@
 
 ### 2. Legacy cleanup
 
-Deprecated signaling типы и часть alias-глобалов уже не нужны для рабочего flow, но пока остаются в коде ради совместимости.
+Deprecated signaling типы уже удалены; оставшаяся часть cleanup теперь в основном про исторические media alias-ы и runtime/media поля.
 
 ### 3. Packaging strategy
 
@@ -44,5 +44,4 @@ Deprecated signaling типы и часть alias-глобалов уже не �
 
 1. Формализовать `roomName` / token endpoint contract.
 2. Прогнать ручной QA на двух клиентах.
-3. После этого удалить deprecated signaling ветки.
-4. Добавить минимальный test pipeline.
+3. Добавить минимальный test pipeline.

@@ -34,7 +34,7 @@
 - `call_ended`
 - `update`
 
-`offer`, `answer`, `candidate`, `turn_secret` больше не участвуют в основном пользовательском сценарии.
+`offer`, `answer`, `candidate`, `turn_secret` больше не участвуют в основном пользовательском сценарии и уже удалены из websocket-обработчика.
 
 ### 3. Общий call lifecycle централизован
 
@@ -107,7 +107,6 @@
 
 Остались не архитектурные, а санитарные хвосты:
 
-- удалить ignored-ветки deprecated signaling типов;
 - сократить alias/global compatibility слой там, где он уже не нужен;
 - обновить naming в нескольких местах, где остались исторические `sender` semantics.
 
@@ -133,5 +132,5 @@
 
 - контракт `roomName` и token endpoint;
 - ручной QA ключевых сценариев;
-- cleanup deprecated signaling и compatibility-хвостов;
+- cleanup compatibility-хвостов;
 - полировка packaging и test pipeline.

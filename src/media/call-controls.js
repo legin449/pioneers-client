@@ -86,11 +86,11 @@ function sendAppSignal(type, data, to) {
 }
 
 function hasActiveLiveKitSession() {
-    return Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+    return Boolean(window.AppRuntime?.state?.livekit?.room);
 }
 
 function hasActiveCallRuntime() {
-    return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
+    return Boolean(window.AppRuntime?.state?.call?.activeCall);
 }
 
 function callLiveKitApi(methodName, ...args) {

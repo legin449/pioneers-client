@@ -6,8 +6,6 @@ import { resetRemoteAvatarState, syncLocalAvatarTile } from '../media/avatar.js'
 import { cleanupLocalMedia } from '../media/local-tracks.js';
 import { emptyStreams, updateCallActionButtonState } from '../media/call-controls.js';
 
-export let activeCall = false;
-
 function getRuntimeState() {
     return window.AppRuntime?.state || null;
 }
@@ -48,7 +46,7 @@ function leaveActiveLiveKitRoom(reason) {
 
     const hasActiveLiveKitCall = typeof window.hasActiveLiveKitCall === 'function'
         ? window.hasActiveLiveKitCall()
-        : Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+        : Boolean(window.AppRuntime?.state?.livekit?.room);
 
     if (!hasActiveLiveKitCall || typeof window.leaveLiveKitCall !== 'function') {
         return;
@@ -73,11 +71,7 @@ export function resetCallSession(reason = 'unknown', options = {}) {
         leaveActiveLiveKitRoom(reason);
     }
 
-    activeCall = false;
     syncCallRuntime({ activeCall: false });
-    if (typeof window !== 'undefined') {
-        window.activeCall = false;
-    }
 
     emptyStreams();
     cleanupLocalMedia();
@@ -99,7 +93,6 @@ export function resetCallSession(reason = 'unknown', options = {}) {
 }
 
 if (typeof window !== 'undefined') {
-    window.activeCall = activeCall;
     window.resetCallSession = resetCallSession;
     window.handleCallSessionSignalingReconnected = handleCallSessionSignalingReconnected;
 }

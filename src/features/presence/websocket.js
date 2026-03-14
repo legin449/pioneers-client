@@ -32,11 +32,11 @@ function getRuntimeState() {
 }
 
 function hasActiveLiveKitSession() {
-    return Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+    return Boolean(window.AppRuntime?.state?.livekit?.room);
 }
 
 function hasActiveCallRuntime() {
-    return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
+    return Boolean(window.AppRuntime?.state?.call?.activeCall);
 }
 
 function callLiveKitApi(methodName, ...args) {
@@ -535,16 +535,6 @@ export async function connectWS() {
               } else {
                   callCallSessionApi('resetCallSession', 'ended-by-peer');
               }
-              break;
-         case "offer":
-         case "answer":
-         case "candidate":
-         case "turn_secret":
-              logger({
-                  scope: 'websocket',
-                  action: 'ignore-deprecated-signal',
-                  type: jsObject.type
-              });
               break;
           default:
               console.warn('Unknown websocket message type:', jsObject.type);

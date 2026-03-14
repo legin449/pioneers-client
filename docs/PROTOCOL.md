@@ -198,17 +198,6 @@ Invite в уже активную room дополнительно использ
 - `pong`
 - `pingpong`
 
-### Deprecated inbound типы
-
-Клиент все еще распознает, но уже не использует:
-
-- `offer`
-- `answer`
-- `candidate`
-- `turn_secret`
-
-Они логируются как deprecated и игнорируются.
-
 ## 6. Reconnect и отказоустойчивость
 
 ### WebSocket

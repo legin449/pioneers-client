@@ -131,8 +131,6 @@
   - `call_ended`
   - `update`
 
-Deprecated типы `offer`, `answer`, `candidate`, `turn_secret` все еще распознаются, но только логируются как игнорируемые.
-
 ## 7. LiveKit слой
 
 Файл: `src/features/call/livekit.js`
@@ -216,12 +214,11 @@ Deprecated типы `offer`, `answer`, `candidate`, `turn_secret` все еще 
 - `ws`
 - `ui`
 
-Старые глобалы все еще доступны как alias, чтобы не ломать оставшиеся legacy-участки UI.
+Часть старых глобалов все еще доступна как alias, но auth refresh, websocket reconnect и room/call presence уже живут только в `AppRuntime.state`.
 
 ## 12. Актуальные риски
 
 - Signaling-протокол не версионирован.
 - LiveKit token endpoint по умолчанию environment-specific и должен быть явно настроен под окружение.
-- Deprecated message types в WebSocket еще не удалены физически.
 - Packaging parity с историческим `electron-builder` стеком остается неполной.
 - Автотесты для runtime/media сценариев пока не настроены.

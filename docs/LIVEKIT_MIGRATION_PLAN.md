@@ -58,7 +58,6 @@
 
 ### Что сделать
 
-- Удалить ignored-обработчики `offer/answer/candidate/turn_secret` из `src/features/presence/websocket.js`.
 - Уменьшить compatibility-слой alias-глобалов там, где это уже безопасно.
 - Пересмотреть исторические поля в `AppRuntime.state.media`, если они больше не несут смысла.
 - Добить naming, где еще остались legacy `sender` semantics.
@@ -88,8 +87,7 @@
 
 1. Сначала закрыть контракт `roomName` и token endpoint.
 2. Затем прогнать ручной QA на двух клиентах.
-3. После этого удалить deprecated signaling ветки.
-4. Последним этапом добавить тесты и принять решение по packaging parity.
+3. Последним этапом добавить тесты и принять решение по packaging parity.
 
 ## Чеклист
 
@@ -98,7 +96,7 @@
 - [x] Incoming call не зависит от `offer`
 - [x] Outgoing call не зависит от `createOffer()`
 - [x] Локальные медиа публикуются через LiveKit
+- [x] Удалены deprecated signaling ветки
 - [ ] Зафиксирован backend contract для `roomName`
 - [ ] Проведен ручной QA ключевых сценариев
-- [ ] Удалены deprecated signaling ветки
 - [ ] Настроен минимальный test pipeline

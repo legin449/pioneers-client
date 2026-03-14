@@ -17,23 +17,17 @@
 
 Статус: открыто.
 
-2. WebSocket protocol cleanup еще не завершен.
-
-`offer`, `answer`, `candidate`, `turn_secret` больше не участвуют в call flow, но все еще оставлены как ignored-ветки в `src/features/presence/websocket.js`.
-
-Статус: открыто.
-
 ### Low
 
-3. Default LiveKit token URL environment-specific.
+2. Default LiveKit token URL environment-specific.
 
 `src/config/server-config.js` содержит дефолт, который подходит не для любого окружения и требует ручной настройки вне локальной инфраструктуры.
 
 Статус: открыто.
 
-4. Compatibility layer все еще достаточно широкий.
+3. Compatibility layer все еще достаточно широкий.
 
-`AppRuntime.state` уже каноничен, но alias-глобалы и часть исторических media-полей пока остаются ради совместимости.
+`AppRuntime.state` уже каноничен, а auth/ws/call-presence alias-слой стал уже, но media alias-глобалы и часть исторических media-полей пока остаются ради совместимости.
 
 Статус: открыто.
 
@@ -66,5 +60,5 @@
 
 ## Проверка
 
-- `npm run package` заявлен как рабочий путь сборки.
+- `npm run package` выполнен успешно.
 - `npm test` не запускался, потому что в текущем `package.json` нет script `test`.

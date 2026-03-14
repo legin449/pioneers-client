@@ -7,9 +7,7 @@ import { t } from '../ui/i18n.js';
 function hasActiveCallSessionRuntime() {
     return Boolean(
         window.AppRuntime?.state?.call?.activeCall ||
-        window.AppRuntime?.state?.livekit?.room ||
-        window.activeCall ||
-        window.livekitRoom
+        window.AppRuntime?.state?.livekit?.room
     );
 }
 

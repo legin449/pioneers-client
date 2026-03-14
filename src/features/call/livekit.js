@@ -844,9 +844,6 @@ function cleanupLiveKitUi() {
     });
     stopAudioActivityMonitor('local:microphone');
     stopAudioActivityMonitor('local:screenShareAudio');
-    if (typeof window !== 'undefined') {
-        window.livekitRoom = null;
-    }
     syncCallRuntime(false);
     publishLiveKitStatus('disconnected');
 }
@@ -1402,9 +1399,6 @@ export async function connectLiveKitRoom(options = {}) {
     await room.connect(url, tokenResult.token);
 
     activeRoom = room;
-    if (typeof window !== 'undefined') {
-        window.livekitRoom = room;
-    }
     updateRoomSnapshot(room, 'connected');
     logLiveKit('room-connected', {
         requestedRoomName,
@@ -1481,9 +1475,6 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
     clearAloneRoomTimeout();
 
     activeRoom = null;
-    if (typeof window !== 'undefined') {
-        window.livekitRoom = null;
-    }
 
     const callee = getCurrentCallee();
     if (notifyPeer && callee) {

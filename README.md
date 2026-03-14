@@ -83,12 +83,11 @@ npm run make
 - `ws` — socket и состояние reconnect/heartbeat.
 - `ui` — ссылки на incoming-call элементы.
 
-Для совместимости сохранены alias-глобалы: `Caller`, `Callee`, `apiKey`, `socket`, `livekitRoom`, `quickMuteSnapshot` и другие.
+Для совместимости сохранены только часть alias-глобалов, в основном вокруг media UI и исторических track/stream ссылок: `Caller`, `Callee`, `apiKey`, `quickMuteSnapshot` и несколько legacy media refs.
 
 ## Ограничения
 
 - Signaling-протокол не версионирован.
-- Клиент все еще распознает deprecated типы `offer`, `answer`, `candidate`, `turn_secret`, но только игнорирует их.
 - Demo-чат не синхронизируется с сервером.
 - Packaging parity с историческим `electron-builder` еще не восстановлена один в один.
 - LiveKit token endpoint по умолчанию environment-specific и требует настройки вне локального окружения.

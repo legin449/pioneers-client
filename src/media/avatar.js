@@ -6,11 +6,11 @@ import { getLocalCameraDisplayTrack } from './camera-background.js';
 const remoteAvatarNamesByStreamId = new Map();
 
 function hasLegacyActiveCall() {
-    return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
+    return Boolean(window.AppRuntime?.state?.call?.activeCall);
 }
 
 function hasActiveLiveKitSession() {
-    return Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+    return Boolean(window.AppRuntime?.state?.livekit?.room);
 }
 /**
  * Returns first letter for current local user avatar.

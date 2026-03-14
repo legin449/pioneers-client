@@ -1,3 +1,4 @@
+
 const APP_NAME = 'pioneers-client';
 const SCREENSHARE_SINK_LABEL = `${APP_NAME}_stream_sink`;
 const SCREENSHARE_SOURCE_LABEL = `${APP_NAME}_stream_source`;
@@ -874,11 +875,6 @@ callButton.addEventListener('click', async () => {
         return;
     }
 
-    if (pc == null) {
-        pc = new RTCPeerConnection(turn_config);
-        updatePeerConnectionStatus(pc.connectionState);
-        initListenersPeerConn();
-    }
     ensureLocalCameraTile();
     try {
         await ensureMicTrack(true);
@@ -886,7 +882,24 @@ callButton.addEventListener('click', async () => {
         console.error('Microphone access failed:', error);
     }
     beginOutgoingCallAttempt();
-    createOffer();
+    await fetch('http://192.168.77.54:8080/api/v1/GetToken', {
+    method: 'POST', // Use POST method
+    headers: {
+        'Content-Type': 'application/json', // Specify content type
+        'Authorization': 'Bearer ' + apiKey
+    },
+    body: JSON.stringify({ // Send data in the body
+        username: AppRuntime.state.auth.authState.username,
+    }),
+    })
+    .then(response => response.json())
+    .then(data => token = data)
+    .catch(error => console.error('Error:', error));
+    console.log(token)
+    room = new Room();
+    await room.connect("wss://livekit.zloilegin.ru", token)
+    SendCall();
+    // createOffer();
     setVideoPanelVisible(true);
     buttons.hidden = true;
     activeCall = false;

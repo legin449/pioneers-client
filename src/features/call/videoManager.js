@@ -24,6 +24,7 @@ export class VideoStreamManager {
         this.mainVideoId = null;
         this.volumeContextMenu = null;
         this.videoContextMenuHandlers = new Map();
+        this.streamContextMenuHandlers = new Map();
         this.fullscreenThumbnailsPosition = null;
         this.thumbnailsDockDrag = null;
         this.suppressThumbnailClick = false;
@@ -184,10 +185,38 @@ export class VideoStreamManager {
         const videoElement = event.currentTarget;
         const tile = videoElement ? videoElement.closest('.video-tile') : null;
         const streamId = tile && tile.dataset ? tile.dataset.streamId : '';
+        const customHandler = this.streamContextMenuHandlers.get(streamId);
+        if (typeof customHandler === 'function') {
+            customHandler({
+                event,
+                streamId,
+                tile,
+                videoElement,
+                clientX: event.clientX,
+                clientY: event.clientY
+            });
+            return;
+        }
         if (isSelfPreviewStream(streamId)) {
             return;
         }
         this.openVolumeMenu(videoElement, event.clientX, event.clientY);
+    }
+
+    registerStreamContextMenuHandler(streamId, handler) {
+        if (!streamId || typeof handler !== 'function') {
+            return;
+        }
+
+        this.streamContextMenuHandlers.set(streamId, handler);
+    }
+
+    unregisterStreamContextMenuHandler(streamId) {
+        if (!streamId) {
+            return;
+        }
+
+        this.streamContextMenuHandlers.delete(streamId);
     }
 
     /**

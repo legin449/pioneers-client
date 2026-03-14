@@ -430,7 +430,8 @@ body {
   text-transform: lowercase;
 }
 
-.user-context-menu {
+.user-context-menu,
+.video-tile-context-menu {
   position: fixed;
   z-index: 2100;
   min-width: 210px;
@@ -445,13 +446,15 @@ body {
   transition: opacity 0.14s ease, transform 0.14s ease;
 }
 
-.user-context-menu.show {
+.user-context-menu.show,
+.video-tile-context-menu.show {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
 }
 
-.user-context-menu-item {
+.user-context-menu-item,
+.video-tile-context-item {
   width: 100%;
   min-height: 34px;
   border: none;
@@ -464,11 +467,22 @@ body {
   cursor: pointer;
 }
 
-.user-context-menu-item:hover:not(:disabled) {
+.video-tile-context-meta {
+  padding: 6px 10px 8px;
+  color: #8e9297;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-context-menu-item:hover:not(:disabled),
+.video-tile-context-item:hover:not(:disabled) {
   background: rgba(238, 106, 89, 0.18);
 }
 
-.user-context-menu-item:disabled {
+.user-context-menu-item:disabled,
+.video-tile-context-item:disabled {
   color: rgba(236, 230, 205, 0.46);
   cursor: not-allowed;
 }

@@ -5,6 +5,7 @@ import { videoManager } from '../../core/video-manager-runtime.js';
 import { buttons, callButton2, setVideoPanelVisible } from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
 import { bindRemoteAvatarSync, clearRemoteAvatarParticipant, setRemoteAvatarParticipant } from '../../media/avatar.js';
+import { getLiveKitLocalCameraTrack } from '../../media/camera-background.js';
 
 const LOCAL_SCREEN_SHARE_STREAM_ID = 'displayVideo';
 export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-updated';
@@ -255,18 +256,50 @@ function getCurrentRuntimeTrack(trackKey) {
     }
 
     if (trackKey === 'camera') {
-        return runtimeState.media.cameraTrack || null;
+        return getLiveKitLocalCameraTrack(runtimeState.media.cameraTrack || null);
     }
 
     return null;
 }
 
-function resolveVideoTrackEncoding(trackKey, track) {
-    if (!track || track.kind !== 'video' || typeof track.getSettings !== 'function') {
+function getMediaTrackSettings(track) {
+    if (!track) {
         return null;
     }
 
-    const settings = track.getSettings();
+    if (typeof track.getSettings === 'function') {
+        return track.getSettings();
+    }
+
+    if (typeof track.getSourceTrackSettings === 'function') {
+        return track.getSourceTrackSettings();
+    }
+
+    if (track.mediaStreamTrack && typeof track.mediaStreamTrack.getSettings === 'function') {
+        return track.mediaStreamTrack.getSettings();
+    }
+
+    return null;
+}
+
+function isTrackLive(track) {
+    if (!track) {
+        return false;
+    }
+
+    if (typeof track.readyState === 'string') {
+        return track.readyState === 'live';
+    }
+
+    return track.mediaStreamTrack?.readyState === 'live';
+}
+
+function resolveVideoTrackEncoding(trackKey, track) {
+    if (!track || track.kind !== 'video') {
+        return null;
+    }
+
+    const settings = getMediaTrackSettings(track);
     const width = Number(settings.width) > 0 ? Number(settings.width) : 1280;
     const height = Number(settings.height) > 0 ? Number(settings.height) : 720;
     const maxFramerate = Number(settings.frameRate) > 0 ? Math.round(Number(settings.frameRate)) : 30;
@@ -952,7 +985,7 @@ async function syncLocalTrackPublication(trackKey, explicitTrack = undefined) {
         syncLocalAudioActivity(trackKey, null);
     }
 
-    if (!track || track.readyState !== 'live') {
+    if (!isTrackLive(track)) {
         syncLocalAudioActivity(trackKey, null);
         return;
     }

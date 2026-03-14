@@ -148,8 +148,48 @@ function getTrackKey(track, publication, participant) {
 
 function getRemoteStreamId(track, publication, participant) {
     const identity = participant?.identity || 'remote';
-    const source = publication?.source || track?.source || track?.kind || 'track';
+    const source = resolveTrackSource(track, publication);
     return `livekit-${identity}-${source}`;
+}
+
+function getTrackSourceForPublication(trackKey) {
+    if (trackKey === 'microphone') {
+        return Track.Source.Microphone;
+    }
+
+    if (trackKey === 'camera') {
+        return Track.Source.Camera;
+    }
+
+    if (trackKey === 'screenShare') {
+        return Track.Source.ScreenShare;
+    }
+
+    if (trackKey === 'screenShareAudio') {
+        return Track.Source.ScreenShareAudio;
+    }
+
+    return undefined;
+}
+
+function resolveTrackSource(track, publication) {
+    if (publication?.source) {
+        return publication.source;
+    }
+
+    if (track?.source) {
+        return track.source;
+    }
+
+    if (track?.kind === Track.Kind.Video) {
+        return Track.Source.Camera;
+    }
+
+    if (track?.kind === Track.Kind.Audio) {
+        return Track.Source.Microphone;
+    }
+
+    return 'track';
 }
 
 function getPublicationTrack(track, publication) {
@@ -257,7 +297,7 @@ function handleTrackSubscribed(track, publication, participant) {
         logLiveKit('track-subscribe-missing-stream', {
             participant: participant?.identity || '',
             trackKey,
-            source: publication?.source || track?.source || track?.kind || ''
+            source: resolveTrackSource(track, publication)
         });
         return;
     }
@@ -268,26 +308,27 @@ function handleTrackSubscribed(track, publication, participant) {
         participant: participant?.identity || '',
         trackKey,
         streamId,
-        source: publication?.source || track?.source || track?.kind || ''
+        source: resolveTrackSource(track, publication)
     });
 
     subscribedTrackEntries.set(trackKey, {
         kind: Track.Kind.Video,
         streamId,
-        source: publication?.source || track?.source || '',
+        source: resolveTrackSource(track, publication),
         participantIdentity: participant?.identity || ''
     });
 }
 
 function handleTrackUnsubscribed(track, publication, participant) {
+    const source = resolveTrackSource(track, publication);
     logLiveKit('track-unsubscribed', {
         participant: participant?.identity || '',
         trackKey: getTrackKey(track, publication, participant),
-        source: publication?.source || track?.source || track?.kind || ''
+        source
     });
     cleanupSubscribedTrack(getTrackKey(track, publication, participant));
 
-    if ((publication?.source || track?.source) === Track.Source.Camera) {
+    if (source === Track.Source.Camera) {
         showRemoteCameraPlaceholder(publication, participant);
     }
 }
@@ -423,8 +464,18 @@ function syncScreenSharePublicationState(room = activeRoom) {
 
     publishedLocalPublications.screenShare = screenSharePublication;
     publishedLocalPublications.screenShareAudio = screenShareAudioPublication;
-    publishedLocalTracks.screenShare = screenSharePublication?.track?.mediaStreamTrack || null;
-    publishedLocalTracks.screenShareAudio = screenShareAudioPublication?.track?.mediaStreamTrack || null;
+
+    if (!screenSharePublication) {
+        publishedLocalTracks.screenShare = null;
+    } else if (screenSharePublication?.track?.mediaStreamTrack) {
+        publishedLocalTracks.screenShare = screenSharePublication.track.mediaStreamTrack;
+    }
+
+    if (!screenShareAudioPublication) {
+        publishedLocalTracks.screenShareAudio = null;
+    } else if (screenShareAudioPublication?.track?.mediaStreamTrack) {
+        publishedLocalTracks.screenShareAudio = screenShareAudioPublication.track.mediaStreamTrack;
+    }
 }
 
 function buildLocalScreenSharePreviewStream(room = activeRoom) {
@@ -446,12 +497,17 @@ function buildLocalScreenSharePreviewStream(room = activeRoom) {
 
 function syncLocalScreenSharePreview(room = activeRoom) {
     const previewStream = buildLocalScreenSharePreviewStream(room);
+    const existingPreviewStream = videoManager.streams.get(LOCAL_SCREEN_SHARE_STREAM_ID) || null;
 
-    if (videoManager.streams.has(LOCAL_SCREEN_SHARE_STREAM_ID)) {
-        videoManager.removeStream(LOCAL_SCREEN_SHARE_STREAM_ID);
+    if (!previewStream && publishedLocalPublications.screenShare && existingPreviewStream) {
+        emitScreenSharePreviewUpdated(existingPreviewStream);
+        return existingPreviewStream;
     }
 
     if (!previewStream) {
+        if (videoManager.streams.has(LOCAL_SCREEN_SHARE_STREAM_ID)) {
+            videoManager.removeStream(LOCAL_SCREEN_SHARE_STREAM_ID);
+        }
         emitScreenSharePreviewUpdated(null);
         return null;
     }
@@ -520,7 +576,9 @@ async function syncLocalTrackPublication(trackKey, explicitTrack = undefined) {
     }
 
     try {
-        const publication = await activeRoom.localParticipant.publishTrack(track);
+        const publication = await activeRoom.localParticipant.publishTrack(track, {
+            source: getTrackSourceForPublication(trackKey)
+        });
         publishedLocalTracks[trackKey] = track;
         publishedLocalPublications[trackKey] = publication;
         await syncPublicationMuteState(trackKey, track);
@@ -666,7 +724,9 @@ function handleLocalTrackPublished(publication) {
     }
 
     publishedLocalPublications[trackKey] = publication || null;
-    publishedLocalTracks[trackKey] = publication?.track?.mediaStreamTrack || null;
+    if (publication?.track?.mediaStreamTrack) {
+        publishedLocalTracks[trackKey] = publication.track.mediaStreamTrack;
+    }
     logLiveKit('local-track-published', {
         source: publication?.source || '',
         trackKey
@@ -681,7 +741,9 @@ function handleLocalTrackSubscribed(publication) {
     }
 
     publishedLocalPublications[trackKey] = publication || null;
-    publishedLocalTracks[trackKey] = publication?.track?.mediaStreamTrack || null;
+    if (publication?.track?.mediaStreamTrack) {
+        publishedLocalTracks[trackKey] = publication.track.mediaStreamTrack;
+    }
     logLiveKit('local-track-subscribed', {
         source: publication?.source || '',
         trackKey

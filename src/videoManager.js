@@ -831,7 +831,8 @@ export class VideoStreamManager {
     }
 
     /**
-     * Removes stream tile, stops stream tracks and cleans manager maps.
+     * Removes stream tile and cleans manager maps.
+     * Media track lifecycle is owned by transport/media modules, not the UI manager.
      *
      * @param {string} streamId - Stream id to remove.
      * @returns {boolean}
@@ -846,11 +847,6 @@ export class VideoStreamManager {
         if (contextHandler) {
             videoElement.removeEventListener('contextmenu', contextHandler);
             this.videoContextMenuHandlers.delete(streamId);
-        }
-
-        const stream = this.streams.get(streamId);
-        if (stream) {
-            stream.getTracks().forEach((track) => track.stop());
         }
 
         videoElement.srcObject = null;

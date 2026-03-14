@@ -239,17 +239,45 @@ function cleanupSubscribedTrack(trackKey) {
     subscribedTrackEntries.delete(trackKey);
 }
 
+function getRemoteCameraStreamId(participant) {
+    return getRemoteStreamId({
+        kind: Track.Kind.Video,
+        source: Track.Source.Camera
+    }, null, participant);
+}
+
+function getRemoteCameraPlaceholderTrackKey(participant) {
+    return `placeholder-camera-${participant?.identity || 'remote'}`;
+}
+
+function cleanupParticipantCameraEntries(participant) {
+    const participantIdentity = participant?.identity || '';
+    if (!participantIdentity) {
+        return;
+    }
+
+    Array.from(subscribedTrackEntries.entries()).forEach(([trackKey, entry]) => {
+        if (entry?.participantIdentity !== participantIdentity || entry?.source !== Track.Source.Camera) {
+            return;
+        }
+
+        cleanupSubscribedTrack(trackKey);
+    });
+}
+
 function showRemoteCameraPlaceholder(publication, participant) {
-    const streamId = getRemoteStreamId(null, publication, participant);
+    cleanupParticipantCameraEntries(participant);
+
+    const streamId = getRemoteCameraStreamId(participant);
     const placeholderStream = new MediaStream();
 
     videoManager.addStream(placeholderStream, streamId);
     bindRemoteAvatarSync(placeholderStream);
 
-    subscribedTrackEntries.set(getTrackKey(null, publication, participant), {
+    subscribedTrackEntries.set(getRemoteCameraPlaceholderTrackKey(participant), {
         kind: Track.Kind.Video,
         streamId,
-        source: publication?.source || Track.Source.Camera,
+        source: Track.Source.Camera,
         participantIdentity: participant?.identity || ''
     });
 }
@@ -288,6 +316,10 @@ function handleTrackSubscribed(track, publication, participant) {
 
     if (track.kind !== Track.Kind.Video) {
         return;
+    }
+
+    if (resolveTrackSource(track, publication) === Track.Source.Camera) {
+        cleanupParticipantCameraEntries(participant);
     }
 
     const streamId = getRemoteStreamId(track, publication, participant);
@@ -334,17 +366,28 @@ function handleTrackUnsubscribed(track, publication, participant) {
 }
 
 function reconcileParticipantTracks(participant) {
-    if (!participant?.trackPublications) {
+    if (!participant) {
         return;
     }
 
-    participant.trackPublications.forEach((publication) => {
+    let hasLiveCameraTrack = false;
+
+    participant.trackPublications?.forEach((publication) => {
+        const source = resolveTrackSource(publication?.track || null, publication);
+        if (source === Track.Source.Camera && publication?.isSubscribed && publication?.track && !publication?.isMuted) {
+            hasLiveCameraTrack = true;
+        }
+
         if (!publication?.isSubscribed || !publication?.track) {
             return;
         }
 
         handleTrackSubscribed(publication.track, publication, participant);
     });
+
+    if (!hasLiveCameraTrack) {
+        showRemoteCameraPlaceholder(null, participant);
+    }
 }
 
 function handleRemoteTrackMuteStateChanged(publication, participant) {

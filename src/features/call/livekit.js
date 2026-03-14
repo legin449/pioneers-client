@@ -261,6 +261,74 @@ function getCurrentRuntimeTrack(trackKey) {
     return null;
 }
 
+function resolveVideoTrackEncoding(trackKey, track) {
+    if (!track || track.kind !== 'video' || typeof track.getSettings !== 'function') {
+        return null;
+    }
+
+    const settings = track.getSettings();
+    const width = Number(settings.width) > 0 ? Number(settings.width) : 1280;
+    const height = Number(settings.height) > 0 ? Number(settings.height) : 720;
+    const maxFramerate = Number(settings.frameRate) > 0 ? Math.round(Number(settings.frameRate)) : 30;
+
+    if (trackKey === 'screenShare') {
+        const pixelsPerSecond = width * height * Math.max(30, maxFramerate);
+
+        if (pixelsPerSecond >= 3840 * 2160 * 60) {
+            return { maxBitrate: 100_000_000, maxFramerate };
+        }
+        if (pixelsPerSecond >= 2560 * 1440 * 60) {
+            return { maxBitrate: 68_000_000, maxFramerate };
+        }
+        if (pixelsPerSecond >= 1920 * 1080 * 60) {
+            return { maxBitrate: 45_000_000, maxFramerate };
+        }
+
+        return { maxBitrate: 28_000_000, maxFramerate };
+    }
+
+    if (trackKey !== 'camera') {
+        return null;
+    }
+
+    const pixelsPerSecond = width * height * Math.max(24, maxFramerate);
+
+    if (pixelsPerSecond >= 1920 * 1080 * 60) {
+        return { maxBitrate: 12_000_000, maxFramerate };
+    }
+    if (pixelsPerSecond >= 1280 * 720 * 60) {
+        return { maxBitrate: 8_000_000, maxFramerate };
+    }
+    if (pixelsPerSecond >= 1280 * 720 * 30) {
+        return { maxBitrate: 6_000_000, maxFramerate };
+    }
+
+    return { maxBitrate: 4_000_000, maxFramerate };
+}
+
+function buildTrackPublishOptions(trackKey, track) {
+    const options = {
+        source: getTrackSourceForPublication(trackKey)
+    };
+
+    if (track?.kind === 'video') {
+        const encoding = resolveVideoTrackEncoding(trackKey, track);
+        if (trackKey === 'screenShare') {
+            options.degradationPreference = 'maintain-framerate';
+            if (encoding) {
+                options.screenShareEncoding = encoding;
+            }
+        } else if (trackKey === 'camera') {
+            options.degradationPreference = 'maintain-framerate';
+            if (encoding) {
+                options.videoEncoding = encoding;
+            }
+        }
+    }
+
+    return options;
+}
+
 function getRuntimeState() {
     return window.AppRuntime?.state || null;
 }
@@ -896,9 +964,10 @@ async function syncLocalTrackPublication(trackKey, explicitTrack = undefined) {
     }
 
     try {
-        const publication = await activeRoom.localParticipant.publishTrack(track, {
-            source: getTrackSourceForPublication(trackKey)
-        });
+        const publication = await activeRoom.localParticipant.publishTrack(
+            track,
+            buildTrackPublishOptions(trackKey, track)
+        );
         publishedLocalTracks[trackKey] = track;
         publishedLocalPublications[trackKey] = publication;
         await syncPublicationMuteState(trackKey, track);

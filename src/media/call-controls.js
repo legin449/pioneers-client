@@ -18,10 +18,6 @@ function getCurrentCallee() {
     return window.AppRuntime?.state?.call?.callee || window.Callee || null;
 }
 
-function getCurrentPeerConnection() {
-    return window.AppRuntime?.state?.webrtc?.pc || window.pc || null;
-}
-
 function sendAppSignal(type, data, to) {
     if (typeof window !== 'undefined' && typeof window.sendCallSignal === 'function') {
         return window.sendCallSignal(type, data, to);
@@ -32,6 +28,10 @@ function sendAppSignal(type, data, to) {
 
 function hasActiveLiveKitSession() {
     return Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+}
+
+function hasActiveCallRuntime() {
+    return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
 }
 
 function callLiveKitApi(methodName, ...args) {
@@ -293,7 +293,7 @@ async function attachVirtualAudioToScreenShare(displayMediaStream) {
 }
 
 /**
- * Starts screen sharing and publishes display stream into the current peer session.
+ * Starts screen sharing and publishes display stream into the active LiveKit room.
  *
  * @param {number} [startAttemptId] - Screen share start attempt identifier.
  * @returns {Promise<boolean>}
@@ -353,14 +353,6 @@ async function startScreenShare(startAttemptId) {
             });
         });
 
-        const pc = getCurrentPeerConnection();
-        if (pc) {
-            displayStream.getTracks().forEach((track) => {
-                if (!displayStream) return;
-                displaySender = pc.addTrack(track, displayStream);
-            });
-        }
-
         updateStreamButtonState();
         return true;
     } catch (error) {
@@ -388,8 +380,6 @@ function stopScreenShare() {
 
     if (hasActiveLiveKitSession()) {
         void callLiveKitApi('stopLiveKitScreenShare');
-    } else {
-        removeDisplayTracksFromPeer(getCurrentPeerConnection(), displayStream);
     }
 
     if (displayStream) {
@@ -903,8 +893,7 @@ function initMediaDeviceControls() {
 }
 
 function isCallSessionActive() {
-    const pc = getCurrentPeerConnection();
-    return hasActiveLiveKitSession() || Boolean(pc && ['new', 'connecting', 'connected'].includes(pc.connectionState));
+    return hasActiveLiveKitSession() || hasActiveCallRuntime();
 }
 
 export function updateCallActionButtonState() {
@@ -954,7 +943,6 @@ callButton.addEventListener('click', async () => {
     } catch (error) {
         console.error('Microphone access failed:', error);
     }
-    callWebRtcApi('beginOutgoingCallAttempt');
     try {
         await callLiveKitApi('startOutgoingLiveKitCall');
     } catch (error) {

@@ -15,12 +15,12 @@ const incomingState = {
     pendingCall: null
 };
 
-function getCurrentPeerConnection() {
-    return window.AppRuntime?.state?.webrtc?.pc || window.pc || null;
-}
-
 function hasActiveLiveKitSession() {
     return Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+}
+
+function hasActiveCallRuntime() {
+    return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
 }
 
 function sendAppSignal(type, data, to) {
@@ -177,8 +177,7 @@ export function showIncomingCall(callerName) {
 }
 
 function hasActiveCall() {
-    const pc = getCurrentPeerConnection();
-    return hasActiveLiveKitSession() || Boolean(pc && pc.connectionState === 'connected');
+    return hasActiveLiveKitSession() || hasActiveCallRuntime();
 }
 
 export function handleIncomingCall(caller, data) {

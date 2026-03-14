@@ -2,10 +2,6 @@ import {Caller, Callee} from '../auth-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 
-function getCurrentPeerConnection() {
-    return window.AppRuntime?.state?.webrtc?.pc || window.pc || null;
-}
-
 function hasLegacyActiveCall() {
     return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
 }
@@ -65,11 +61,9 @@ function getAvatarColor(name) {
  * @returns {void}
  */
 export function syncLocalAvatarTile() {
-    const pc = getCurrentPeerConnection();
     const hasCallSession = Boolean(
         hasActiveLiveKitSession() ||
-        hasLegacyActiveCall() ||
-        (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState))
+        hasLegacyActiveCall()
     );
 
     if (hasCallSession) {
@@ -192,11 +186,9 @@ export function recreateLocalCameraStream() {
  * @returns {boolean}
  */
 function hasCallSessionNow() {
-    const pc = getCurrentPeerConnection();
     return Boolean(
         hasActiveLiveKitSession() ||
-        hasLegacyActiveCall() ||
-        (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState))
+        hasLegacyActiveCall()
     );
 }
 
@@ -304,16 +296,17 @@ export function ensureVideoTrackForCameraTile() {
 }
 
 /**
- * Attaches local microphone track to peer connection sender.
+ * Keeps local microphone track attached to the local camera tile stream.
  *
  * @returns {void}
  */
 export function attachMicTrackToPeer() {
-    const pc = getCurrentPeerConnection();
-    if (!pc || !micTrack || micTrack.readyState !== 'live') {
-        logMicrophoneState('attachMicTrackToPeer', { stage: 'skip-no-live-track-or-pc' });
+    if (!micTrack || micTrack.readyState !== 'live') {
+        micSender = null;
+        logMicrophoneState('attachMicTrackToPeer', { stage: 'skip-no-live-track' });
         return;
     }
+
     ensureLocalCameraTile();
 
     if (!cameraStream.getAudioTracks().includes(micTrack)) {
@@ -323,25 +316,22 @@ export function attachMicTrackToPeer() {
         cameraStream.addTrack(micTrack);
     }
 
-    if (micSender && pc.getSenders().includes(micSender)) {
-        pc.removeTrack(micSender);
-        micSender = null;
-        logMicrophoneState('attachMicTrackToPeer', { stage: 'recreate-sender' });
-    }
-
-    micSender = pc.addTrack(micTrack, cameraStream);
-    logMicrophoneState('attachMicTrackToPeer', { stage: 'add-sender' });
+    micSender = null;
+    logMicrophoneState('attachMicTrackToPeer', { stage: 'sync-local-stream-only' });
 }
 
 /**
- * Attaches currently active local video track to peer connection sender.
+ * Keeps current local camera track attached to the local camera tile stream.
  *
  * @returns {void}
  */
 export function attachCameraTrackToPeer() {
-    const pc = getCurrentPeerConnection();
     const trackToSend = cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null;
-    if (!pc || !trackToSend || trackToSend.readyState !== 'live') return;
+    if (!trackToSend || trackToSend.readyState !== 'live') {
+        cameraSender = null;
+        return;
+    }
+
     ensureLocalCameraTile();
 
     if (!cameraStream.getVideoTracks().includes(trackToSend)) {
@@ -353,12 +343,7 @@ export function attachCameraTrackToPeer() {
         cameraStream.addTrack(trackToSend);
     }
 
-    if (cameraSender && pc.getSenders().includes(cameraSender)) {
-        pc.removeTrack(cameraSender);
-        cameraSender = null;
-    }
-
-    cameraSender = pc.addTrack(trackToSend, cameraStream);
+    cameraSender = null;
 }
 
 const avatarState = {

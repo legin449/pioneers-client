@@ -2,10 +2,6 @@ import {updateMicButtonState, updateCameraButtonState} from './button-state.js';
 import {attachCameraTrackToPeer, attachMicTrackToPeer, ensureLocalCameraTile, ensureVideoTrackForCameraTile, recreateLocalCameraStream, stopAvatarVideoTrack, syncLocalAvatarTile} from './avatar.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { syncLiveKitLocalAudioTrack, syncLiveKitLocalVideoTrack } from '../livekit.js';
-
-function getCurrentPeerConnection() {
-    return window.AppRuntime?.state?.webrtc?.pc || window.pc || null;
-}
 const DEFAULT_MIC_CONSTRAINTS = {
     echoCancellation: true,
     noiseSuppression: true
@@ -258,10 +254,6 @@ export async function startCameraTrack(forceRestart = false) {
  * @returns {void}
  */
 function stopCameraTrack() {
-    const pc = getCurrentPeerConnection();
-    if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
-        pc.removeTrack(cameraSender);
-    }
     cameraSender = null;
 
     if (cameraTrack && cameraTrack.readyState === 'live') {
@@ -284,7 +276,6 @@ function stopCameraTrack() {
  */
 export function cleanupLocalMedia() {
     logMicrophoneState('cleanupLocalMedia', { stage: 'start' });
-    const pc = getCurrentPeerConnection();
     if (cameraTrack) {
         cameraTrack.stop();
         cameraTrack = null;
@@ -294,9 +285,6 @@ export function cleanupLocalMedia() {
         micTrack = null;
     }
 
-    if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
-        pc.removeTrack(cameraSender);
-    }
     cameraSender = null;
     micSender = null;
     stopAvatarVideoTrack();

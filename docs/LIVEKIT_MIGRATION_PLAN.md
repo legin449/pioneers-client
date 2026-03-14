@@ -17,6 +17,7 @@
 - `Room` централизован в `src/livekit.js`;
 - incoming/outgoing flow использует app-level `call/reject/call_ended`, а legacy `offer/answer/candidate` больше не участвуют в основном сценарии;
 - локальные `microphone/camera/screen share` уже публикуются через LiveKit;
+- обычные local media path больше не используют `pc.addTrack/removeTrack`;
 - основные circular dependencies после миграции на webpack устранены.
 
 ## Фаза 0. Стабилизация текущей ветки

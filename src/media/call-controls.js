@@ -306,6 +306,11 @@ async function startScreenShare(startAttemptId) {
     try {
         if (hasActiveLiveKitSession()) {
             displayStream = await callLiveKitApi('startLiveKitScreenShare', settings);
+            if (displayStream) {
+                videoManager.addStream(displayStream, "displayVideo", {
+                    muted: true
+                });
+            }
             applyScreenShareAudioMuteState();
             updateStreamButtonState();
             return true;
@@ -1042,6 +1047,13 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
         displayStream = event?.detail?.stream || null;
         if (!displayStream) {
             displaySender = null;
+            if (videoManager.streams.has("displayVideo")) {
+                videoManager.removeStream("displayVideo");
+            }
+        } else {
+            videoManager.addStream(displayStream, "displayVideo", {
+                muted: true
+            });
         }
 
         updateStreamButtonState();

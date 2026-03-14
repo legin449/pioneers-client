@@ -1,9 +1,8 @@
 import {wsReconnectButton} from './ui/dom-elements.js';
-import {Caller, Callee, apiKey, setCallee} from './auth-state.js';
+import {Caller, apiKey} from './auth-state.js';
 import {handleIncomingCall, initIncomingCallUI} from './incoming.js';
 import {getWsUrl} from './config/server-config.js';
 import { logger, updateWebSocketStatus } from './ui/app-status.js';
-import { setRemoteCameraEnabled } from './media/avatar.js';
 
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
@@ -141,7 +140,7 @@ async function Register() {
 /**
  * Sends signaling payload through active WebSocket connection.
  *
- * @param {string} type - App-level signal type (`call`, `reject`, `call_ended`, `media_state`, `connect`).
+ * @param {string} type - App-level signal type (`call`, `reject`, `call_ended`, `connect`, `log`).
  * @param {unknown} data - Signal data payload.
  * @param {string|undefined} to - Target username.
  * @returns {void}
@@ -535,14 +534,6 @@ export async function connectWS() {
                   await callLiveKitApi('leaveLiveKitCall', 'ended-by-peer');
               } else {
                   callCallSessionApi('resetCallSession', 'ended-by-peer');
-              }
-              break;
-         case "media_state":
-             if (jsObject.from && !Callee) {
-                  setCallee(jsObject.from);
-             }
-              if (jsObject.data) {
-                  setRemoteCameraEnabled(Boolean(jsObject.data.cameraEnabled));
               }
               break;
          case "offer":

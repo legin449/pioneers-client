@@ -3,6 +3,8 @@ import { apiKey, Callee } from './auth-state.js';
 import { getLiveKitTokenUrl, getLiveKitUrl } from './config/server-config.js';
 import { videoManager } from './core/video-manager-runtime.js';
 import { buttons, callButton2, setVideoPanelVisible } from './ui/dom-elements.js';
+import { logger } from './ui/app-status.js';
+import { bindRemoteAvatarSync } from './media/avatar.js';
 
 const LOCAL_SCREEN_SHARE_STREAM_ID = 'displayVideo';
 export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-updated';
@@ -84,6 +86,16 @@ function sendAppSignal(type, data, to) {
     return false;
 }
 
+function logLiveKit(action, details = {}) {
+    if (typeof logger === 'function') {
+        logger({
+            scope: 'livekit',
+            action,
+            details
+        });
+    }
+}
+
 function publishLiveKitStatus(state) {
     if (window.AppRuntime && typeof window.AppRuntime.emit === 'function') {
         window.AppRuntime.emit('status:livekit', state);
@@ -140,6 +152,36 @@ function getRemoteStreamId(track, publication, participant) {
     return `livekit-${identity}-${source}`;
 }
 
+function getPublicationTrack(track, publication) {
+    return track || publication?.videoTrack || publication?.audioTrack || publication?.track || null;
+}
+
+function getTrackMediaStream(track, publication) {
+    const resolvedTrack = getPublicationTrack(track, publication);
+    const mediaStreamTrack = resolvedTrack?.mediaStreamTrack || publication?.track?.mediaStreamTrack || null;
+    if (mediaStreamTrack) {
+        return new MediaStream([mediaStreamTrack]);
+    }
+
+    if (resolvedTrack && typeof resolvedTrack.attach === 'function') {
+        const attachedElement = resolvedTrack.attach();
+        const attachedStream = attachedElement?.srcObject instanceof MediaStream
+            ? attachedElement.srcObject
+            : null;
+
+        if (typeof resolvedTrack.detach === 'function' && attachedElement) {
+            resolvedTrack.detach(attachedElement);
+        }
+        if (attachedElement && typeof attachedElement.remove === 'function') {
+            attachedElement.remove();
+        }
+
+        return attachedStream;
+    }
+
+    return null;
+}
+
 function cleanupSubscribedTrack(trackKey) {
     const entry = subscribedTrackEntries.get(trackKey);
     if (!entry) {
@@ -155,6 +197,36 @@ function cleanupSubscribedTrack(trackKey) {
     }
 
     subscribedTrackEntries.delete(trackKey);
+}
+
+function showRemoteCameraPlaceholder(publication, participant) {
+    const streamId = getRemoteStreamId(null, publication, participant);
+    const placeholderStream = new MediaStream();
+
+    videoManager.addStream(placeholderStream, streamId);
+    bindRemoteAvatarSync(placeholderStream);
+
+    subscribedTrackEntries.set(getTrackKey(null, publication, participant), {
+        kind: Track.Kind.Video,
+        streamId,
+        source: publication?.source || Track.Source.Camera,
+        participantIdentity: participant?.identity || ''
+    });
+}
+
+function cleanupParticipantVideoEntries(participant) {
+    const participantIdentity = participant?.identity || '';
+    if (!participantIdentity) {
+        return;
+    }
+
+    Array.from(subscribedTrackEntries.entries()).forEach(([trackKey, entry]) => {
+        if (entry?.participantIdentity !== participantIdentity) {
+            return;
+        }
+
+        cleanupSubscribedTrack(trackKey);
+    });
 }
 
 function handleTrackSubscribed(track, publication, participant) {
@@ -178,24 +250,114 @@ function handleTrackSubscribed(track, publication, participant) {
         return;
     }
 
-    const attachedElement = track.attach();
-    const mediaStream = attachedElement.srcObject instanceof MediaStream
-        ? attachedElement.srcObject
-        : new MediaStream([track.mediaStreamTrack]);
     const streamId = getRemoteStreamId(track, publication, participant);
+    const mediaStream = getTrackMediaStream(track, publication);
+
+    if (!mediaStream) {
+        logLiveKit('track-subscribe-missing-stream', {
+            participant: participant?.identity || '',
+            trackKey,
+            source: publication?.source || track?.source || track?.kind || ''
+        });
+        return;
+    }
 
     videoManager.addStream(mediaStream, streamId);
-    track.detach(attachedElement);
-    attachedElement.remove();
+    bindRemoteAvatarSync(mediaStream);
+    logLiveKit('track-subscribed', {
+        participant: participant?.identity || '',
+        trackKey,
+        streamId,
+        source: publication?.source || track?.source || track?.kind || ''
+    });
 
     subscribedTrackEntries.set(trackKey, {
         kind: Track.Kind.Video,
-        streamId
+        streamId,
+        source: publication?.source || track?.source || '',
+        participantIdentity: participant?.identity || ''
     });
 }
 
 function handleTrackUnsubscribed(track, publication, participant) {
+    logLiveKit('track-unsubscribed', {
+        participant: participant?.identity || '',
+        trackKey: getTrackKey(track, publication, participant),
+        source: publication?.source || track?.source || track?.kind || ''
+    });
     cleanupSubscribedTrack(getTrackKey(track, publication, participant));
+
+    if ((publication?.source || track?.source) === Track.Source.Camera) {
+        showRemoteCameraPlaceholder(publication, participant);
+    }
+}
+
+function reconcileParticipantTracks(participant) {
+    if (!participant?.trackPublications) {
+        return;
+    }
+
+    participant.trackPublications.forEach((publication) => {
+        if (!publication?.isSubscribed || !publication?.track) {
+            return;
+        }
+
+        handleTrackSubscribed(publication.track, publication, participant);
+    });
+}
+
+function handleRemoteTrackMuteStateChanged(publication, participant) {
+    if (!publication) {
+        return;
+    }
+
+    if (participant && activeRoom?.localParticipant && participant === activeRoom.localParticipant) {
+        return;
+    }
+
+    const liveTrack = publication.track || publication.videoTrack || publication.audioTrack || null;
+    if (!liveTrack) {
+        if (publication.source === Track.Source.Camera) {
+            showRemoteCameraPlaceholder(publication, participant);
+            return;
+        }
+
+        cleanupSubscribedTrack(publication.trackSid || '');
+        return;
+    }
+
+    if (publication.isMuted && publication.source === Track.Source.Camera) {
+        showRemoteCameraPlaceholder(publication, participant);
+        return;
+    }
+
+    handleTrackSubscribed(liveTrack, publication, participant);
+}
+
+function reconcileRoomTracks(room) {
+    if (!room?.remoteParticipants) {
+        return;
+    }
+
+    room.remoteParticipants.forEach((participant) => {
+        reconcileParticipantTracks(participant);
+    });
+}
+
+function buildPreviewStreamFromPublication(publication) {
+    const mediaStreamTrack = publication?.track?.mediaStreamTrack || null;
+    if (!mediaStreamTrack || mediaStreamTrack.readyState !== 'live') {
+        return null;
+    }
+
+    const previewStream = new MediaStream([mediaStreamTrack]);
+    const audioPublication = activeRoom?.localParticipant?.getTrackPublication(Track.Source.ScreenShareAudio) || null;
+    const audioTrack = audioPublication?.track?.mediaStreamTrack || null;
+    if (audioTrack && audioTrack.readyState === 'live') {
+        previewStream.addTrack(audioTrack);
+    }
+
+    return previewStream;
 }
 
 function cleanupLiveKitUi() {
@@ -225,6 +387,9 @@ function cleanupLiveKitUi() {
         publishedLocalTracks[trackKey] = null;
         publishedLocalPublications[trackKey] = null;
     });
+    if (typeof window !== 'undefined') {
+        window.livekitRoom = null;
+    }
     syncCallRuntime(false);
     publishLiveKitStatus('disconnected');
 }
@@ -459,7 +624,24 @@ export async function startLiveKitScreenShare(settings = {}) {
 
     const { captureOptions, publishOptions } = buildLiveKitScreenShareOptions(settings);
 
-    await activeRoom.localParticipant.setScreenShareEnabled(true, captureOptions, publishOptions);
+    const publication = await activeRoom.localParticipant.setScreenShareEnabled(true, captureOptions, publishOptions);
+    logLiveKit('screen-share-requested', {
+        roomName: activeRoom?.name || '',
+        resolution: captureOptions?.resolution || null,
+        systemAudio: captureOptions?.systemAudio || '',
+        publishOptions
+    });
+
+    const directPreviewStream = buildPreviewStreamFromPublication(publication);
+    if (directPreviewStream) {
+        publishedLocalPublications.screenShare = publication || null;
+        publishedLocalTracks.screenShare = publication?.track?.mediaStreamTrack || null;
+        videoManager.addStream(directPreviewStream, LOCAL_SCREEN_SHARE_STREAM_ID, {
+            muted: true
+        });
+        emitScreenSharePreviewUpdated(directPreviewStream);
+        return directPreviewStream;
+    }
 
     const startedAt = Date.now();
     let previewStream = syncLocalScreenSharePreview(activeRoom);
@@ -485,6 +667,25 @@ function handleLocalTrackPublished(publication) {
 
     publishedLocalPublications[trackKey] = publication || null;
     publishedLocalTracks[trackKey] = publication?.track?.mediaStreamTrack || null;
+    logLiveKit('local-track-published', {
+        source: publication?.source || '',
+        trackKey
+    });
+    syncLocalScreenSharePreview(activeRoom);
+}
+
+function handleLocalTrackSubscribed(publication) {
+    const trackKey = getScreenShareTrackKey(publication?.source);
+    if (!trackKey) {
+        return;
+    }
+
+    publishedLocalPublications[trackKey] = publication || null;
+    publishedLocalTracks[trackKey] = publication?.track?.mediaStreamTrack || null;
+    logLiveKit('local-track-subscribed', {
+        source: publication?.source || '',
+        trackKey
+    });
     syncLocalScreenSharePreview(activeRoom);
 }
 
@@ -496,12 +697,17 @@ function handleLocalTrackUnpublished(publication) {
 
     publishedLocalPublications[trackKey] = null;
     publishedLocalTracks[trackKey] = null;
+    logLiveKit('local-track-unpublished', {
+        source: publication?.source || '',
+        trackKey
+    });
     syncLocalScreenSharePreview(activeRoom);
 }
 
 function bindRoomEvents(room) {
     room.on(RoomEvent.Connected, () => {
         updateRoomSnapshot(room, 'connected');
+        reconcileRoomTracks(room);
     });
     room.on(RoomEvent.ConnectionStateChanged, (state) => {
         updateRoomSnapshot(room, String(state || 'disconnected'));
@@ -512,15 +718,24 @@ function bindRoomEvents(room) {
     room.on(RoomEvent.Reconnected, () => {
         updateRoomSnapshot(room, 'reconnected');
     });
-    room.on(RoomEvent.ParticipantConnected, () => {
+    room.on(RoomEvent.ParticipantConnected, (participant) => {
         updateRoomSnapshot(room, 'connected');
+        reconcileParticipantTracks(participant);
     });
-    room.on(RoomEvent.ParticipantDisconnected, () => {
+    room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+        cleanupParticipantVideoEntries(participant);
         updateRoomSnapshot(room, 'connected');
     });
     room.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
     room.on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
+    if (RoomEvent.TrackMuted) {
+        room.on(RoomEvent.TrackMuted, handleRemoteTrackMuteStateChanged);
+    }
+    if (RoomEvent.TrackUnmuted) {
+        room.on(RoomEvent.TrackUnmuted, handleRemoteTrackMuteStateChanged);
+    }
     room.on(RoomEvent.LocalTrackPublished, handleLocalTrackPublished);
+    room.on(RoomEvent.LocalTrackSubscribed, handleLocalTrackSubscribed);
     room.on(RoomEvent.LocalTrackUnpublished, handleLocalTrackUnpublished);
     room.on(RoomEvent.Disconnected, () => {
         if (activeRoom === room) {
@@ -570,8 +785,18 @@ export async function GetLiveKitToken(options = {}) {
         if (data && typeof data === 'object' && typeof data.roomName === 'string' && data.roomName.trim()) {
             roomName = data.roomName.trim();
         }
+        logLiveKit('token-fetched', {
+            requestedRoomName,
+            resolvedRoomName: roomName,
+            hasToken: Boolean(token),
+            username
+        });
     } catch (error) {
         console.error('Failed to fetch LiveKit token:', error);
+        logLiveKit('token-fetch-failed', {
+            requestedRoomName,
+            error: String(error)
+        });
     }
 
     return {
@@ -610,7 +835,15 @@ export async function connectLiveKitRoom(options = {}) {
     await room.connect(url, tokenResult.token);
 
     activeRoom = room;
+    if (typeof window !== 'undefined') {
+        window.livekitRoom = room;
+    }
     updateRoomSnapshot(room, 'connected');
+    logLiveKit('room-connected', {
+        requestedRoomName,
+        connectedRoomName: room.name || '',
+        participantIdentity: room.localParticipant?.identity || ''
+    });
     await syncLiveKitLocalMedia();
     setVideoPanelVisible(true);
     if (buttons) {
@@ -652,11 +885,21 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
     const room = activeRoom;
 
     activeRoom = null;
+    if (typeof window !== 'undefined') {
+        window.livekitRoom = null;
+    }
 
     const callee = getCurrentCallee();
     if (notifyPeer && callee) {
         sendAppSignal('call_ended', { reason }, callee);
     }
+
+    logLiveKit('room-leave', {
+        roomName: room?.name || '',
+        reason,
+        notifyPeer,
+        callee
+    });
 
     if (room) {
         try {

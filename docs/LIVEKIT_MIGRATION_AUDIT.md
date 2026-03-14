@@ -38,8 +38,9 @@
 - `call`
 - `reject`
 - `call_ended`
-- `media_state`
 - `update`
+
+Сигнал `media_state` больше не нужен: наличие камеры и screen share определяется по фактическим LiveKit tracks и tile streams.
 
 Legacy события `offer`, `answer`, `candidate`, `turn_secret` больше не участвуют в основном пользовательском сценарии.
 
@@ -79,7 +80,18 @@ Legacy события `offer`, `answer`, `candidate`, `turn_secret` больше
 
 - закрепить этот контракт и при необходимости синхронизировать его с backend/documentation.
 
-### 3. Обновить документацию под текущее состояние
+### 3. Довести QA и telemetry для room/track contract
+
+В `src/livekit.js` уже добавлены диагностические логи по:
+
+- запросу token и итоговому `roomName`;
+- подключению к комнате;
+- подписке и отписке от remote tracks;
+- локальной публикации screen share.
+
+Это должно помочь быстро понять, подключаются ли оба клиента в одну room и действительно ли приходят remote track subscriptions.
+
+### 4. Обновить документацию под текущее состояние
 
 `docs/LIVEKIT_TARGET_ARCHITECTURE.md` и `docs/LIVEKIT_MIGRATION_PLAN.md` уже частично обновлены, но audit раньше описывал старое гибридное состояние.
 

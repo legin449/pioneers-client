@@ -38,15 +38,15 @@ import './ui/audio-notifications.js'
 import './ui/video-panel-resize.js'
 import './login.js';
 import './livekit.js';
+import './webrtc.js';
 import './websocket.js';
+import './media/local-tracks.js'
 import './media/avatar.js'
 import './media/button-state.js'
 import './media/screen-share-utils.js'
-import './media/local-tracks.js'
 import './media/call-controls.js'
 import './chat.js';
 import './usersPanel.js';
-import './webrtc.js';
 // import './session-storage.js';
 
 console.log(

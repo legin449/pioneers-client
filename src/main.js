@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, session } = require('electron');
 const path = require('node:path');
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
@@ -13,6 +13,8 @@ const createWindow = () => {
     height: 600,
     webPreferences: {
       preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
+      webSecurity: false, // Disable CORS restrictions for API calls
+      allowRunningInsecureContent: true, // Allow mixed content (HTTP/HTTPS)
     },
   });
 
@@ -27,6 +29,16 @@ const createWindow = () => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  // Disable CSP completely - remove all CSP headers
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const headers = { ...details.responseHeaders };
+    delete headers['Content-Security-Policy'];
+    delete headers['content-security-policy'];
+    delete headers['X-Content-Security-Policy'];
+    delete headers['x-content-security-policy'];
+    callback({ responseHeaders: headers });
+  });
+
   createWindow();
 
   // On OS X it's common to re-create a window in the app when the
@@ -48,4 +60,4 @@ app.on('window-all-closed', () => {
 });
 
 // In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and import them here.
+// code and you can also put them in separate files and import them here.

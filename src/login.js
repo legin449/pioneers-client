@@ -1,3 +1,12 @@
+import {loginButton, logoutButton, loginField, passwordField, serverUrlField, loginPanel, app} from './ui/dom-elements.js';
+import {getApiUrl, normalizeServerBaseUrl, getApiBaseUrl, setServerBaseUrl} from './config/server-config.js';
+// socket imported dynamically to avoid circular dependency
+// import {saveAuthSession, clearAuthSession, loadAuthSession} from './session-storage.js';
+import {resetCallSession} from './webrtc.js';
+import {connectWS, clearWsReconnectTimer, setManualWsReconnectVisibility} from './websocket.js';
+import {Caller, Callee, apiKey, setCaller, setCallee, setApiKey} from './auth-state.js';
+const AUTH_SESSION_BACKUP_KEY = 'pioneers_auth_session_backup';
+
 const appState = window.AppRuntime?.state;
 if (appState) {
     if (typeof authState === 'undefined' || !authState || typeof authState !== 'object') {
@@ -8,11 +17,23 @@ if (appState) {
         };
     }
 }
-const AUTH_SESSION_BACKUP_KEY = 'pioneers_auth_session_backup';
 
 if (serverUrlField) {
     serverUrlField.value = getApiBaseUrl();
 }
+
+/**
+ * Updates server URL state and persists it in local storage.
+ *
+ * @param {string} raw - Raw URL from input.
+ * @returns {string}
+ */
+
+/**
+ * Returns current API base URL.
+ *
+ * @returns {string}
+ */
 
 /**
  * Synchronizes in-memory auth fields.
@@ -34,7 +55,7 @@ function applyAuthState(payload = {}) {
     }
 
     if (typeof payload.token === 'string') {
-        apiKey = payload.token.trim();
+        setApiKey(payload.token.trim());
     }
 }
 
@@ -239,7 +260,7 @@ async function authFetch(path, init = {}, options = {}) {
  */
 function applyAuthorizedUiState(username, client) {
     const callerName = (client || username).trim();
-    Caller = callerName;
+    setCaller(callerName);
     welcome.innerText = callerName;
     loginPanel.hidden = true;
     app.hidden = false;
@@ -317,9 +338,9 @@ async function performLogout(options = {}) {
         setManualWsReconnectVisibility(false);
     }
 
-    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    if (window.socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
         try {
-            socket.close(1000, 'logout');
+            window.socket.close(1000, 'logout');
         } catch (error) {
             console.warn('Failed to close websocket during logout:', error);
         }
@@ -329,9 +350,9 @@ async function performLogout(options = {}) {
         resetCallSession('logout');
     }
 
-    apiKey = '';
-    Caller = null;
-    Callee = null;
+    setApiKey('');
+    setCaller(null);
+    setCallee(null);
     authState = { username: '', password: '', client: '' };
 
     loginPanel.hidden = false;

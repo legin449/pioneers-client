@@ -1,3 +1,4 @@
+import {videoPanelContainer, contentContainer} from './dom-elements.js';
 /**
  * Enables mouse-based resize for the video panel container by dragging its bottom edge.
  *

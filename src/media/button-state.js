@@ -1,9 +1,12 @@
+import { callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton } from '../ui/dom-elements.js';
+import { videoManager } from '../webrtc.js';
+
 /**
  * Synchronizes microphone button appearance with current mic track state.
  *
  * @returns {void}
  */
-function updateMicButtonState() {
+export function updateMicButtonState() {
     const micEnabled = Boolean(micTrack && micTrack.readyState === 'live' && micTrack.enabled);
     micButton.classList.toggle('is-active', micEnabled);
 
@@ -22,7 +25,7 @@ function updateMicButtonState() {
  *
  * @returns {void}
  */
-function updateCameraButtonState() {
+export function updateCameraButtonState() {
     const cameraEnabled = Boolean(cameraTrack && cameraTrack.readyState === 'live');
     cameraButton.classList.toggle('is-active', cameraEnabled);
 
@@ -40,7 +43,7 @@ function updateCameraButtonState() {
  *
  * @returns {void}
  */
-function updateStreamButtonState() {
+export function updateStreamButtonState() {
     const sharing = videoManager.streams.has("displayVideo");
     const isPending = Boolean(screenShareUiState.isStartPending && !sharing);
     streamButton.classList.toggle('is-active', sharing);
@@ -70,7 +73,7 @@ function updateStreamButtonState() {
  *
  * @returns {void}
  */
-function updateScreenShareAudioMuteButtonState() {
+export function updateScreenShareAudioMuteButtonState() {
     if (!screenShareAudioMuteButton) {
         return;
     }
@@ -183,7 +186,7 @@ function finishScreenShareStartPending(attemptId) {
  *
  * @returns {void}
  */
-function updateQuickMuteAllButtonState() {
+export function updateQuickMuteAllButtonState() {
     if (!quickMuteAllButton) {
         return;
     }
@@ -234,7 +237,7 @@ const screenShareSettingsState = {
  *
  * @returns {{id: string, width: number, height: number}[]}
  */
-function getScreenShareResolutionPresets() {
+export function getScreenShareResolutionPresets() {
     return SCREEN_SHARE_RESOLUTION_PRESETS;
 }
 
@@ -243,7 +246,7 @@ function getScreenShareResolutionPresets() {
  *
  * @returns {number[]}
  */
-function getScreenShareFpsPresets() {
+export function getScreenShareFpsPresets() {
     return SCREEN_SHARE_FPS_PRESETS;
 }
 
@@ -252,7 +255,7 @@ function getScreenShareFpsPresets() {
  *
  * @returns {string}
  */
-function getSelectedScreenShareResolutionId() {
+export function getSelectedScreenShareResolutionId() {
     return screenShareSettingsState.selectedResolutionId;
 }
 
@@ -261,7 +264,7 @@ function getSelectedScreenShareResolutionId() {
  *
  * @returns {number}
  */
-function getSelectedScreenShareFps() {
+export function getSelectedScreenShareFps() {
     return screenShareSettingsState.selectedFps;
 }
 

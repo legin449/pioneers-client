@@ -2,97 +2,42 @@
   "name": "pioneers-client",
   "productName": "pioneers-client",
   "version": "1.0.0",
-  "homepage": "https://git.himozzza.ru/zloilegin/pioneers-client",
   "description": "My Electron application description",
-  "main": "src/index.js",
+  "main": ".webpack/main",
   "private": true,
+  "scripts": {
+    "start": "electron-forge start",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "publish": "electron-forge publish",
+    "lint": "echo \"No linting configured\""
+  },
   "keywords": [],
   "author": {
     "name": "Oleg Ilin",
     "email": "legin449@gmail.com"
   },
   "license": "MIT",
-  "dependencies": {
-    "electron-audio-loopback": "^1.0.6",
-    "electron-squirrel-startup": "^1.0.1"
-  },
   "devDependencies": {
+    "@electron-forge/cli": "^7.11.1",
+    "@electron-forge/maker-deb": "^7.11.1",
+    "@electron-forge/maker-rpm": "^7.11.1",
+    "@electron-forge/maker-squirrel": "^7.11.1",
+    "@electron-forge/maker-zip": "^7.11.1",
+    "@electron-forge/plugin-auto-unpack-natives": "^7.11.1",
+    "@electron-forge/plugin-fuses": "^7.11.1",
+    "@electron-forge/plugin-webpack": "^7.11.1",
     "@electron/fuses": "^1.8.0",
-    "electron": "40.4.1",
-    "electron-builder": "^26.8.1",
-    "eslint": "^10.0.3",
-    "eslint-config-prettier": "^10.1.8",
-    "prettier": "^3.8.1"
+    "@vercel/webpack-asset-relocator-loader": "^1.7.3",
+    "css-loader": "^6.11.0",
+    "electron": "41.0.2",
+    "node-loader": "^2.1.0",
+    "style-loader": "^3.3.4"
   },
-  "scripts": {
-    "dist:mac": "electron-builder --mac dmg --publish=never",
-    "dist:appimage": "electron-builder --linux AppImage --publish=never",
-    "dist:archlinux": "electron-builder --linux pacman --publish=never",
-    "dist:win": "electron-builder --win portable --publish=never",
-    "lint": "eslint src/",
-    "format": "prettier --write src/",
-    "format:check": "prettier --check src/"
-  },
-  "build": {
-    "appId": "ru.zloilegin.pioneers-client",
-    "directories": {
-      "output": "dist",
-      "buildResources": "build"
-    },
-    "asarUnpack": [
-      "build/modules/*.node"
-    ],
-    "extraResources": [
-      {
-        "from": "build/modules",
-        "to": "build/modules",
-        "filter": [
-          "*.node"
-        ]
-      }
-    ],
-    "mac": {
-      "target": [
-        "dmg"
-      ],
-      "hardenedRuntime": true,
-      "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist",
-      "extendInfo": {
-        "NSMicrophoneUsageDescription": "\u041d\u0443\u0436\u043d\u043e \u0434\u043b\u044f \u0433\u043e\u043b\u043e\u0441\u043e\u0432\u044b\u0445 \u0437\u0432\u043e\u043d\u043a\u043e\u0432",
-        "NSCameraUsageDescription": "\u041d\u0443\u0436\u043d\u043e \u0434\u043b\u044f \u0432\u0438\u0434\u0435\u043e \u0437\u0432\u043e\u043d\u043a\u043e\u0432"
-      }
-    },
-    "linux": {
-      "category": "Network",
-      "icon": "icons",
-      "target": [
-        {
-          "target": "pacman",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "pacman": {
-      "depends": []
-    },
-    "win": {
-      "target": [
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    }
+  "dependencies": {
+    "@livekit/components-react": "^2.9.20",
+    "@livekit/components-styles": "^1.2.0",
+    "electron-squirrel-startup": "^1.0.1",
+    "livekit-client": "^2.17.3"
   }
 }

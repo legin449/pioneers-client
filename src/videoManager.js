@@ -5,7 +5,7 @@ function isSelfPreviewStream(streamId) {
 /**
  * Manages video stream tiles and layout modes in the call panel.
  */
-class VideoStreamManager {
+export class VideoStreamManager {
     /**
      * @param {string} containerId - DOM id of video container element.
      */

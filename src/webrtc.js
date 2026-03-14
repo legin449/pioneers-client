@@ -1,4 +1,11 @@
-const videoManager = new VideoStreamManager('video-container');
+import { VideoStreamManager } from "./videoManager";
+import {callButton2} from './ui/dom-elements.js';
+import {getWsUrl} from "./config/server-config.js";
+import {Caller, Callee, apiKey} from './auth-state.js';
+
+if (typeof socket === 'undefined') var socket = null;
+
+export const videoManager = new VideoStreamManager('video-container');
 const OUTGOING_CALL_CONNECT_TIMEOUT_MS = 30000;
 const WEBRTC_RECONNECT_DELAY_MS = 2000;
 const WEBRTC_RECONNECT_TIMEOUT_MS = 30000;
@@ -25,8 +32,19 @@ const negotiationState = {
     sentOfferId: null,
     pendingOfferId: null
 };
-if (typeof pc === 'undefined') pc = null;
-if (typeof turn_config === 'undefined') turn_config = null;
+export let pc = null;
+export let activeCall = false;
+export let turn_config = null;
+
+/**
+ * Updates TURN configuration.
+ *
+ * @param {{iceServers: Array}} config - TURN config object.
+ * @returns {void}
+ */
+export function setTurnConfig(config) {
+    turn_config = config;
+}
 const remoteTrackEndBound = new WeakSet();
 const remoteStreamLifecycleBound = new WeakSet();
 
@@ -53,7 +71,7 @@ function clearTimer(timerId) {
  *
  * @returns {void}
  */
-function clearOutgoingCallConnectTimeout() {
+export function clearOutgoingCallConnectTimeout() {
     webrtcRuntimeState.outgoingCallTimeoutId = clearTimer(webrtcRuntimeState.outgoingCallTimeoutId);
 }
 
@@ -108,7 +126,7 @@ function startWebRtcReconnectWindow(reason) {
  *
  * @returns {void}
  */
-function scheduleOutgoingCallConnectTimeout() {
+export function scheduleOutgoingCallConnectTimeout() {
     clearOutgoingCallConnectTimeout();
 
     if (!pc || !webrtcRuntimeState.isOutgoingCallAttempt) {
@@ -130,7 +148,7 @@ function scheduleOutgoingCallConnectTimeout() {
  *
  * @returns {void}
  */
-function beginOutgoingCallAttempt() {
+export function beginOutgoingCallAttempt() {
     webrtcRuntimeState.isOutgoingCallAttempt = true;
     if (typeof startOutgoingCallMelody === 'function') {
         startOutgoingCallMelody();
@@ -205,7 +223,7 @@ function scheduleWebRtcReconnect(reason) {
  * @param {string} [reason='unknown'] - Diagnostic reset reason.
  * @returns {void}
  */
-function resetCallSession(reason = 'unknown') {
+export function resetCallSession(reason = 'unknown') {
     if (webrtcRuntimeState.isResettingCallSession) {
         return;
     }
@@ -273,7 +291,7 @@ function resetCallSession(reason = 'unknown') {
  *
  * @returns {Promise<void>}
  */
-async function createOffer() {
+export async function createOffer() {
     if (!pc) {
         console.warn('Skip createOffer: peer connection is missing');
         return;
@@ -434,7 +452,7 @@ async function iceCandidate() {
  *
  * @returns {void}
  */
-function initListenersPeerConn(){
+export function initListenersPeerConn(){
     if (!pc) {
         console.warn('Skip initListenersPeerConn: peer connection is missing');
         return;
@@ -531,7 +549,7 @@ function initListenersPeerConn(){
  * @param {{recoveredAfterWebSocketBlink?: boolean}} [context]
  * @returns {void}
  */
-function handleWebSocketReconnected(context = {}) {
+export function handleWebSocketReconnected(context = {}) {
     if (!pc) {
         return;
     }

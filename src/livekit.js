@@ -1,4 +1,9 @@
 import { Room, RoomEvent, VideoPresets, Track, videoCodecs, VideoQuality, VideoResolution } from 'livekit-client';
+import { VideoStreamManager } from './videoManager.js';
+import {resetCallSession, pc} from './webrtc.js';
+import {sendCallSignal} from './websocket.js'
+import {Callee} from './auth-state.js';
+import { apiKey } from './auth-state.js';
 const videoManager = new VideoStreamManager('video-container');
 
 const webrtcRuntimeState = {
@@ -10,7 +15,7 @@ const webrtcRuntimeState = {
     isResettingCallSession: false
 };
 
-async function SendCall(){
+export async function SendCall(){
     logger("Send call to " + Callee)
     sendCallSignal('call', 'myroom', Callee)
 }
@@ -27,6 +32,24 @@ function beginOutgoingCallAttempt() {
     }
     scheduleOutgoingCallConnectTimeout();
 }
+
+export async function GetLiveKitToken() {
+    let token;
+    await fetch('http://192.168.77.54:8080/api/v1/GetToken', {
+    method: 'POST', // Use POST method
+    headers: {
+        'Content-Type': 'application/json', // Specify content type
+        'Authorization': 'Bearer ' + apiKey
+    },
+    body: JSON.stringify({ // Send data in the body
+        username: AppRuntime.state.auth.authState.username,
+    }),
+    })
+    .then(response => response.json())
+    .then(data => token = data)
+    .catch(error => console.error('Error:', error));
+    return token
+} 
 
 /**
  * Starts 30s timeout for outgoing calls when connection is not established.

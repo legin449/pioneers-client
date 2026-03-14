@@ -1,3 +1,13 @@
+import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton} from '../ui/dom-elements.js';
+import { Room, RoomEvent, VideoPresets, Track, videoCodecs, VideoQuality, VideoResolution } from 'livekit-client';
+import { GetLiveKitToken, SendCall } from '../livekit.js';
+import { setVideoPanelVisible } from '../ui/dom-elements.js';
+import {resetCallSession, beginOutgoingCallAttempt, pc} from '../webrtc.js';
+import {Callee, apiKey} from '../auth-state.js';
+import {updateMicButtonState, updateCameraButtonState, updateStreamButtonState, updateScreenShareAudioMuteButtonState, updateQuickMuteAllButtonState} from './button-state.js';
+import {syncLocalAvatarTile, ensureLocalCameraTile} from './avatar.js';
+import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, getDefaultMicDeviceId, ensureMicTrack} from './local-tracks.js';
+import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getSelectedScreenShareResolutionId, getSelectedScreenShareFps} from './button-state.js';
 
 const APP_NAME = 'pioneers-client';
 const SCREENSHARE_SINK_LABEL = `${APP_NAME}_stream_sink`;
@@ -882,21 +892,9 @@ callButton.addEventListener('click', async () => {
         console.error('Microphone access failed:', error);
     }
     beginOutgoingCallAttempt();
-    await fetch('http://192.168.77.54:8080/api/v1/GetToken', {
-    method: 'POST', // Use POST method
-    headers: {
-        'Content-Type': 'application/json', // Specify content type
-        'Authorization': 'Bearer ' + apiKey
-    },
-    body: JSON.stringify({ // Send data in the body
-        username: AppRuntime.state.auth.authState.username,
-    }),
-    })
-    .then(response => response.json())
-    .then(data => token = data)
-    .catch(error => console.error('Error:', error));
+    let token = await GetLiveKitToken();
     console.log(token)
-    room = new Room();
+    const room = new Room();
     await room.connect("wss://livekit.zloilegin.ru", token)
     SendCall();
     // createOffer();
@@ -926,15 +924,19 @@ if (typeof screenShareAudioMuteButton !== 'undefined' && screenShareAudioMuteBut
     });
 }
 
-micButton.addEventListener('click', async () => {
-    await toggleMic();
-    await refreshMediaDeviceDropdowns();
-});
+if (micButton) {
+    micButton.addEventListener('click', async () => {
+        await toggleMic();
+        await refreshMediaDeviceDropdowns();
+    });
+}
 
-cameraButton.addEventListener('click', async () => {
-    await toggleCam();
-    await refreshMediaDeviceDropdowns();
-});
+if (cameraButton) {
+    cameraButton.addEventListener('click', async () => {
+        await toggleCam();
+        await refreshMediaDeviceDropdowns();
+    });
+}
 
 if (quickMuteAllButton) {
     quickMuteAllButton.addEventListener('click', () => {
@@ -942,13 +944,15 @@ if (quickMuteAllButton) {
     });
 }
 
-endCall.addEventListener("click", () => {
-    if (Callee) {
-        sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
-    }
-    resetCallSession('ended-by-user');
-    updateCallActionButtonState();
-});
+if (endCall) {
+    endCall.addEventListener("click", () => {
+        if (Callee) {
+            sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
+        }
+        resetCallSession('ended-by-user');
+        updateCallActionButtonState();
+    });
+}
 
 /**
  * Clears all streams from video manager and updates call-related UI flags.

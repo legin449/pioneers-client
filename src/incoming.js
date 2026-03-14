@@ -1,3 +1,5 @@
+import {resetCallSession, initListenersPeerConn, pc, turn_config} from './webrtc.js';
+import {Callee, setCallee} from './auth-state.js';
 const INCOMING_RING_LOOP_MS = 1700;
 const INCOMING_OFFER_TIMEOUT_MS = 30000;
 const incomingState = {
@@ -111,7 +113,7 @@ function stopIncomingCallMelody() {
  *
  * @returns {void}
  */
-function initIncomingCallUI() {
+export function initIncomingCallUI() {
     try {
         incomingCallContainer = document.getElementById('incoming-call-container');
         incomingCallerName = document.getElementById('incoming-caller-name');
@@ -311,7 +313,7 @@ async function processOffer(caller, offerData) {
         initListenersPeerConn();
     }
     
-    Callee = caller;
+    setCallee(caller);
     ensureLocalCameraTile();
     try {
         const shouldEnableMic = !(micTrack && micTrack.enabled);

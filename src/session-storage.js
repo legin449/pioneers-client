@@ -137,7 +137,7 @@ function parseAndValidateRawAuthSession(raw) {
  * @param {{username: string, password: string, token?: string, serverUrl: string, client?: string}} session
  * @returns {Promise<void>}
  */
-async function saveAuthSession(session) {
+export async function saveAuthSession(session) {
     const payload = {
         version: AUTH_SESSION_VERSION,
         username: String(session.username || '').trim(),
@@ -170,7 +170,7 @@ async function saveAuthSession(session) {
 /**
  * @returns {Promise<void>}
  */
-async function clearAuthSession() {
+export async function clearAuthSession() {
     clearLocalAuthStorage();
 
     if (!getAppBridge() && !getIpcRenderer()) {
@@ -187,7 +187,7 @@ async function clearAuthSession() {
 /**
  * @returns {Promise<{username: string, password: string, token: string, serverUrl: string, client: string}|null>}
  */
-async function loadAuthSession() {
+export async function loadAuthSession() {
     if (getAppBridge() || getIpcRenderer()) {
         try {
             const raw = await invokeIpc('auth-session:read');

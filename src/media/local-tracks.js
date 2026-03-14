@@ -1,3 +1,6 @@
+import {pc} from '../webrtc.js';
+import {updateMicButtonState, updateCameraButtonState} from './button-state.js';
+import {syncLocalAvatarTile, attachMicTrackToPeer} from './avatar.js';
 const DEFAULT_MIC_CONSTRAINTS = {
     echoCancellation: true,
     noiseSuppression: true
@@ -19,7 +22,7 @@ const mediaDeviceState = {
  *
  * @returns {string}
  */
-function getCurrentMicDeviceId() {
+export function getCurrentMicDeviceId() {
     if (!micTrack || micTrack.readyState !== 'live') {
         return '';
     }
@@ -33,7 +36,7 @@ function getCurrentMicDeviceId() {
  *
  * @returns {string}
  */
-function getCurrentCameraDeviceId() {
+export function getCurrentCameraDeviceId() {
     if (!cameraTrack || cameraTrack.readyState !== 'live') {
         return '';
     }
@@ -47,7 +50,7 @@ function getCurrentCameraDeviceId() {
  *
  * @returns {string}
  */
-function getPreferredMicDeviceId() {
+export function getPreferredMicDeviceId() {
     return mediaDeviceState.preferredMicDeviceId;
 }
 
@@ -56,7 +59,7 @@ function getPreferredMicDeviceId() {
  *
  * @returns {string}
  */
-function getPreferredCameraDeviceId() {
+export function getPreferredCameraDeviceId() {
     return mediaDeviceState.preferredCameraDeviceId;
 }
 
@@ -173,7 +176,7 @@ async function acquireCameraStream() {
  * @param {boolean} [startMuted=true] - Whether to keep the track muted after acquisition.
  * @returns {Promise<MediaStreamTrack>}
  */
-async function ensureMicTrack(startMuted = true) {
+export async function ensureMicTrack(startMuted = true) {
     logMicrophoneState('ensureMicTrack', { stage: 'start', startMuted });
     if (micTrack && micTrack.readyState === 'live') {
         if (startMuted) {
@@ -350,7 +353,7 @@ async function toggleMic() {
  *
  * @returns {Promise<{audioInputs: MediaDeviceInfo[], videoInputs: MediaDeviceInfo[]}>}
  */
-async function listInputDevices() {
+export async function listInputDevices() {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
         return {
             audioInputs: [],

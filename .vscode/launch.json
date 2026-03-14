@@ -6,11 +6,10 @@
       "type": "node",
       "request": "launch",
       "cwd": "${workspaceFolder}",
-      "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron",
-      "windows": {
-        "runtimeExecutable": "${workspaceFolder}/node_modules/.bin/electron.cmd"
-      },
-      "args" : [".", "--enable-features=PulseaudioLoopbackForScreenShare"]
+      "runtimeExecutable": "npm",
+      "args": ["start"],
+      "outputCapture": "std",
+      "console": "integratedTerminal"
     }
   ]
 }

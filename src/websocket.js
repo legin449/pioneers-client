@@ -1,3 +1,11 @@
+import {resetCallSession, handleWebSocketReconnected, pc, turn_config, setTurnConfig} from './webrtc.js';
+import {wsReconnectButton} from './ui/dom-elements.js';
+import {Caller, Callee, apiKey, setCallee} from './auth-state.js';
+import {initIncomingCallUI} from './incoming.js';
+import {GetOnliners} from './usersPanel.js';
+import {getWsUrl} from './config/server-config.js';
+import { GetLiveKitToken } from './livekit.js';
+import { Room } from 'livekit-client';
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
 const WS_AUTO_RECONNECT_TIMEOUT_MS = 30000;
@@ -55,7 +63,7 @@ async function Register() {
  * @param {string|undefined} to - Target username.
  * @returns {void}
  */
-function sendCallSignal(type, data, to) {
+export function sendCallSignal(type, data, to) {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         console.warn(`Skip signaling "${type}": WebSocket is not connected`);
         return false;
@@ -82,7 +90,7 @@ function sendCallSignal(type, data, to) {
  *
  * @returns {void}
  */
-function clearWsReconnectTimer() {
+export function clearWsReconnectTimer() {
     if (!wsReconnectTimeoutId) {
         return;
     }
@@ -97,7 +105,7 @@ function clearWsReconnectTimer() {
  * @param {boolean} visible - Whether button should be visible.
  * @returns {void}
  */
-function setManualWsReconnectVisibility(visible) {
+export function setManualWsReconnectVisibility(visible) {
     if (!wsReconnectButton) {
         return;
     }
@@ -310,7 +318,7 @@ function isWebSocketAuthFailure(event) {
  *
  * @returns {Promise<void>}
  */
-async function connectWS() {
+export async function connectWS() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
         return true;
     }
@@ -411,9 +419,11 @@ async function connectWS() {
               await getAnswer(jsObject.data);
               logger("answer");
               break;
-          case "offer":
+          case "call":
               handleIncomingOffer(jsObject.from, jsObject.data);
-              logger("offer получен от: " + jsObject.from);
+              let token = GetLiveKitToken();
+              const room = new Room()
+              room.connect("wss://livekit.zloilegin.ru", token)
               break;
           case "candidate":
               if (pc && jsObject.data) {
@@ -440,28 +450,28 @@ async function connectWS() {
               logger("Звонок завершен пользователем " + jsObject.from);
               resetCallSession('ended-by-peer');
               break;
-          case "media_state":
-              if (jsObject.from && !Callee) {
-                  Callee = jsObject.from;
-              }
+         case "media_state":
+             if (jsObject.from && !Callee) {
+                  setCallee(jsObject.from);
+             }
               if (jsObject.data && typeof setRemoteCameraEnabled === 'function') {
                   setRemoteCameraEnabled(Boolean(jsObject.data.cameraEnabled));
               }
               break;
-          case "turn_secret":
-              if (jsObject.data && jsObject.data.urls) {
-                  turn_config = {
-                      iceServers: [
-                          {
-                              urls: jsObject.data.urls,
-                              username: jsObject.data.username,
-                              credential: jsObject.data.password
-                          }
-                      ]
-                  };
-                  logger(turn_config);
-              } else {
-                  console.warn('Received invalid turn_secret payload:', jsObject.data);
+         case "turn_secret":
+             if (jsObject.data && jsObject.data.urls) {
+                  setTurnConfig({
+                     iceServers: [
+                         {
+                             urls: jsObject.data.urls,
+                             username: jsObject.data.username,
+                             credential: jsObject.data.password
+                         }
+                     ]
+                  });
+                 logger(turn_config);
+             } else {
+                 console.warn('Received invalid turn_secret payload:', jsObject.data);
               }
               break;
           default:

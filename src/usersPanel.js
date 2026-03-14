@@ -1,3 +1,6 @@
+import {getApiUrl} from './config/server-config.js';
+import {Caller, Callee, apiKey, setCallee} from './auth-state.js';
+import {callButton, userList} from './ui/dom-elements.js';
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
 
@@ -28,7 +31,7 @@ if (userSearchInput) {
  *
  * @returns {void}
  */
-async function GetOnliners() {
+export async function GetOnliners() {
     try {
         let response;
         if (typeof authFetch === 'function') {
@@ -98,7 +101,7 @@ function normalizeUsers(data) {
 function renderUsersList() {
     const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === Callee);
     if (Callee && !selectedUserStillOnline) {
-        Callee = null;
+        setCallee(null);
         if (typeof onCalleeSelected === 'function') {
             onCalleeSelected(null);
         }
@@ -146,7 +149,7 @@ function renderUsersList() {
         }
 
         item.addEventListener('click', () => {
-            Callee = user.username;
+            setCallee(user.username);
             renderUsersList();
             if (typeof onCalleeSelected === 'function') {
                 onCalleeSelected(user.username);

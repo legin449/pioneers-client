@@ -19,7 +19,7 @@ function isLocalhostHost(hostname) {
  * @param {string} raw - Raw URL from input.
  * @returns {string}
  */
-function normalizeServerBaseUrl(raw) {
+export function normalizeServerBaseUrl(raw) {
     const value = (raw || '').trim();
     if (!value) {
         throw new Error('Server URL is required');
@@ -43,7 +43,7 @@ function normalizeServerBaseUrl(raw) {
  *
  * @returns {string}
  */
-function getApiBaseUrl() {
+export function getApiBaseUrl() {
     return serverBaseUrl;
 }
 
@@ -53,7 +53,7 @@ function getApiBaseUrl() {
  * @param {string} path - API path.
  * @returns {string}
  */
-function getApiUrl(path) {
+export function getApiUrl(path) {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
     return `${getApiBaseUrl()}${normalizedPath}`;
 }
@@ -63,7 +63,7 @@ function getApiUrl(path) {
  *
  * @returns {string}
  */
-function getWsUrl() {
+export function getWsUrl() {
     const parsed = new URL(getApiBaseUrl());
     const protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
     return `${protocol}//${parsed.host}/ws`;
@@ -75,7 +75,7 @@ function getWsUrl() {
  * @param {string} raw - Raw URL from input.
  * @returns {string}
  */
-function setServerBaseUrl(raw) {
+export function setServerBaseUrl(raw) {
     const normalized = normalizeServerBaseUrl(raw);
     serverBaseUrl = normalized;
     localStorage.setItem(SERVER_URL_STORAGE_KEY, normalized);

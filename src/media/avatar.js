@@ -1,3 +1,5 @@
+import {pc, activeCall, videoManager} from '../webrtc.js';
+import {Caller, Callee} from '../auth-state.js';
 /**
  * Returns first letter for current local user avatar.
  *
@@ -41,7 +43,7 @@ function getAvatarColor(name) {
  *
  * @returns {void}
  */
-function syncLocalAvatarTile() {
+export function syncLocalAvatarTile() {
     const hasCallSession = Boolean(
         activeCall ||
         (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState))
@@ -98,7 +100,7 @@ function syncLocalCameraStateToPeer(hasCallSession, isCameraEnabled) {
  *
  * @returns {void}
  */
-function ensureLocalCameraTile() {
+export function ensureLocalCameraTile() {
     if (!cameraStream) {
         cameraStream = new MediaStream();
     }
@@ -278,7 +280,7 @@ function ensureVideoTrackForCameraTile() {
  *
  * @returns {void}
  */
-function attachMicTrackToPeer() {
+export function attachMicTrackToPeer() {
     if (!pc || !micTrack || micTrack.readyState !== 'live') {
         logMicrophoneState('attachMicTrackToPeer', { stage: 'skip-no-live-track-or-pc' });
         return;

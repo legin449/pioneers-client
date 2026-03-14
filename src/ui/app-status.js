@@ -1,10 +1,11 @@
+import {app, peerStatus, peerStatusText, peerStatusIndicator, wsStatusText, wsStatusIndicator} from './dom-elements.js';
 /**
  * Logs diagnostic messages to the browser console.
  *
  * @param {unknown} logMessage - Message payload to log.
  * @returns {void}
  */
-function logger(logMessage) {
+export function logger(logMessage) {
     if (!app.isPackaged) {
         console.log(logMessage);
     }

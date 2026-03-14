@@ -10,4 +10,7 @@ module.exports = {
   module: {
     rules,
   },
+  devServer: {
+    // CSP disabled
+  },
 };

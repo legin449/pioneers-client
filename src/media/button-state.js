@@ -105,9 +105,11 @@ export function updateScreenShareAudioMuteButtonState() {
     const hasAudioTrack = hasScreenShareAudioTrack();
     const muted = isScreenShareAudioMuted();
     const isDisabled = !sharing || !hasAudioTrack;
+    const audioEnabled = !isDisabled && !muted;
 
     screenShareAudioMuteButton.disabled = isDisabled;
-    screenShareAudioMuteButton.classList.toggle('is-active', !isDisabled && muted);
+    screenShareAudioMuteButton.classList.toggle('is-active', audioEnabled);
+    screenShareAudioMuteButton.classList.toggle('is-muted', !isDisabled && muted);
 
     const icon = screenShareAudioMuteButton.querySelector('.btn-icon');
     if (icon) {

@@ -11,6 +11,7 @@ export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-upd
 
 let activeRoom = null;
 let audioActivityContext = null;
+const ignoredRooms = new WeakSet();
 const liveKitSessionState = {
     hadRemoteParticipants: false,
     aloneTimeoutId: null,
@@ -381,6 +382,10 @@ function syncRoomOccupancy(room = activeRoom, reason = 'unknown') {
     }
 
     scheduleLeaveWhenAlone(room, reason);
+}
+
+function shouldIgnoreRoomEvent(room) {
+    return Boolean(room && ignoredRooms.has(room));
 }
 
 function getTrackKey(track, publication, participant) {
@@ -1102,42 +1107,98 @@ function handleLocalTrackUnpublished(publication) {
 
 function bindRoomEvents(room) {
     room.on(RoomEvent.Connected, () => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
         updateRoomSnapshot(room, 'connected');
         reconcileRoomTracks(room);
         syncRoomOccupancy(room, 'connected');
     });
     room.on(RoomEvent.ConnectionStateChanged, (state) => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
         updateRoomSnapshot(room, String(state || 'disconnected'));
     });
     room.on(RoomEvent.Reconnecting, () => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
         updateRoomSnapshot(room, 'reconnecting');
     });
     room.on(RoomEvent.Reconnected, () => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
         updateRoomSnapshot(room, 'reconnected');
         syncRoomOccupancy(room, 'reconnected');
     });
     room.on(RoomEvent.ParticipantConnected, (participant) => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
         updateRoomSnapshot(room, 'connected');
         reconcileParticipantTracks(participant);
         syncRoomOccupancy(room, 'participant-connected');
     });
     room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
         cleanupParticipantVideoEntries(participant);
         updateRoomSnapshot(room, 'connected');
         syncRoomOccupancy(room, 'participant-disconnected');
     });
-    room.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
-    room.on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
+    room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
+        handleTrackSubscribed(track, publication, participant);
+    });
+    room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
+        handleTrackUnsubscribed(track, publication, participant);
+    });
     if (RoomEvent.TrackMuted) {
-        room.on(RoomEvent.TrackMuted, handleRemoteTrackMuteStateChanged);
+        room.on(RoomEvent.TrackMuted, (publication, participant) => {
+            if (shouldIgnoreRoomEvent(room)) {
+                return;
+            }
+            handleRemoteTrackMuteStateChanged(publication, participant);
+        });
     }
     if (RoomEvent.TrackUnmuted) {
-        room.on(RoomEvent.TrackUnmuted, handleRemoteTrackMuteStateChanged);
+        room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
+            if (shouldIgnoreRoomEvent(room)) {
+                return;
+            }
+            handleRemoteTrackMuteStateChanged(publication, participant);
+        });
     }
-    room.on(RoomEvent.LocalTrackPublished, handleLocalTrackPublished);
-    room.on(RoomEvent.LocalTrackSubscribed, handleLocalTrackSubscribed);
-    room.on(RoomEvent.LocalTrackUnpublished, handleLocalTrackUnpublished);
+    room.on(RoomEvent.LocalTrackPublished, (publication) => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
+        handleLocalTrackPublished(publication);
+    });
+    room.on(RoomEvent.LocalTrackSubscribed, (publication) => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
+        handleLocalTrackSubscribed(publication);
+    });
+    room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
+        handleLocalTrackUnpublished(publication);
+    });
     room.on(RoomEvent.Disconnected, () => {
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
         if (activeRoom === room) {
             activeRoom = null;
             cleanupLiveKitUi();
@@ -1335,6 +1396,7 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
     });
 
     if (room) {
+        ignoredRooms.add(room);
         try {
             room.disconnect();
         } catch (error) {

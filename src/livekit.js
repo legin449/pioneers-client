@@ -56,6 +56,23 @@ function buildOutgoingCallMetadata(callee) {
     };
 }
 
+function buildRoomInviteMetadata(roomName, callee) {
+    const caller = sanitizeRoomNamePart(getCurrentUsername());
+    const peer = sanitizeRoomNamePart(callee);
+    const nonce = Math.random().toString(36).slice(2, 8);
+
+    return {
+        provider: 'livekit',
+        invitation: true,
+        callId: `invite-${Date.now()}-${nonce}`,
+        createdAt: new Date().toISOString(),
+        roomName,
+        fromRoom: roomName,
+        caller,
+        callee: peer
+    };
+}
+
 function getCurrentRuntimeTrack(trackKey) {
     const runtimeState = getRuntimeState();
     if (!runtimeState?.media) {
@@ -985,6 +1002,33 @@ export async function acceptIncomingLiveKitCall(callInfo = {}) {
     });
 }
 
+export function inviteUserToActiveLiveKitRoom(username) {
+    const invitee = String(username || '').trim();
+    const roomName = String(activeRoom?.name || '').trim();
+
+    if (!invitee) {
+        throw new Error('Invitee username is required');
+    }
+
+    if (!roomName) {
+        throw new Error('Active LiveKit room is not available');
+    }
+
+    const invitePayload = buildRoomInviteMetadata(roomName, invitee);
+    const sent = sendAppSignal('call', invitePayload, invitee);
+
+    if (!sent) {
+        throw new Error('Failed to send room invite');
+    }
+
+    logLiveKit('room-invite-sent', {
+        roomName,
+        invitee
+    });
+
+    return invitePayload;
+}
+
 export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
     const { notifyPeer = false } = options;
     const room = activeRoom;
@@ -1021,6 +1065,7 @@ if (typeof window !== 'undefined') {
     window.hasActiveLiveKitCall = hasActiveLiveKitCall;
     window.startOutgoingLiveKitCall = startOutgoingLiveKitCall;
     window.acceptIncomingLiveKitCall = acceptIncomingLiveKitCall;
+    window.inviteUserToActiveLiveKitRoom = inviteUserToActiveLiveKitRoom;
     window.leaveLiveKitCall = leaveLiveKitCall;
     window.startLiveKitScreenShare = startLiveKitScreenShare;
     window.stopLiveKitScreenShare = stopLiveKitScreenShare;

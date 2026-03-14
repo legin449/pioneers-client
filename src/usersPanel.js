@@ -5,6 +5,8 @@ import { logger } from './ui/app-status.js';
 import { updateCallActionButtonState } from './media/call-controls.js';
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
+let userInviteMenu = null;
+let userInviteMenuTarget = null;
 
 function getCurrentCaller() {
     return window.AppRuntime?.state?.call?.caller || window.Caller || null;
@@ -29,6 +31,117 @@ function getAuthFetch() {
     return typeof window !== 'undefined' && typeof window.authFetch === 'function'
         ? window.authFetch
         : null;
+}
+
+function hasActiveLiveKitRoom() {
+    return Boolean(window.AppRuntime?.state?.livekit?.roomName || window.livekitRoomName || window.livekitRoom);
+}
+
+function inviteUserToCurrentRoom(username) {
+    if (typeof window === 'undefined' || typeof window.inviteUserToActiveLiveKitRoom !== 'function') {
+        throw new Error('LiveKit room invite API is unavailable');
+    }
+
+    return window.inviteUserToActiveLiveKitRoom(username);
+}
+
+function closeUserInviteMenu() {
+    if (!userInviteMenu) {
+        return;
+    }
+
+    userInviteMenu.classList.remove('show');
+    userInviteMenuTarget = null;
+}
+
+function ensureUserInviteMenu() {
+    if (userInviteMenu) {
+        return userInviteMenu;
+    }
+
+    const menu = document.createElement('div');
+    menu.className = 'user-context-menu';
+    menu.hidden = false;
+
+    const inviteButton = document.createElement('button');
+    inviteButton.type = 'button';
+    inviteButton.className = 'user-context-menu-item';
+    inviteButton.dataset.action = 'invite-room';
+    inviteButton.textContent = 'Invite to room';
+
+    inviteButton.addEventListener('click', async () => {
+        const targetUser = userInviteMenuTarget;
+        if (!targetUser) {
+            closeUserInviteMenu();
+            return;
+        }
+
+        try {
+            await Promise.resolve(inviteUserToCurrentRoom(targetUser));
+            logger({
+                scope: 'users-panel',
+                action: 'room-invite-sent',
+                username: targetUser
+            });
+        } catch (error) {
+            console.error('Failed to invite user to current room:', error);
+            logger({
+                scope: 'users-panel',
+                action: 'room-invite-failed',
+                username: targetUser,
+                error: String(error)
+            });
+        } finally {
+            closeUserInviteMenu();
+        }
+    });
+
+    menu.appendChild(inviteButton);
+    document.body.appendChild(menu);
+
+    document.addEventListener('click', (event) => {
+        if (!menu.contains(event.target)) {
+            closeUserInviteMenu();
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            closeUserInviteMenu();
+        }
+    });
+    window.addEventListener('blur', closeUserInviteMenu);
+    window.addEventListener('resize', closeUserInviteMenu);
+    document.addEventListener('scroll', closeUserInviteMenu, true);
+
+    userInviteMenu = menu;
+    return menu;
+}
+
+function openUserInviteMenu(username, anchorX, anchorY) {
+    const menu = ensureUserInviteMenu();
+    const inviteButton = menu.querySelector('[data-action="invite-room"]');
+    const canInvite = hasActiveLiveKitRoom();
+
+    if (inviteButton) {
+        inviteButton.disabled = !canInvite;
+        inviteButton.textContent = canInvite
+            ? `Invite ${username} to room`
+            : 'No active room to invite into';
+    }
+
+    userInviteMenuTarget = username;
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    menu.classList.add('show');
+
+    const rect = menu.getBoundingClientRect();
+    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+    const nextLeft = Math.min(anchorX, maxLeft);
+    const nextTop = Math.min(anchorY, maxTop);
+
+    menu.style.left = `${nextLeft}px`;
+    menu.style.top = `${nextTop}px`;
 }
 
 /**
@@ -182,6 +295,16 @@ function renderUsersList() {
                 onCalleeSelected(user.username);
             }
             logger(user.username);
+        });
+
+        item.addEventListener('contextmenu', (event) => {
+            event.preventDefault();
+            setCurrentCallee(user.username);
+            renderUsersList();
+            if (typeof onCalleeSelected === 'function') {
+                onCalleeSelected(user.username);
+            }
+            openUserInviteMenu(user.username, event.clientX, event.clientY);
         });
 
         userList.appendChild(item);

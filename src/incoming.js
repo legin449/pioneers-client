@@ -216,7 +216,7 @@ async function acceptIncomingCall() {
     syncLocalAvatarTile();
 
     try {
-        await callLiveKitApi('acceptIncomingLiveKitCall');
+        await callLiveKitApi('acceptIncomingLiveKitCall', pendingCall.data || {});
         setVideoPanelVisible(true);
         if (buttons) {
             buttons.hidden = false;

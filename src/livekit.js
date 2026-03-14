@@ -26,6 +26,34 @@ function getCurrentUsername() {
     return window.AppRuntime?.state?.auth?.authState?.username || '';
 }
 
+function getCurrentCallee() {
+    return window.AppRuntime?.state?.call?.callee || window.Callee || Callee || '';
+}
+
+function sanitizeRoomNamePart(value) {
+    return String(value || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48) || 'user';
+}
+
+function buildOutgoingCallMetadata(callee) {
+    const caller = sanitizeRoomNamePart(getCurrentUsername());
+    const peer = sanitizeRoomNamePart(callee);
+    const nonce = Math.random().toString(36).slice(2, 8);
+    const createdAt = new Date().toISOString();
+    const callId = `${Date.now()}-${nonce}`;
+
+    return {
+        provider: 'livekit',
+        callId,
+        createdAt,
+        roomName: `call-${caller}-${peer}-${callId}`
+    };
+}
+
 function getCurrentRuntimeTrack(trackKey) {
     const runtimeState = getRuntimeState();
     if (!runtimeState?.media) {
@@ -426,7 +454,15 @@ export async function startLiveKitScreenShare(settings = {}) {
 
     await activeRoom.localParticipant.setScreenShareEnabled(true, captureOptions, publishOptions);
 
-    const previewStream = syncLocalScreenSharePreview(activeRoom);
+    const startedAt = Date.now();
+    let previewStream = syncLocalScreenSharePreview(activeRoom);
+    while (!previewStream && Date.now() - startedAt < 3000) {
+        await new Promise((resolve) => {
+            setTimeout(resolve, 50);
+        });
+        previewStream = syncLocalScreenSharePreview(activeRoom);
+    }
+
     if (!previewStream) {
         throw new Error('LiveKit screen share track was not created');
     }
@@ -502,10 +538,12 @@ export function getLiveKitConnectionConfig() {
     };
 }
 
-export async function GetLiveKitToken() {
+export async function GetLiveKitToken(options = {}) {
     const username = getCurrentUsername();
+    const requestedRoomName = String(options.roomName || '').trim();
     const { tokenUrl } = getLiveKitConnectionConfig();
     let token = '';
+    let roomName = requestedRoomName;
 
     try {
         const response = await fetch(tokenUrl, {
@@ -514,34 +552,47 @@ export async function GetLiveKitToken() {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${apiKey}`
             },
-            body: JSON.stringify({ username })
+            body: JSON.stringify({
+                username,
+                roomName: requestedRoomName || undefined
+            })
         });
 
         const data = await response.json().catch(() => ({}));
         token = typeof data === 'string' ? data : String(data?.token || '');
+        if (data && typeof data === 'object' && typeof data.roomName === 'string' && data.roomName.trim()) {
+            roomName = data.roomName.trim();
+        }
     } catch (error) {
         console.error('Failed to fetch LiveKit token:', error);
     }
 
-    return token;
+    return {
+        token,
+        roomName
+    };
 }
 
-export async function connectLiveKitRoom() {
+export async function connectLiveKitRoom(options = {}) {
     if (activeRoom) {
         return activeRoom;
     }
 
+    const requestedRoomName = String(options.roomName || '').trim();
+
     syncLiveKitRuntime({
         room: null,
-        roomName: '',
+        roomName: requestedRoomName,
         connectionState: 'connecting',
         participants: []
     });
     syncCallRuntime(false);
     publishLiveKitStatus('connecting');
 
-    const token = await GetLiveKitToken();
-    if (!token) {
+    const tokenResult = await GetLiveKitToken({
+        roomName: requestedRoomName
+    });
+    if (!tokenResult?.token) {
         cleanupLiveKitUi();
         throw new Error('LiveKit token is empty');
     }
@@ -549,7 +600,7 @@ export async function connectLiveKitRoom() {
     const room = new Room();
     bindRoomEvents(room);
     const { url } = getLiveKitConnectionConfig();
-    await room.connect(url, token);
+    await room.connect(url, tokenResult.token);
 
     activeRoom = room;
     updateRoomSnapshot(room, 'connected');
@@ -565,16 +616,28 @@ export async function connectLiveKitRoom() {
     return room;
 }
 
-export async function startOutgoingLiveKitCall() {
-    const room = await connectLiveKitRoom();
-    if (Callee) {
-        sendAppSignal('call', { provider: 'livekit' }, Callee);
+export async function startOutgoingLiveKitCall(options = {}) {
+    const callee = String(options.callee || getCurrentCallee() || '').trim();
+    const callMetadata = {
+        ...buildOutgoingCallMetadata(callee),
+        ...(options.callMetadata || {})
+    };
+    const room = await connectLiveKitRoom({
+        roomName: callMetadata.roomName
+    });
+    if (callee) {
+        sendAppSignal('call', {
+            ...callMetadata,
+            roomName: room.name || callMetadata.roomName
+        }, callee);
     }
     return room;
 }
 
-export async function acceptIncomingLiveKitCall() {
-    return connectLiveKitRoom();
+export async function acceptIncomingLiveKitCall(callInfo = {}) {
+    return connectLiveKitRoom({
+        roomName: callInfo?.roomName || ''
+    });
 }
 
 export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
@@ -583,8 +646,9 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
 
     activeRoom = null;
 
-    if (notifyPeer && Callee) {
-        sendAppSignal('call_ended', { reason }, Callee);
+    const callee = getCurrentCallee();
+    if (notifyPeer && callee) {
+        sendAppSignal('call_ended', { reason }, callee);
     }
 
     if (room) {

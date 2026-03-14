@@ -8,174 +8,111 @@
 
 - текущий проект: `/home/oleg/pioneers-client`
 - оригинал: `/home/oleg/test/pioneers-client`
-- исходные документы оригинала: `docs/ARCHITECTURE.md`, `docs/PROTOCOL.md`
 
-Сейчас проект находится в промежуточной стадии:
+Сейчас проект уже не является гибридом в прежнем смысле. Основной call flow переведен на схему:
 
-- signaling по WebSocket все еще является основным каналом координации звонка;
-- legacy `RTCPeerConnection` все еще активно используется в жизненном цикле звонка и media controls;
-- параллельно уже начата интеграция `livekit-client` для входящих и исходящих звонков.
-
-Итог: это не полная миграция на LiveKit, а гибридный черновик, где новый стек уже подключен, но старый еще не выведен из эксплуатации.
+- WebSocket отвечает за presence и app-level signaling;
+- LiveKit отвечает за media transport;
+- legacy `webrtc.js` удален;
+- общий call cleanup вынесен в `src/core/call-session-runtime.js`.
 
 ## Что уже сделано
 
-### 1. Подключены зависимости и новая сборка
+### 1. Сборка и модульный граф стабилизированы
 
-- В `package.json` добавлены `livekit-client`, `@livekit/components-react`, `@livekit/components-styles`.
-- Проект уже переведен на Electron Forge + webpack entry через `src/main.js` и `src/renderer.js`.
+- проект работает на `Electron Forge + webpack`;
+- устранены runtime ошибки после перехода на webpack;
+- circular dependencies в `src/renderer.js` больше не фиксируются.
 
-### 2. Начат вынос общего auth state
+### 2. LiveKit стал каноничным transport-слоем
 
-- Появился `src/auth-state.js` с `Caller`, `Callee`, `apiKey` и setter-функциями.
-- Часть модулей уже переведена с прямой записи в глобалы на импортируемое состояние.
+- `src/livekit.js` хранит active `Room` и состояние подключения;
+- `AppRuntime.state.livekit` является основным runtime-доменом звонка;
+- локальные `microphone`, `camera` и `screen share` публикуются через LiveKit;
+- room events используются для remote tracks и локального screen share preview.
 
-### 3. Начата интеграция LiveKit в call flow
+### 3. Signaling переведен на app-level события
 
-- В `src/livekit.js` есть заготовки `GetLiveKitToken()`, `SendCall()` и `handleIncomingCall()`.
-- В `src/media/call-controls.js` исходящий звонок уже пытается:
-  - подготовить локальные медиа;
-  - получить LiveKit token;
-  - подключиться к комнате;
-  - отправить сигнал `call` через WebSocket.
-- В `src/incoming.js` принятие входящего звонка уже пытается:
-  - получить LiveKit token;
-  - создать `Room`;
-  - подключиться к LiveKit.
+В `src/websocket.js` основной сценарий использует:
 
-### 4. Сохранен существующий signaling-контур
+- `call`
+- `reject`
+- `call_ended`
+- `media_state`
+- `update`
 
-- `src/websocket.js` по-прежнему отвечает за:
-  - регистрацию пользователя;
-  - heartbeat/reconnect;
-  - события `call`, `reject`, `call_ended`, `update`, `turn_secret`;
-  - доставку legacy `offer` / `answer` / `candidate`.
+Legacy события `offer`, `answer`, `candidate`, `turn_secret` больше не участвуют в основном пользовательском сценарии.
 
-Это полезно: presence и "ringing" уже можно оставить на WebSocket даже после отказа от кастомного WebRTC.
+### 4. Общий call lifecycle вынесен в отдельный runtime-модуль
 
-## Что еще остается legacy WebRTC
+- `src/core/call-session-runtime.js` отвечает за единый cleanup;
+- завершение звонка больше не зависит от `RTCPeerConnection`;
+- `src/login.js`, `src/websocket.js` и UI-слой используют общий call-session API.
 
-Ниже перечислены зоны, которые все еще завязаны на `pc`, SDP и ICE:
+### 5. Конфиг LiveKit вынесен из transport-layer хардкодов
 
-- `src/webrtc.js`
-  - создание/сброс `RTCPeerConnection`;
-  - offer/answer/candidate;
-  - reconnect окна;
-  - статус peer connection;
-- `src/incoming.js`
-  - логика `handleIncomingOffer()` и `processOffer()`;
-  - создание `RTCPeerConnection` на входящем offer;
-- `src/websocket.js`
-  - обработка `offer`, `answer`, `candidate`, `turn_secret`;
-- `src/media/local-tracks.js`
-  - attach/remove треков через `pc.addTrack()` и sender-ы;
-- `src/media/avatar.js`
-  - логика опирается на `pc`, `activeCall`, sender-ы и peer lifecycle;
-- `src/media/call-controls.js`
-  - screen share публикуется через peer senders;
-  - состояние звонка проверяется через `pc.connectionState`;
-- `src/ui/app-status.js`
-  - отражает статус legacy WebRTC.
+- LiveKit URL и token endpoint теперь берутся из `src/config/server-config.js`;
+- текущий runtime может хранить эти значения отдельно от базового API/WebSocket URL.
 
-Вывод: основная миграция еще впереди. Пока LiveKit добавлен поверх существующей модели, а не вместо нее.
+## Что еще требует внимания
 
-## Текущие стопперы
+### 1. Проверить backend contract для LiveKit token endpoint
 
-### 1. Проект сейчас не собирается
+Клиент теперь отправляет `roomName` при запросе токена и использует его же в payload `call`.
 
-При bundling `src/renderer.js` возникает ошибка:
+Открытый вопрос:
 
-`Cannot assign to import "pc"` в `src/incoming.js`
+- backend должен либо уважать переданный `roomName`, либо возвращать согласованный `roomName` вместе с token.
 
-Причина:
+Это сейчас самый важный внешний контракт для корректного incoming/outgoing flow.
 
-- в `src/incoming.js` импортируется `pc` из `src/webrtc.js`;
-- ниже есть присваивание `pc = new RTCPeerConnection(turn_config)`;
-- импортируемые биндинги в ES modules неизменяемы.
+### 2. Довести signaling payload до окончательной формы
 
-Это означает, что ветка миграции сейчас не находится даже в минимально стабильном состоянии.
+Сейчас в `call` уже передаются:
 
-### 2. `src/incoming.js` находится в конфликтном состоянии
+- `provider`
+- `callId`
+- `createdAt`
+- `roomName`
 
-В файле одновременно живут две несовместимые модели:
+Следующий логичный шаг:
 
-- новая модель: `Room`, `RoomEvent`, `GetLiveKitToken()`;
-- старая модель: `pendingOffer`, `handleIncomingOffer()`, `processOffer()`, `pc`, `turn_config`.
+- закрепить этот контракт и при необходимости синхронизировать его с backend/documentation.
 
-Дополнительно видны логические поломки:
+### 3. Обновить документацию под текущее состояние
 
-- `showIncomingCall()` больше не принимает `offer`, но внизу все еще вызывается как `showIncomingCall(caller, { caller, data: offerData })`;
-- внутри `showIncomingCall()` используется `scheduledOfferId`, но он не определен;
-- `activeOfferId` добавлен, но корректно не заполняется;
-- при accept скрытие баннера входящего звонка было частично убрано, а сценарий завершения не доведен.
+`docs/LIVEKIT_TARGET_ARCHITECTURE.md` и `docs/LIVEKIT_MIGRATION_PLAN.md` уже частично обновлены, но audit раньше описывал старое гибридное состояние.
 
-### 3. `src/livekit.js` пока является заготовкой, а не единым service-слоем
+После текущего этапа стоит считать актуальным следующее:
 
-Текущие проблемы:
+- `RTCPeerConnection` больше не является частью основного call lifecycle;
+- `webrtc.js` больше не существует;
+- screen share и local media уже живут в LiveKit-first модели.
 
-- хардкод `http://192.168.77.54:8080/api/v1/GetToken`;
-- хардкод `wss://livekit.zloilegin.ru`;
-- нет общего singleton/manager для `Room`;
-- не хранится room state в `AppRuntime`;
-- есть дублирование таймаутов и runtime state из legacy `webrtc.js`;
-- `handleIncomingCall()` фактически только показывает баннер.
+## Остаточные риски
 
-### 4. Исходящий звонок через LiveKit не доведен до конца
+### 1. Логика входящего звонка зависит от корректного `roomName`
 
-В `src/media/call-controls.js`:
+Если token backend проигнорирует `roomName`, у двух клиентов могут получиться разные комнаты даже при корректном WebSocket `call`.
 
-- создается новый `Room()` локальной переменной;
-- соединение не складывается в общий runtime/service;
-- после `room.connect(...)` выставляется `activeCall = false`;
-- `resetCallSession()` все еще заточен под закрытие `pc`, а не `room`;
-- кнопка завершения звонка по-прежнему сбрасывает legacy WebRTC session.
+### 2. Нужен ручной QA ключевых сценариев
 
-По сути, исходящий сценарий сейчас пытается "войти в LiveKit", но приложение не считает это полноценной активной сессией.
+Минимально важно проверить:
 
-### 5. Media controls все еще привязаны к peer sender-ам
-
-Даже если `Room.connect()` сработает, текущие кнопки камеры, микрофона и шаринга не смогут считаться завершенно мигрированными, потому что они управляют:
-
-- `pc.addTrack/removeTrack`;
-- sender-ами (`cameraSender`, `micSender`, `displaySender`);
-- локальными потоками как частью legacy WebRTC lifecycle.
-
-Для LiveKit нужен отдельный слой публикации/unpublish и состояние publication-ов.
-
-## Что логично сохранить
-
-При миграции не обязательно выбрасывать все существующие модули.
-
-Стоит сохранить:
-
-- `src/websocket.js` как transport для presence, списка онлайн-пользователей и событий "звонок / отклонение / завершение";
-- `src/usersPanel.js` как UI выбора собеседника;
-- `src/login.js`, `src/session-storage.js`, `src/config/server-config.js` как auth/config слой;
-- `src/videoManager.js` как слой рендера плиток, если адаптировать его под LiveKit tracks/streams;
-- UI-обвязку `src/media/button-state.js`, если перевести источники состояния с `pc` на `room/publications`.
-
-## Рекомендуемая стратегия миграции
-
-Самый безопасный путь:
-
-1. Не пытаться сразу удалить весь legacy WebRTC.
-2. Сначала стабилизировать гибридную ветку:
-   - один service для LiveKit room;
-   - один сценарий incoming/outgoing;
-   - единый `leaveCall()`.
-3. После этого по очереди перевести:
-   - локальные треки;
-   - удаленные треки;
-   - screen share;
-   - call status и cleanup.
-4. И только затем удалять `offer/answer/candidate`, `turn_secret`, `pc` и связанные reconnect-механизмы.
+- исходящий звонок;
+- входящий звонок и accept;
+- reject;
+- local end / remote end;
+- свой preview screen share;
+- screen share stop;
+- reconnect WebSocket во время звонка.
 
 ## Короткий вывод
 
-Миграция уже начата в правильном месте: через отделение signaling от media transport.
+Миграция уже перешла из стадии "гибридного черновика" в стадию LiveKit-first реализации.
 
-Но сейчас кодовая база находится между двумя архитектурами. Главная задача следующего этапа не "добавить еще немного LiveKit", а сделать единственную каноничную модель звонка, где:
+Главные незавершенные задачи теперь не в удалении legacy WebRTC, а в:
 
-- WebSocket отвечает за координацию;
-- LiveKit отвечает за медиа;
-- legacy WebRTC больше не участвует в call lifecycle.
+- финализации signaling/token contract;
+- ручной проверке call flow;
+- полировке runtime/UI поведения в реальных звонках.

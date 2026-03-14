@@ -1,4 +1,5 @@
 import {getApiUrl} from './config/server-config.js';
+import { setCallee as setAuthCallee } from './auth-state.js';
 import {callButton, userList} from './ui/dom-elements.js';
 import { logger } from './ui/app-status.js';
 import { updateCallActionButtonState } from './media/call-controls.js';
@@ -14,6 +15,7 @@ function getCurrentCallee() {
 }
 
 function setCurrentCallee(value) {
+    setAuthCallee(value);
     if (typeof window !== 'undefined') {
         window.Callee = value;
     }

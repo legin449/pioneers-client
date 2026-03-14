@@ -1,5 +1,6 @@
 let screenShareAudioStream = null;
 let screenShareAudioMuted = true;
+let screenShareTransmissionPaused = false;
 
 export function getScreenShareAudioStream() {
     return screenShareAudioStream;
@@ -15,6 +16,14 @@ export function isScreenShareAudioMuted() {
 
 export function setScreenShareAudioMutedState(muted) {
     screenShareAudioMuted = Boolean(muted);
+}
+
+export function isScreenShareTransmissionPaused() {
+    return screenShareTransmissionPaused;
+}
+
+export function setScreenShareTransmissionPausedState(paused) {
+    screenShareTransmissionPaused = Boolean(paused);
 }
 
 export function getActiveScreenShareAudioTracks() {

@@ -2,6 +2,8 @@ function isSelfPreviewStream(streamId) {
     return streamId === 'cameraVideo' || streamId === 'displayVideo';
 }
 
+export const VIDEO_MANAGER_LAYOUT_EVENT_NAME = 'video-manager:layout-changed';
+
 /**
  * Manages video stream tiles and layout modes in the call panel.
  */
@@ -15,6 +17,7 @@ export class VideoStreamManager {
         this.videoElements = new Map();
         this.tileElements = new Map();
         this.speakingStates = new Map();
+        this.renderSuspendedStates = new Map();
         this.layoutMode = 'grid';
         this.mainVideoId = null;
         this.volumeContextMenu = null;
@@ -22,6 +25,7 @@ export class VideoStreamManager {
         this.fullscreenThumbnailsPosition = null;
         this.thumbnailsDockDrag = null;
         this.suppressThumbnailClick = false;
+        this.lastLayoutSnapshotKey = '';
 
         this.videoClickHandler = this.handleVideoClick.bind(this);
         this.resizeHandler = this.handleResize.bind(this);
@@ -69,20 +73,26 @@ export class VideoStreamManager {
         if (this.videoElements.has(streamId)) {
             const existingVideoElement = this.videoElements.get(streamId) || null;
             const existingTile = this.tileElements.get(streamId) || null;
+            const renderingSuspended = Boolean(this.renderSuspendedStates.get(streamId));
 
             this.streams.set(streamId, stream);
 
             if (existingVideoElement) {
-                existingVideoElement.srcObject = stream;
                 if (options.muted) existingVideoElement.muted = true;
                 if (options.controls) existingVideoElement.controls = true;
                 if (isSelfPreviewStream(streamId)) {
                     existingVideoElement.volume = 0;
                     existingVideoElement.muted = true;
                 }
-                existingVideoElement.play().catch((error) => {
-                    console.warn('Autoplay failed:', error);
-                });
+                if (renderingSuspended) {
+                    existingVideoElement.pause();
+                    existingVideoElement.srcObject = null;
+                } else {
+                    existingVideoElement.srcObject = stream;
+                    existingVideoElement.play().catch((error) => {
+                        console.warn('Autoplay failed:', error);
+                    });
+                }
             }
 
             if (existingTile && this.layoutMode !== 'pip') {
@@ -90,6 +100,7 @@ export class VideoStreamManager {
             }
 
             this.syncFullscreenUiState();
+            this.emitLayoutChanged();
             return existingVideoElement;
         }
 
@@ -119,7 +130,6 @@ export class VideoStreamManager {
             videoElement.muted = true;
         }
 
-        videoElement.srcObject = stream;
         videoElement.addEventListener('click', this.videoClickHandler);
         const contextHandler = this.handleVideoContextMenu.bind(this);
         videoElement.addEventListener('contextmenu', contextHandler);
@@ -141,7 +151,9 @@ export class VideoStreamManager {
         this.streams.set(streamId, stream);
         this.videoElements.set(streamId, videoElement);
         this.tileElements.set(streamId, tile);
+        this.renderSuspendedStates.set(streamId, false);
 
+        videoElement.srcObject = stream;
         videoElement.play().catch((error) => {
             console.warn('Autoplay failed:', error);
         });
@@ -154,6 +166,7 @@ export class VideoStreamManager {
         }
 
         this.syncFullscreenUiState();
+        this.emitLayoutChanged();
         return videoElement;
     }
 
@@ -325,6 +338,87 @@ export class VideoStreamManager {
     }
 
     /**
+     * Sets informational notice overlay for a stream tile.
+     *
+     * @param {string} streamId
+     * @param {string} message
+     * @param {boolean} visible
+     * @returns {boolean}
+     */
+    setStreamNotice(streamId, message, visible) {
+        const tile = this.tileElements.get(streamId);
+        if (!tile) {
+            return false;
+        }
+
+        let overlay = tile.querySelector('.stream-notice-overlay');
+        if (!overlay && visible) {
+            overlay = document.createElement('div');
+            overlay.className = 'stream-notice-overlay';
+
+            const panel = document.createElement('div');
+            panel.className = 'stream-notice-panel';
+
+            const title = document.createElement('div');
+            title.className = 'stream-notice-title';
+            title.textContent = 'Paused';
+
+            const body = document.createElement('div');
+            body.className = 'stream-notice-body';
+
+            panel.appendChild(title);
+            panel.appendChild(body);
+            overlay.appendChild(panel);
+            tile.appendChild(overlay);
+        }
+
+        if (!overlay) {
+            return false;
+        }
+
+        const body = overlay.querySelector('.stream-notice-body');
+        if (body) {
+            body.textContent = String(message || '').trim();
+        }
+
+        overlay.classList.toggle('hidden', !visible);
+        tile.classList.toggle('has-stream-notice', Boolean(visible));
+        return true;
+    }
+
+    /**
+     * Suspends or resumes local rendering for a stream tile without touching the underlying stream.
+     *
+     * @param {string} streamId
+     * @param {boolean} suspended
+     * @returns {boolean}
+     */
+    setStreamRenderingSuspended(streamId, suspended) {
+        const videoElement = this.videoElements.get(streamId);
+        const tile = this.tileElements.get(streamId);
+        if (!videoElement || !tile) {
+            return false;
+        }
+
+        const shouldSuspend = Boolean(suspended);
+        this.renderSuspendedStates.set(streamId, shouldSuspend);
+        tile.classList.toggle('is-rendering-suspended', shouldSuspend);
+
+        if (shouldSuspend) {
+            videoElement.pause();
+            videoElement.srcObject = null;
+            return true;
+        }
+
+        const stream = this.streams.get(streamId) || null;
+        videoElement.srcObject = stream;
+        videoElement.play().catch((error) => {
+            console.warn('Autoplay failed:', error);
+        });
+        return true;
+    }
+
+    /**
      * Updates speaking highlight state for a stream tile.
      *
      * @param {string} streamId
@@ -372,6 +466,7 @@ export class VideoStreamManager {
             this.layoutMode = 'grid';
             this.mainVideoId = null;
             this.updateGridLayout();
+            this.emitLayoutChanged();
             return true;
         }
 
@@ -381,6 +476,7 @@ export class VideoStreamManager {
             this.updateGridLayout();
         }
 
+        this.emitLayoutChanged();
         return true;
     }
 
@@ -455,6 +551,8 @@ export class VideoStreamManager {
             this.thumbnailsDockDrag = null;
             this.suppressThumbnailClick = false;
         }
+
+        this.emitLayoutChanged();
     }
 
     /**
@@ -606,6 +704,59 @@ export class VideoStreamManager {
         this.layoutMode = 'grid';
         this.mainVideoId = null;
         this.restoreGridLayout();
+    }
+
+    /**
+     * Returns stream id currently considered focused in UI.
+     *
+     * @returns {string|null}
+     */
+    getFocusedStreamId() {
+        if (this.layoutMode === 'pip') {
+            return this.mainVideoId || null;
+        }
+
+        if (this.tileElements.size === 1) {
+            return Array.from(this.tileElements.keys())[0] || null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns current layout snapshot.
+     *
+     * @returns {{layoutMode: string, mainStreamId: string|null, focusedStreamId: string|null, streamIds: string[]}}
+     */
+    getLayoutSnapshot() {
+        return {
+            layoutMode: this.layoutMode,
+            mainStreamId: this.mainVideoId || null,
+            focusedStreamId: this.getFocusedStreamId(),
+            streamIds: Array.from(this.tileElements.keys())
+        };
+    }
+
+    /**
+     * Emits layout-change event for external listeners.
+     *
+     * @returns {void}
+     */
+    emitLayoutChanged() {
+        if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') {
+            return;
+        }
+
+        const snapshot = this.getLayoutSnapshot();
+        const nextKey = JSON.stringify(snapshot);
+        if (nextKey === this.lastLayoutSnapshotKey) {
+            return;
+        }
+
+        this.lastLayoutSnapshotKey = nextKey;
+        window.dispatchEvent(new CustomEvent(VIDEO_MANAGER_LAYOUT_EVENT_NAME, {
+            detail: snapshot
+        }));
     }
 
     /**
@@ -881,11 +1032,13 @@ export class VideoStreamManager {
         this.videoElements.delete(streamId);
         this.streams.delete(streamId);
         this.speakingStates.delete(streamId);
+        this.renderSuspendedStates.delete(streamId);
         tile.style.removeProperty('--speaking-level');
         const removed = this.removeTile(streamId);
         if (this.tileElements.size === 0 && document.fullscreenElement) {
             document.exitFullscreen().catch(() => {});
         }
+        this.emitLayoutChanged();
         return removed;
     }
 
@@ -900,5 +1053,6 @@ export class VideoStreamManager {
 
         const streamIds = Array.from(this.videoElements.keys());
         streamIds.forEach((id) => this.removeStream(id));
+        this.emitLayoutChanged();
     }
 }

@@ -845,6 +845,48 @@ body.app-video-only .video-panel {
   pointer-events: none;
 }
 
+.stream-notice-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(7, 10, 15, 0.34), rgba(7, 10, 15, 0.7));
+}
+
+.stream-notice-panel {
+  max-width: min(320px, 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: rgba(13, 17, 23, 0.82);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  text-align: center;
+  color: #fff;
+}
+
+.stream-notice-title {
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(249, 172, 103, 0.95);
+}
+
+.stream-notice-body {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.video-tile.has-stream-notice .resizable-container {
+  filter: saturate(0.55) brightness(0.42);
+}
+
 .avatar-video-surface {
   width: 100%;
   height: 100%;

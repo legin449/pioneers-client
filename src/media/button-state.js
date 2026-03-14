@@ -1,7 +1,7 @@
 import { callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton } from '../ui/dom-elements.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 import { logMicrophoneState } from '../ui/app-status.js';
-import { hasScreenShareAudioTrack, isScreenShareAudioMuted } from './screen-share-runtime.js';
+import { hasScreenShareAudioTrack, isScreenShareAudioMuted, isScreenShareTransmissionPaused } from './screen-share-runtime.js';
 
 function hasActiveCallSessionRuntime() {
     return Boolean(
@@ -70,8 +70,10 @@ export function updateCameraButtonState() {
  */
 export function updateStreamButtonState() {
     const sharing = videoManager.streams.has("displayVideo");
+    const transmissionPaused = Boolean(sharing && isScreenShareTransmissionPaused());
     const isPending = Boolean(screenShareUiState.isStartPending && !sharing);
     streamButton.classList.toggle('is-active', sharing);
+    streamButton.classList.toggle('is-paused', transmissionPaused);
     streamButton.disabled = isPending;
 
     const icon = streamButton.querySelector('.btn-icon');
@@ -80,7 +82,9 @@ export function updateStreamButtonState() {
             ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/><rect x="8" y="8" width="8" height="8" fill="currentColor"/></svg>'
             : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/><rect x="8" y="8" width="8" height="8" fill="currentColor" fill-opacity="0.3"/></svg>';
     }
-    if (sharing) {
+    if (transmissionPaused) {
+        streamButton.title = 'Local screen share preview is paused while out of focus';
+    } else if (sharing) {
         streamButton.title = 'Stop screen share';
     } else {
         streamButton.title = isPending

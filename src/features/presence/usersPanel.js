@@ -2,6 +2,7 @@ import {getApiUrl} from '../../config/server-config.js';
 import { setCallee as setAuthCallee } from '../auth/auth-state.js';
 import {callButton, userList} from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
+import { t } from '../../ui/i18n.js';
 import { updateCallActionButtonState } from '../../media/call-controls.js';
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
@@ -67,7 +68,7 @@ function ensureUserInviteMenu() {
     inviteButton.type = 'button';
     inviteButton.className = 'user-context-menu-item';
     inviteButton.dataset.action = 'invite-room';
-    inviteButton.textContent = 'Invite to room';
+    inviteButton.textContent = t('users.inviteToRoom');
 
     inviteButton.addEventListener('click', async () => {
         const targetUser = userInviteMenuTarget;
@@ -125,8 +126,8 @@ function openUserInviteMenu(username, anchorX, anchorY) {
     if (inviteButton) {
         inviteButton.disabled = !canInvite;
         inviteButton.textContent = canInvite
-            ? `Invite ${username} to room`
-            : 'No active room to invite into';
+            ? t('users.inviteUserToRoom', { user: username })
+            : t('users.noActiveRoom');
     }
 
     userInviteMenuTarget = username;
@@ -268,7 +269,7 @@ function renderUsersList() {
 
         const status = document.createElement('span');
         status.className = `user-status-dot ${user.online ? 'online' : 'offline'}`;
-        status.title = user.online ? 'Online' : 'Offline';
+        status.title = user.online ? t('common.onlineTitle') : t('common.offlineTitle');
 
         const name = document.createElement('span');
         name.className = 'user-name';
@@ -279,7 +280,7 @@ function renderUsersList() {
 
         const state = document.createElement('span');
         state.className = 'user-presence';
-        state.textContent = user.online ? 'online' : 'offline';
+        state.textContent = user.online ? t('common.online') : t('common.offline');
 
         item.appendChild(left);
         item.appendChild(state);

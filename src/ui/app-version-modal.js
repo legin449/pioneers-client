@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * @returns {{invoke: (channel: string, ...args: unknown[]) => Promise<unknown>}|null}
  */
@@ -56,31 +58,33 @@ export function initAppVersionModal() {
     const appBridge = getAppBridge();
     if (!appBridge) {
         if (appVersionValue) {
-            appVersionValue.textContent = 'unknown';
+            appVersionValue.textContent = t('common.unknown');
         }
         if (appAuthorValue) {
-            appAuthorValue.textContent = 'Developer: unknown';
+            appAuthorValue.textContent = t('version.developer', { name: t('common.unknown') });
         }
         return;
     }
 
     appBridge.invoke('get-app-version').then((version) => {
         if (appVersionValue) {
-            appVersionValue.textContent = typeof version === 'string' ? version : 'unknown';
+            appVersionValue.textContent = typeof version === 'string' ? version : t('common.unknown');
         }
     }).catch(() => {
         if (appVersionValue) {
-            appVersionValue.textContent = 'unknown';
+            appVersionValue.textContent = t('common.unknown');
         }
     });
 
     appBridge.invoke('get-app-author').then((authorName) => {
         if (appAuthorValue) {
-            appAuthorValue.textContent = `Developer: ${typeof authorName === 'string' ? authorName : 'unknown'}`;
+            appAuthorValue.textContent = t('version.developer', {
+                name: typeof authorName === 'string' ? authorName : t('common.unknown')
+            });
         }
     }).catch(() => {
         if (appAuthorValue) {
-            appAuthorValue.textContent = 'Developer: unknown';
+            appAuthorValue.textContent = t('version.developer', { name: t('common.unknown') });
         }
     });
 }

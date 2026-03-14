@@ -7,6 +7,7 @@ import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getScreenShar
 import { logMicrophoneState } from '../ui/app-status.js';
 import { getActiveScreenShareAudioTracks, getScreenShareAudioStream, hasScreenShareAudioTrack, isScreenShareAudioMuted, setScreenShareAudioMutedState, setScreenShareAudioStream, setScreenShareTransmissionPausedState } from './screen-share-runtime.js';
 import { VIDEO_MANAGER_LAYOUT_EVENT_NAME } from '../features/call/videoManager.js';
+import { t } from '../ui/i18n.js';
 
 const APP_NAME = 'pioneers-client';
 const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-updated';
@@ -14,7 +15,6 @@ const SCREENSHARE_SINK_LABEL = `${APP_NAME}_stream_sink`;
 const SCREENSHARE_SOURCE_LABEL = `${APP_NAME}_stream_source`;
 const SCREENSHARE_AUDIO_DEVICE_LOOKUP_ATTEMPTS = 12;
 const SCREENSHARE_AUDIO_DEVICE_LOOKUP_RETRY_DELAY_MS = 200;
-const SCREEN_SHARE_RESOURCE_NOTICE = 'Screen share paused to save resources';
 let screenShareFocusSyncPromise = Promise.resolve();
 
 function isLinuxPlatform() {
@@ -124,7 +124,7 @@ function setScreenShareNoticeVisible(visible) {
         return;
     }
 
-    videoManager.setStreamNotice('displayVideo', SCREEN_SHARE_RESOURCE_NOTICE, visible);
+    videoManager.setStreamNotice('displayVideo', t('call.screenSharePausedNotice'), visible);
 }
 
 function focusScreenShareTile() {
@@ -777,7 +777,7 @@ function fillDeviceDropdown(dropdown, devices, selectedId, fallbackPrefix, onSel
     if (!devices.length) {
         const emptyOption = document.createElement('div');
         emptyOption.className = 'device-option';
-        emptyOption.textContent = 'No devices';
+        emptyOption.textContent = t('call.noDevices');
         dropdown.appendChild(emptyOption);
         return;
     }
@@ -871,7 +871,7 @@ function refreshScreenSharePresetDropdowns() {
         qualityProfiles,
         selectedQualityProfileId,
         (profile) => profile.id,
-        (profile) => `${profile.label} · ${profile.resolutionId} / ${profile.fps} fps`,
+        (profile) => `${t(profile.labelKey)} · ${profile.resolutionId} / ${profile.fps} fps`,
         (nextProfileId) => {
             setSelectedScreenShareQualityProfileId(String(nextProfileId));
             refreshScreenSharePresetDropdowns();
@@ -922,7 +922,7 @@ export async function refreshMediaDeviceDropdowns() {
             micDeviceDropdown,
             audioInputs,
             selectedMic,
-            'Microphone',
+            t('call.deviceMicrophone'),
             async (deviceId) => {
                 try {
                     await setPreferredMicDevice(deviceId);
@@ -937,7 +937,7 @@ export async function refreshMediaDeviceDropdowns() {
             cameraDeviceDropdown,
             videoInputs,
             selectedCamera,
-            'Camera',
+            t('call.deviceCamera'),
             async (deviceId) => {
                 try {
                     await setPreferredCameraDevice(deviceId);
@@ -962,26 +962,32 @@ export async function refreshMediaDeviceDropdowns() {
         }
 
         if (!hasMicDevices) {
-            micButton.title = 'No microphone devices';
+            micButton.title = t('call.noMicrophoneDevices');
+            micButton.setAttribute('aria-label', micButton.title);
             if (micDeviceTrigger) {
-                micDeviceTrigger.title = 'No microphone devices';
+                micDeviceTrigger.title = t('call.noMicrophoneDevices');
+                micDeviceTrigger.setAttribute('aria-label', micDeviceTrigger.title);
             }
         } else {
             updateMicButtonState();
             if (micDeviceTrigger) {
-                micDeviceTrigger.title = 'Select microphone device';
+                micDeviceTrigger.title = t('call.selectMicrophoneDevice');
+                micDeviceTrigger.setAttribute('aria-label', micDeviceTrigger.title);
             }
         }
 
         if (!hasCameraDevices) {
-            cameraButton.title = 'No camera devices';
+            cameraButton.title = t('call.noCameraDevices');
+            cameraButton.setAttribute('aria-label', cameraButton.title);
             if (cameraDeviceTrigger) {
-                cameraDeviceTrigger.title = 'No camera devices';
+                cameraDeviceTrigger.title = t('call.noCameraDevices');
+                cameraDeviceTrigger.setAttribute('aria-label', cameraDeviceTrigger.title);
             }
         } else {
             updateCameraButtonState();
             if (cameraDeviceTrigger) {
-                cameraDeviceTrigger.title = 'Select camera device';
+                cameraDeviceTrigger.title = t('call.selectCameraDevice');
+                cameraDeviceTrigger.setAttribute('aria-label', cameraDeviceTrigger.title);
             }
         }
     } catch (error) {
@@ -1055,7 +1061,8 @@ export function updateCallActionButtonState() {
 
     callButton.classList.toggle('call-btn-end', inCall);
     callButton.disabled = !inCall && !hasCallee;
-    callButton.title = inCall ? 'End call' : 'Start call';
+    callButton.title = inCall ? t('call.endCall') : t('call.startCall');
+    callButton.setAttribute('aria-label', callButton.title);
 
     if (icon) {
         icon.innerHTML = inCall

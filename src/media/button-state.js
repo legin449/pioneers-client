@@ -2,6 +2,7 @@ import { callButton, streamButton, cameraButton, endCall, quickMuteAllButton, mi
 import { videoManager } from '../core/video-manager-runtime.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { hasScreenShareAudioTrack, isScreenShareAudioMuted, isScreenShareTransmissionPaused } from './screen-share-runtime.js';
+import { t } from '../ui/i18n.js';
 
 function hasActiveCallSessionRuntime() {
     return Boolean(
@@ -33,8 +34,8 @@ export function updateMicButtonState() {
             : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M19 11H17C17 13.76 14.76 16 12 16C9.24 16 7 13.76 7 11H5C5 14.53 7.61 17.43 11 17.92V21H13V17.92C16.39 17.43 19 14.53 19 11Z" fill="currentColor"/><path d="M15 6V11C15 12.66 13.66 14 12 14C10.34 14 9 12.66 9 11V6C9 4.34 10.34 3 12 3C13.66 3 15 4.34 15 6Z" fill="currentColor"/><path d="M21 4L4 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
     }
     micButton.title = micEnabled
-        ? 'Mute microphone'
-        : (micMuted ? 'Microphone is muted' : 'Unmute microphone');
+        ? t('call.muteMicrophone')
+        : (micMuted ? t('call.microphoneMuted') : t('call.unmuteMicrophone'));
     micButton.setAttribute('aria-label', micButton.title);
     logMicrophoneState('updateMicButtonState', { micEnabled });
 }
@@ -58,8 +59,8 @@ export function updateCameraButtonState() {
             : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 7L17 10.5V7C17 6.45 16.55 6 16 6H8.83L21 18.17V7Z" fill="currentColor"/><path d="M2.81 2.81L1.39 4.22L3.17 6H4C3.45 6 3 6.45 3 7V17C3 17.55 3.45 18 4 18H16C16.45 18 16.84 17.72 16.97 17.31L19.78 20.12L21.19 18.71L2.81 2.81Z" fill="currentColor"/></svg>';
     }
     cameraButton.title = cameraEnabled
-        ? 'Turn camera off'
-        : (cameraOff ? 'Camera is off' : 'Turn camera on');
+        ? t('call.turnCameraOff')
+        : (cameraOff ? t('call.cameraOff') : t('call.turnCameraOn'));
     cameraButton.setAttribute('aria-label', cameraButton.title);
 }
 
@@ -83,14 +84,15 @@ export function updateStreamButtonState() {
             : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/><rect x="8" y="8" width="8" height="8" fill="currentColor" fill-opacity="0.3"/></svg>';
     }
     if (transmissionPaused) {
-        streamButton.title = 'Local screen share preview is paused while out of focus';
+        streamButton.title = t('call.screenSharePreviewPaused');
     } else if (sharing) {
-        streamButton.title = 'Stop screen share';
+        streamButton.title = t('call.stopScreenShare');
     } else {
         streamButton.title = isPending
-            ? 'Waiting for screen share to appear...'
-            : 'Start screen share';
+            ? t('call.waitingScreenShare')
+            : t('call.startScreenShare');
     }
+    streamButton.setAttribute('aria-label', streamButton.title);
 
     updateScreenShareAudioMuteButtonState();
 }
@@ -123,18 +125,21 @@ export function updateScreenShareAudioMuteButtonState() {
     }
 
     if (!sharing) {
-        screenShareAudioMuteButton.title = 'Screen share is not active';
+        screenShareAudioMuteButton.title = t('call.screenShareNotActive');
+        screenShareAudioMuteButton.setAttribute('aria-label', screenShareAudioMuteButton.title);
         return;
     }
 
     if (!hasAudioTrack) {
-        screenShareAudioMuteButton.title = 'No audio track in screen share';
+        screenShareAudioMuteButton.title = t('call.screenShareNoAudioTrack');
+        screenShareAudioMuteButton.setAttribute('aria-label', screenShareAudioMuteButton.title);
         return;
     }
 
     screenShareAudioMuteButton.title = muted
-        ? 'Unmute screen share audio'
-        : 'Mute screen share audio';
+        ? t('call.unmuteScreenShareAudio')
+        : t('call.muteScreenShareAudio');
+    screenShareAudioMuteButton.setAttribute('aria-label', screenShareAudioMuteButton.title);
 }
 
 const SCREEN_SHARE_START_UNLOCK_TIMEOUT_MS = 5000;
@@ -240,7 +245,8 @@ export function updateQuickMuteAllButtonState() {
             '<circle cx="19" cy="8" r="1.5" fill="currentColor"/>' +
             '</svg>';
     }
-    quickMuteAllButton.title = quickMuted ? 'Restore previous media state' : 'Quick mute all streams';
+    quickMuteAllButton.title = quickMuted ? t('call.restoreMediaState') : t('call.quickMuteAll');
+    quickMuteAllButton.setAttribute('aria-label', quickMuteAllButton.title);
 }
 
 const SCREEN_SHARE_RESOLUTION_PRESETS = [
@@ -298,25 +304,25 @@ const CUSTOM_SCREEN_SHARE_QUALITY_PROFILE_ID = 'custom';
 const SCREEN_SHARE_QUALITY_PROFILES = [
     {
         id: 'balanced',
-        label: 'Balanced',
+        labelKey: 'quality.balanced',
         resolutionId: '720p',
         fps: 30
     },
     {
         id: 'smooth',
-        label: 'Smooth',
+        labelKey: 'quality.smooth',
         resolutionId: '720p',
         fps: 60
     },
     {
         id: 'sharp',
-        label: 'Sharp',
+        labelKey: 'quality.sharp',
         resolutionId: '1080p',
         fps: 60
     },
     {
         id: 'ultra',
-        label: 'Ultra',
+        labelKey: 'quality.ultra',
         resolutionId: '1440p',
         fps: 60
     }
@@ -349,7 +355,7 @@ export function getScreenShareFpsPresets() {
 /**
  * Returns available named quality profiles for screen share.
  *
- * @returns {{id: string, label: string, resolutionId: string, fps: number}[]}
+ * @returns {{id: string, labelKey: string, resolutionId: string, fps: number}[]}
  */
 export function getScreenShareQualityProfiles() {
     return SCREEN_SHARE_QUALITY_PROFILES;
@@ -458,7 +464,7 @@ export function getSelectedScreenShareQualityProfileLabel() {
         screenShareSettingsState.selectedQualityProfileId
     );
 
-    return profile ? profile.label : 'Custom';
+    return profile ? t(profile.labelKey) : t('quality.custom');
 }
 
 /**

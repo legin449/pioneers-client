@@ -1,4 +1,5 @@
 import {videoPanelContainer, contentContainer} from './dom-elements.js';
+import { t } from './i18n.js';
 /**
  * Enables mouse-based resize for the video panel container by dragging its bottom edge.
  *
@@ -41,11 +42,11 @@ function initVideoPanelResize() {
 
         const probeMeta = document.createElement('div');
         probeMeta.className = 'chat-message-meta';
-        probeMeta.textContent = 'User • 00:00';
+        probeMeta.textContent = `${t('common.user')} • 00:00`;
 
         const probeText = document.createElement('div');
         probeText.className = 'chat-message-text';
-        probeText.textContent = 'Message';
+        probeText.textContent = t('common.message');
 
         probeMessage.appendChild(probeMeta);
         probeMessage.appendChild(probeText);

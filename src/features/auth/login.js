@@ -5,6 +5,7 @@ import {saveAuthSession, clearAuthSession, loadAuthSession} from './session-stor
 import {resetCallSession} from '../../core/call-session-runtime.js';
 import {connectWS, clearWsReconnectTimer, setManualWsReconnectVisibility} from '../presence/websocket.js';
 import {Caller, Callee, apiKey, setCaller, setCallee, setApiKey} from './auth-state.js';
+import { t } from '../../ui/i18n.js';
 const AUTH_SESSION_BACKUP_KEY = 'pioneers_auth_session_backup';
 
 const appState = window.AppRuntime?.state;
@@ -188,7 +189,7 @@ async function refreshAuthToken(options = {}) {
         const { username, password, client } = getCurrentAuthCredentials();
         if (!username || !password) {
             if (!silent) {
-                alert('Не хватает логина или пароля для обновления токена');
+                alert(t('auth.tokenRefreshMissingCreds'));
             }
             return false;
         }
@@ -201,7 +202,7 @@ async function refreshAuthToken(options = {}) {
         } catch (error) {
             console.error('Token refresh failed:', error);
             if (!silent) {
-                alert('Не удалось обновить токен. Выполните вход повторно.');
+                alert(t('auth.tokenRefreshFailed'));
             }
             return false;
         } finally {
@@ -357,10 +358,20 @@ async function performLogout(options = {}) {
 
     loginPanel.hidden = false;
     app.hidden = true;
-    welcome.innerText = 'Guest';
+    welcome.innerText = t('common.guest');
 
     if (clearStoredSession) {
         await clearStoredAuthSession();
+    }
+
+    if (serverUrlField) {
+        serverUrlField.placeholder = t('auth.serverUrlPlaceholder');
+    }
+    if (loginField) {
+        loginField.placeholder = t('auth.usernamePlaceholder');
+    }
+    if (passwordField) {
+        passwordField.placeholder = t('auth.passwordPlaceholder');
     }
 }
 
@@ -377,14 +388,14 @@ async function loginWithForm() {
         }
     } catch (error) {
         console.error(error);
-        alert('Введите корректный Server URL');
+        alert(t('auth.invalidServerUrl'));
         return;
     }
 
     const username = (loginField?.value || '').trim();
     const password = passwordField?.value || '';
     if (!username || !password) {
-        alert('Введите логин и пароль');
+        alert(t('auth.loginPasswordMissing'));
         return;
     }
 

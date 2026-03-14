@@ -1,4 +1,5 @@
 import {app, peerStatus, peerStatusText, peerStatusIndicator, wsStatusText, wsStatusIndicator} from './dom-elements.js';
+import { t } from './i18n.js';
 /**
  * Logs diagnostic messages to the browser console.
  *
@@ -64,16 +65,18 @@ export function updateLiveKitStatus(state) {
     const normalizedState = state || 'disconnected';
     const isConnected = normalizedState === 'connected' || normalizedState === 'reconnected';
     const statusLabels = {
-        connecting: 'Подключение...',
-        connected: 'Подключено',
-        reconnecting: 'Переподключение...',
-        reconnected: 'Подключено',
-        disconnected: 'Не подключено',
-        failed: 'Ошибка подключения'
+        connecting: t('status.connecting'),
+        connected: t('status.connected'),
+        reconnecting: t('status.reconnecting'),
+        reconnected: t('status.connected'),
+        disconnected: t('status.disconnected'),
+        failed: t('status.failed')
     };
 
     peerStatusIndicator.classList.toggle('connected', isConnected);
-    peerStatusText.textContent = `LiveKit: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
+    peerStatusText.textContent = t('status.livekit', {
+        status: statusLabels[normalizedState] || `${t('common.state')}: ${normalizedState}`
+    });
 }
 
 /**
@@ -90,15 +93,17 @@ export function updateWebSocketStatus(state) {
     const normalizedState = state || 'disconnected';
     const isConnected = normalizedState === 'connected';
     const statusLabels = {
-        connecting: 'Подключение...',
-        connected: 'Подключено',
-        disconnected: 'Не подключено',
-        failed: 'Ошибка подключения',
-        'reconnect-timeout': 'Автопереподключение не удалось'
+        connecting: t('status.connecting'),
+        connected: t('status.connected'),
+        disconnected: t('status.disconnected'),
+        failed: t('status.failed'),
+        'reconnect-timeout': t('status.reconnectTimeout')
     };
 
     wsStatusIndicator.classList.toggle('connected', isConnected);
-    wsStatusText.textContent = `WebSocket: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
+    wsStatusText.textContent = t('status.websocket', {
+        status: statusLabels[normalizedState] || `${t('common.state')}: ${normalizedState}`
+    });
 }
 
 window.logger = logger;

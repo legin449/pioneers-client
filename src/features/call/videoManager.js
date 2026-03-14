@@ -1,3 +1,5 @@
+import { t } from '../../ui/i18n.js';
+
 function isSelfPreviewStream(streamId) {
     return streamId === 'cameraVideo' || streamId === 'displayVideo';
 }
@@ -138,7 +140,7 @@ export class VideoStreamManager {
         const fullscreenButton = document.createElement('button');
         fullscreenButton.type = 'button';
         fullscreenButton.className = 'video-fs-btn';
-        fullscreenButton.title = 'Fullscreen';
+        fullscreenButton.title = t('video.fullscreen');
         fullscreenButton.textContent = '⛶';
         fullscreenButton.addEventListener('click', async (event) => {
             event.stopPropagation();
@@ -204,7 +206,7 @@ export class VideoStreamManager {
 
         const title = document.createElement('div');
         title.className = 'video-volume-title';
-        title.textContent = 'Volume';
+        title.textContent = t('video.volume');
 
         const row = document.createElement('div');
         row.className = 'video-volume-row';
@@ -227,7 +229,7 @@ export class VideoStreamManager {
             const volumePercent = Math.round((videoElement.volume ?? 1) * 100);
             slider.value = String(volumePercent);
             valueLabel.textContent = `${volumePercent}%`;
-            muteButton.textContent = videoElement.muted ? 'Unmute' : 'Mute';
+            muteButton.textContent = videoElement.muted ? t('video.unmute') : t('video.mute');
         };
 
         muteButton.addEventListener('click', (event) => {
@@ -361,7 +363,7 @@ export class VideoStreamManager {
 
             const title = document.createElement('div');
             title.className = 'stream-notice-title';
-            title.textContent = 'Paused';
+            title.textContent = t('video.paused');
 
             const body = document.createElement('div');
             body.className = 'stream-notice-body';
@@ -586,7 +588,7 @@ export class VideoStreamManager {
         if (!button.parentElement) {
             button.type = 'button';
             button.className = 'fullscreen-exit-btn';
-            button.textContent = 'Exit fullscreen';
+            button.textContent = t('video.exitFullscreen');
             button.addEventListener('click', async (event) => {
                 event.stopPropagation();
                 if (!document.fullscreenElement) return;

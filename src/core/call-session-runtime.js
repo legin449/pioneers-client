@@ -31,6 +31,16 @@ function hideIncomingCallBanner() {
     }
 }
 
+function exitDocumentFullscreen() {
+    if (typeof document === 'undefined' || !document.fullscreenElement || typeof document.exitFullscreen !== 'function') {
+        return;
+    }
+
+    document.exitFullscreen().catch((error) => {
+        console.error('Failed to exit fullscreen during call reset:', error);
+    });
+}
+
 function leaveActiveLiveKitRoom(reason) {
     if (typeof window === 'undefined') {
         return;
@@ -57,15 +67,22 @@ export function handleCallSessionSignalingReconnected(context = {}) {
     });
 }
 
-export function resetCallSession(reason = 'unknown') {
-    leaveActiveLiveKitRoom(reason);
+export function resetCallSession(reason = 'unknown', options = {}) {
+    const { skipLeave = false } = options;
+    if (!skipLeave) {
+        leaveActiveLiveKitRoom(reason);
+    }
 
     activeCall = false;
     syncCallRuntime({ activeCall: false });
+    if (typeof window !== 'undefined') {
+        window.activeCall = false;
+    }
 
     emptyStreams();
     cleanupLocalMedia();
     resetRemoteAvatarState();
+    exitDocumentFullscreen();
     setVideoPanelVisible(false);
     if (buttons) {
         buttons.hidden = true;

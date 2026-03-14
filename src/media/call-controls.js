@@ -996,7 +996,7 @@ callButton.addEventListener('click', async () => {
 
     if (isCallSessionActive()) {
         if (hasActiveLiveKitSession()) {
-            await callLiveKitApi('leaveLiveKitCall', 'ended-by-user', { notifyPeer: true });
+            await callLiveKitApi('leaveLiveKitCall', 'ended-by-user');
         } else {
             if (callee) {
                 sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
@@ -1079,7 +1079,7 @@ if (endCall) {
     endCall.addEventListener("click", async () => {
         const callee = getCurrentCallee();
         if (hasActiveLiveKitSession()) {
-            await callLiveKitApi('leaveLiveKitCall', 'ended-by-user', { notifyPeer: true });
+            await callLiveKitApi('leaveLiveKitCall', 'ended-by-user');
         } else {
             if (callee) {
                 sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);

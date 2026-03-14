@@ -11,6 +11,11 @@ export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-upd
 
 let activeRoom = null;
 let audioActivityContext = null;
+const liveKitSessionState = {
+    hadRemoteParticipants: false,
+    aloneTimeoutId: null,
+    isLeavingRoom: false
+};
 const subscribedTrackEntries = new Map();
 const audioActivityMonitors = new Map();
 const publishedLocalTracks = {
@@ -322,6 +327,60 @@ function updateRoomSnapshot(room, connectionState) {
     });
     syncCallRuntime(connectionState === 'connected' || connectionState === 'reconnected');
     publishLiveKitStatus(connectionState);
+}
+
+function clearAloneRoomTimeout() {
+    if (!liveKitSessionState.aloneTimeoutId) {
+        return;
+    }
+
+    clearTimeout(liveKitSessionState.aloneTimeoutId);
+    liveKitSessionState.aloneTimeoutId = null;
+}
+
+function getRemoteParticipantCount(room = activeRoom) {
+    return room?.remoteParticipants?.size || 0;
+}
+
+function scheduleLeaveWhenAlone(room, reason = 'room-empty') {
+    if (!room || activeRoom !== room || liveKitSessionState.isLeavingRoom) {
+        return;
+    }
+
+    clearAloneRoomTimeout();
+    liveKitSessionState.aloneTimeoutId = setTimeout(() => {
+        liveKitSessionState.aloneTimeoutId = null;
+
+        if (activeRoom !== room || liveKitSessionState.isLeavingRoom) {
+            return;
+        }
+
+        if (getRemoteParticipantCount(room) > 0) {
+            return;
+        }
+
+        logLiveKit('room-became-empty', {
+            roomName: room?.name || '',
+            reason
+        });
+
+        void leaveLiveKitCall(reason, { notifyPeer: false });
+    }, 1200);
+}
+
+function syncRoomOccupancy(room = activeRoom, reason = 'unknown') {
+    const remoteParticipantCount = getRemoteParticipantCount(room);
+    if (remoteParticipantCount > 0) {
+        liveKitSessionState.hadRemoteParticipants = true;
+        clearAloneRoomTimeout();
+        return;
+    }
+
+    if (!liveKitSessionState.hadRemoteParticipants) {
+        return;
+    }
+
+    scheduleLeaveWhenAlone(room, reason);
 }
 
 function getTrackKey(track, publication, participant) {
@@ -647,6 +706,10 @@ function buildPreviewStreamFromPublication(publication) {
 }
 
 function cleanupLiveKitUi() {
+    clearAloneRoomTimeout();
+    liveKitSessionState.hadRemoteParticipants = false;
+    liveKitSessionState.isLeavingRoom = false;
+
     subscribedTrackEntries.forEach((_, trackKey) => {
         cleanupSubscribedTrack(trackKey);
     });
@@ -1041,6 +1104,7 @@ function bindRoomEvents(room) {
     room.on(RoomEvent.Connected, () => {
         updateRoomSnapshot(room, 'connected');
         reconcileRoomTracks(room);
+        syncRoomOccupancy(room, 'connected');
     });
     room.on(RoomEvent.ConnectionStateChanged, (state) => {
         updateRoomSnapshot(room, String(state || 'disconnected'));
@@ -1050,14 +1114,17 @@ function bindRoomEvents(room) {
     });
     room.on(RoomEvent.Reconnected, () => {
         updateRoomSnapshot(room, 'reconnected');
+        syncRoomOccupancy(room, 'reconnected');
     });
     room.on(RoomEvent.ParticipantConnected, (participant) => {
         updateRoomSnapshot(room, 'connected');
         reconcileParticipantTracks(participant);
+        syncRoomOccupancy(room, 'participant-connected');
     });
     room.on(RoomEvent.ParticipantDisconnected, (participant) => {
         cleanupParticipantVideoEntries(participant);
         updateRoomSnapshot(room, 'connected');
+        syncRoomOccupancy(room, 'participant-disconnected');
     });
     room.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
     room.on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
@@ -1142,6 +1209,10 @@ export async function connectLiveKitRoom(options = {}) {
     if (activeRoom) {
         return activeRoom;
     }
+
+    liveKitSessionState.hadRemoteParticipants = false;
+    liveKitSessionState.isLeavingRoom = false;
+    clearAloneRoomTimeout();
 
     const requestedRoomName = String(options.roomName || '').trim();
 
@@ -1243,6 +1314,8 @@ export function inviteUserToActiveLiveKitRoom(username) {
 export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
     const { notifyPeer = false } = options;
     const room = activeRoom;
+    liveKitSessionState.isLeavingRoom = true;
+    clearAloneRoomTimeout();
 
     activeRoom = null;
     if (typeof window !== 'undefined') {
@@ -1270,6 +1343,10 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
     }
 
     cleanupLiveKitUi();
+
+    if (typeof window !== 'undefined' && typeof window.resetCallSession === 'function') {
+        window.resetCallSession(reason, { skipLeave: true });
+    }
 }
 
 if (typeof window !== 'undefined') {

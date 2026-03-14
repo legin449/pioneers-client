@@ -1,7 +1,7 @@
 import { setCallee } from './auth-state.js';
 import { buttons, callButton2, setVideoPanelVisible } from './ui/dom-elements.js';
 import { ensureLocalCameraTile, syncLocalAvatarTile } from './media/avatar.js';
-import { ensureMicTrack, startCameraTrack } from './media/local-tracks.js';
+import { ensureMicTrack } from './media/local-tracks.js';
 import { updateCallActionButtonState } from './media/call-controls.js';
 
 const INCOMING_RING_LOOP_MS = 1700;
@@ -207,11 +207,6 @@ async function acceptIncomingCall() {
 
     setCallee(pendingCall.caller);
     ensureLocalCameraTile();
-    try {
-        await startCameraTrack();
-    } catch (error) {
-        console.error('Camera access failed:', error);
-    }
     try {
         await ensureMicTrack(true);
     } catch (error) {

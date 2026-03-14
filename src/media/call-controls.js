@@ -943,11 +943,7 @@ callButton.addEventListener('click', async () => {
     }
 
     ensureLocalCameraTile();
-    try {
-        await startCameraTrack();
-    } catch (error) {
-        console.error('Camera access failed:', error);
-    }
+    syncLocalAvatarTile();
     try {
         await ensureMicTrack(true);
     } catch (error) {

@@ -1106,6 +1106,26 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   box-shadow: 0 4px 12px rgba(238, 106, 89, 0.4);
 }
 
+.video-control-btn.is-muted {
+  background: rgba(237, 66, 69, 0.9);
+  box-shadow: 0 0 0 2px rgba(237, 66, 69, 0.28);
+}
+
+.video-control-btn.is-muted:hover {
+  background: #ff5a5c;
+  box-shadow: 0 4px 12px rgba(237, 66, 69, 0.4);
+}
+
+.video-control-btn.is-off {
+  background: rgba(125, 131, 136, 0.88);
+  box-shadow: 0 0 0 2px rgba(125, 131, 136, 0.25);
+}
+
+.video-control-btn.is-off:hover {
+  background: #8c9399;
+  box-shadow: 0 4px 12px rgba(125, 131, 136, 0.35);
+}
+
 .video-control-btn.end-call {
   background: rgba(237, 66, 69, 0.9);
 }

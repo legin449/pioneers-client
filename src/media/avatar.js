@@ -175,6 +175,14 @@ function hasLiveVideoTrack(stream) {
     ));
 }
 
+function isCameraAvatarEligibleStreamId(streamId) {
+    if (!streamId || streamId === 'cameraVideo' || streamId === 'displayVideo') {
+        return false;
+    }
+
+    return streamId.endsWith('-camera');
+}
+
 /**
  * Syncs avatar overlay state for all remote streams.
  *
@@ -187,6 +195,11 @@ function syncRemoteAvatarTiles() {
 
     videoManager.streams.forEach((stream, streamId) => {
         if (!stream || streamId === 'cameraVideo' || streamId === 'displayVideo') return;
+
+        if (!isCameraAvatarEligibleStreamId(streamId)) {
+            videoManager.setStreamAvatar(streamId, remoteInitial, remoteColor, false);
+            return;
+        }
 
         const hasVideo = hasLiveVideoTrack(stream);
         const shouldShowAvatar = !hasVideo;

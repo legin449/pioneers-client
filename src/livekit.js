@@ -674,11 +674,28 @@ export async function publishLiveKitScreenShareStream(stream) {
 }
 
 export async function stopLiveKitScreenShare() {
-    if (activeRoom) {
+    const screenShareTrack = publishedLocalTracks.screenShare || null;
+    const screenShareAudioTrack = publishedLocalTracks.screenShareAudio || null;
+
+    if (activeRoom && screenShareTrack) {
+        try {
+            await activeRoom.localParticipant.unpublishTrack(screenShareTrack, false);
+        } catch (error) {
+            console.error('Failed to unpublish LiveKit screen share track:', error);
+        }
+    } else if (activeRoom) {
         try {
             await activeRoom.localParticipant.setScreenShareEnabled(false);
         } catch (error) {
             console.error('Failed to stop LiveKit screen share:', error);
+        }
+    }
+
+    if (activeRoom && screenShareAudioTrack && screenShareAudioTrack !== screenShareTrack) {
+        try {
+            await activeRoom.localParticipant.unpublishTrack(screenShareAudioTrack, false);
+        } catch (error) {
+            console.error('Failed to unpublish LiveKit screen share audio track:', error);
         }
     }
 
@@ -1068,6 +1085,7 @@ if (typeof window !== 'undefined') {
     window.hasActiveLiveKitCall = hasActiveLiveKitCall;
     window.startOutgoingLiveKitCall = startOutgoingLiveKitCall;
     window.acceptIncomingLiveKitCall = acceptIncomingLiveKitCall;
+    window.publishLiveKitScreenShareStream = publishLiveKitScreenShareStream;
     window.inviteUserToActiveLiveKitRoom = inviteUserToActiveLiveKitRoom;
     window.leaveLiveKitCall = leaveLiveKitCall;
     window.startLiveKitScreenShare = startLiveKitScreenShare;

@@ -3,10 +3,13 @@ const path = require('node:path');
 const fsSync = require('node:fs');
 const fs = require('node:fs/promises');
 const packageJson = require('../package.json');
+const { initMain } = require('electron-audio-loopback');
 
 if (require('electron-squirrel-startup')) {
   app.quit();
 }
+
+initMain();
 
 let mainWindow = null;
 let secondaryWindow = null;

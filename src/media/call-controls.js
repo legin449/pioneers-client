@@ -14,6 +14,62 @@ const SCREENSHARE_SOURCE_LABEL = `${APP_NAME}_stream_source`;
 const SCREENSHARE_AUDIO_DEVICE_LOOKUP_ATTEMPTS = 12;
 const SCREENSHARE_AUDIO_DEVICE_LOOKUP_RETRY_DELAY_MS = 200;
 
+function isLinuxPlatform() {
+    const platform =
+        (navigator.userAgentData && navigator.userAgentData.platform) ||
+        navigator.platform ||
+        navigator.userAgent ||
+        '';
+
+    return /linux/i.test(platform);
+}
+
+function buildDisplayMediaConstraints(settings, includeOwnAudioRestriction = true) {
+    const constraints = {
+        audio: false,
+        video: {
+            width: settings.width,
+            height: settings.height,
+            frameRate: { ideal: settings.fps }
+        }
+    };
+
+    if (!isLinuxPlatform()) {
+        return constraints;
+    }
+
+    constraints.audio = includeOwnAudioRestriction
+        ? { restrictOwnAudio: true }
+        : true;
+
+    return constraints;
+}
+
+function shouldRetryWithoutRestrictOwnAudio(error) {
+    const unsupportedErrorNames = ['NotSupportedError', 'OverconstrainedError', 'TypeError'];
+    return isLinuxPlatform() && unsupportedErrorNames.includes(error && error.name);
+}
+
+async function getDisplayMediaWithLinuxAudioFallback(settings) {
+    try {
+        return await navigator.mediaDevices.getDisplayMedia(
+            buildDisplayMediaConstraints(settings, true)
+        );
+    } catch (error) {
+        if (!shouldRetryWithoutRestrictOwnAudio(error)) {
+            throw error;
+        }
+
+        console.warn(
+            'Screen share audio restriction is not supported, fallback to Linux system audio capture.',
+            error
+        );
+        return navigator.mediaDevices.getDisplayMedia(
+            buildDisplayMediaConstraints(settings, false)
+        );
+    }
+}
+
 function getCurrentCallee() {
     return window.AppRuntime?.state?.call?.callee || window.Callee || null;
 }
@@ -305,7 +361,20 @@ async function startScreenShare(startAttemptId) {
 
     try {
         if (hasActiveLiveKitSession()) {
-            displayStream = await callLiveKitApi('startLiveKitScreenShare', settings);
+            if (isLinuxPlatform()) {
+                const didStartRouter = await startAudioRouterForScreenShare();
+                if (!didStartRouter) {
+                    console.warn('Screen share will continue without native audio router.');
+                }
+
+                const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
+                await attachVirtualAudioToScreenShare(nextDisplayStream);
+                await callLiveKitApi('publishLiveKitScreenShareStream', nextDisplayStream);
+                displayStream = nextDisplayStream;
+            } else {
+                displayStream = await callLiveKitApi('startLiveKitScreenShare', settings);
+            }
+
             if (displayStream) {
                 videoManager.addStream(displayStream, "displayVideo", {
                     muted: true

@@ -2,6 +2,7 @@ import { VideoStreamManager } from "./videoManager";
 import {callButton2} from './ui/dom-elements.js';
 import {getWsUrl} from "./config/server-config.js";
 import {Caller, Callee, apiKey} from './auth-state.js';
+import { logger, updatePeerConnectionStatus } from './ui/app-status.js';
 
 if (typeof socket === 'undefined') var socket = null;
 

@@ -1,26 +1,23 @@
-import { Room, RoomEvent, VideoPresets, Track, videoCodecs, VideoQuality, VideoResolution } from 'livekit-client';
-import {resetCallSession, initListenersPeerConn, pc, turn_config} from './webrtc.js';
-import {Callee, setCallee} from './auth-state.js';
-import {setVideoPanelVisible} from './ui/dom-elements.js';
-import {ensureLocalCameraTile, syncLocalAvatarTile} from './media/avatar.js'
-import {ensureMicTrack} from './media/local-tracks.js';
-import { GetLiveKitToken } from './livekit.js';
-import { handleTrackSubscribed } from './websocket.js';
+import { setCallee } from './auth-state.js';
+import { buttons, callButton2, setVideoPanelVisible } from './ui/dom-elements.js';
+import { ensureLocalCameraTile, syncLocalAvatarTile } from './media/avatar.js';
+import { ensureMicTrack } from './media/local-tracks.js';
+import { acceptIncomingLiveKitCall, hasActiveLiveKitCall } from './livekit.js';
+import { sendCallSignal } from './websocket.js';
+import { pc } from './webrtc.js';
+import { updateCallActionButtonState } from './media/call-controls.js';
+
 const INCOMING_RING_LOOP_MS = 1700;
 const INCOMING_OFFER_TIMEOUT_MS = 30000;
+
 const incomingState = {
     ringContext: null,
     ringLoopTimeoutId: null,
     ringActive: false,
     offerTimeoutId: null,
-    activeOfferId: null  // Tracks the specific offer this timer belongs to
+    pendingCall: null
 };
 
-/**
- * Clears pending incoming-offer timeout timer.
- *
- * @returns {void}
- */
 function clearIncomingOfferTimeout() {
     if (!incomingState.offerTimeoutId) {
         return;
@@ -28,14 +25,8 @@ function clearIncomingOfferTimeout() {
 
     clearTimeout(incomingState.offerTimeoutId);
     incomingState.offerTimeoutId = null;
-    incomingState.activeOfferId = null;
 }
 
-/**
- * Plays one short incoming-call melody burst.
- *
- * @returns {void}
- */
 function playIncomingRingBurst() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) {
@@ -58,6 +49,7 @@ function playIncomingRingBurst() {
     melody.forEach((frequency) => {
         const oscillator = incomingState.ringContext.createOscillator();
         const gainNode = incomingState.ringContext.createGain();
+
         oscillator.type = 'sine';
         oscillator.frequency.value = frequency;
 
@@ -74,11 +66,6 @@ function playIncomingRingBurst() {
     });
 }
 
-/**
- * Starts incoming-call melody loop until call is accepted/rejected.
- *
- * @returns {void}
- */
 function startIncomingCallMelody() {
     if (incomingState.ringActive) {
         return;
@@ -89,6 +76,7 @@ function startIncomingCallMelody() {
         if (!incomingState.ringActive) {
             return;
         }
+
         playIncomingRingBurst();
         incomingState.ringLoopTimeoutId = setTimeout(scheduleLoop, INCOMING_RING_LOOP_MS);
     };
@@ -96,11 +84,6 @@ function startIncomingCallMelody() {
     scheduleLoop();
 }
 
-/**
- * Stops incoming-call melody loop and releases audio resources.
- *
- * @returns {void}
- */
 function stopIncomingCallMelody() {
     incomingState.ringActive = false;
     if (incomingState.ringLoopTimeoutId) {
@@ -114,220 +97,130 @@ function stopIncomingCallMelody() {
     incomingState.ringContext = null;
 }
 
-/**
- * Initializes DOM references and handlers for incoming call panel.
- *
- * @returns {void}
- */
+function getIncomingCallElements() {
+    return {
+        container: document.getElementById('incoming-call-container'),
+        callerName: document.getElementById('incoming-caller-name'),
+        acceptButton: document.getElementById('accept-call'),
+        rejectButton: document.getElementById('reject-call')
+    };
+}
+
+let incomingUiInitialized = false;
+
 export function initIncomingCallUI() {
-    try {
-        incomingCallContainer = document.getElementById('incoming-call-container');
-        incomingCallerName = document.getElementById('incoming-caller-name');
-        acceptCallButton = document.getElementById('accept-call');
-        rejectCallButton = document.getElementById('reject-call');
-    } catch (error) {
-        console.error('Failed to init incoming call UI:', error);
+    if (incomingUiInitialized) {
         return;
     }
-    
-    if (acceptCallButton) {
-        acceptCallButton.addEventListener('click', acceptIncomingCall);
+
+    const { acceptButton, rejectButton } = getIncomingCallElements();
+    if (acceptButton) {
+        acceptButton.addEventListener('click', acceptIncomingCall);
     }
-    
-    if (rejectCallButton) {
-        rejectCallButton.addEventListener('click', rejectIncomingCall);
+    if (rejectButton) {
+        rejectButton.addEventListener('click', rejectIncomingCall);
+    }
+
+    incomingUiInitialized = true;
+}
+
+function hideIncomingCall() {
+    const { container } = getIncomingCallElements();
+    if (container) {
+        container.classList.add('hidden');
     }
 }
 
-/**
- * Shows incoming call banner and stores pending offer for further processing.
- *
- * @param {string} callerName - Display name of caller.
- * @returns {void}
- */
 export function showIncomingCall(callerName) {
-    if (!incomingCallContainer || !incomingCallerName) {
-        initIncomingCallUI();
-    }
+    initIncomingCallUI();
 
-    if (!incomingCallContainer || !incomingCallerName) {
+    const { container, callerName: callerNameElement } = getIncomingCallElements();
+    if (!container || !callerNameElement) {
         console.error('Incoming call UI is not available');
-        if (typeof logger === 'function') {
-            logger({ scope: 'incoming', action: 'showIncomingCall', error: 'missing-dom-elements' });
-        }
         return;
     }
-    
-    incomingCallerName.textContent = callerName;
-    incomingCallContainer.classList.remove('hidden');
+
+    callerNameElement.textContent = callerName;
+    container.classList.remove('hidden');
     startIncomingCallMelody();
 
-    // Clear previous timer and associate new one with this specific offer
     clearIncomingOfferTimeout();
-    // Автоматически скрыть через 30 секунд если не ответили.
+    const scheduledCall = incomingState.pendingCall;
     incomingState.offerTimeoutId = setTimeout(() => {
         incomingState.offerTimeoutId = null;
-        incomingState.activeOfferId = null;
-        if (
-            incomingState.activeOfferId === scheduledOfferId &&
-            incomingCallContainer &&
-            !incomingCallContainer.classList.contains('hidden')
-        ) {
+        if (incomingState.pendingCall === scheduledCall) {
             rejectIncomingCall();
         }
     }, INCOMING_OFFER_TIMEOUT_MS);
 }
 
-/**
- * Accepts pending incoming call and starts local media preparation.
- *
- * @returns {Promise<void>}
- */
-async function acceptIncomingCall() {
-    clearIncomingOfferTimeout();
-    stopIncomingCallMelody();
-    activeCall = true;
-    setVideoPanelVisible(true);
-    ensureLocalCameraTile()
-    try {
-        await ensureMicTrack(true);
-    } catch (error) {
-        console.error("Microphone access failed:", error);
-    }
-    syncLocalAvatarTile();
-    let token = await GetLiveKitToken();
-    const room = new Room();
-    room.connect("wss://livekit.zloilegin.ru", token);
-    console.log(room.remoteParticipants);
-    room.localParticipant.setScreenShareEnabled(true);
-    room.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
-}
-
-/**
- * Rejects pending incoming call and resets session state if needed.
- *
- * @returns {void}
- */
-function rejectIncomingCall() {
-    clearIncomingOfferTimeout();
-    stopIncomingCallMelody();
-    incomingState.activeOfferId = null;
-    if (incomingCallContainer) {
-        incomingCallContainer.classList.add('hidden');
-    }
-    
-    // Если был offer, можно отправить сигнал об отклонении
-    if (pendingOffer) {
-        // Опционально: отправить сигнал об отклонении вызова
-        sendCallSignal('reject', null, pendingOffer.caller);
-    }
-    
-    // Закрываем peer connection если он был создан
-    if (pc) {
-        resetCallSession('incoming-call-rejected');
-    }
-    
-    pendingOffer = null;
-}
-
-/**
- * Checks whether call is active from UI flag or peer connection state.
- *
- * @returns {boolean}
- */
 function hasActiveCall() {
-    return activeCall || (pc && pc.connectionState === 'connected');
+    return hasActiveLiveKitCall() || Boolean(pc && pc.connectionState === 'connected');
 }
 
-/**
- * Routes incoming offer either to auto-processing or to accept/reject banner.
- *
- * @param {string} caller - Caller username.
- * @param {RTCSessionDescriptionInit|string} offerData - Offer SDP payload.
- * @returns {void}
- */
-function handleIncomingOffer(caller, offerData) {
-    if (!caller || !offerData) {
-        console.warn('Skip incoming offer: missing caller or offer data', { caller, offerData });
+export function handleIncomingCall(caller, data) {
+    if (!caller) {
+        console.warn('Skip incoming call: missing caller', { caller });
         return;
     }
 
-    // Check for active call - includes Callee validation to prevent race condition
-    // Race condition: activeCall === true && !Callee means we're in transition state
-    const hasEstablishedCall = activeCall && Callee;
-    const hasActivePeerConnection = pc && pc.connectionState === 'connected';
-    
-    if (hasEstablishedCall || hasActivePeerConnection) {
-        // If we have an established call with a known callee
-        if (Callee && caller !== Callee) {
-            logger(`Incoming offer from ${caller} rejected: active call with ${Callee}`);
-            sendCallSignal('reject', { reason: 'busy' }, caller);
-            return;
-        }
-
-        // If activeCall is true but Callee is not set (race condition window),
-        // or caller matches current Callee, accept the offer
-        if (!Callee || caller === Callee) {
-            logger("Активный звонок обнаружен, принимаем offer текущего собеседника автоматически");
-            processOffer(caller, offerData);
-            return;
-        }
+    if (hasActiveCall()) {
+        sendCallSignal('reject', { reason: 'busy' }, caller);
+        return;
     }
 
-    // No active call - show incoming call banner
-    logger("Нет активного звонка, показываем плашку входящего вызова");
-    showIncomingCall(caller, {
-        caller: caller,
-        data: offerData
-    });
+    incomingState.pendingCall = { caller, data };
+    showIncomingCall(caller);
 }
 
-/**
- * Processes offer SDP, creates peer connection when needed, and sends answer.
- *
- * @param {string} caller - Caller username.
- * @param {RTCSessionDescriptionInit|string} offerData - Offer SDP payload.
- * @returns {Promise<void>}
- */
-async function processOffer(caller, offerData) {
-    if (!pc) {
-        try {
-            pc = new RTCPeerConnection(turn_config);
-        } catch (error) {
-            console.error('Failed to create RTCPeerConnection for incoming offer:', error);
-            if (typeof logger === 'function') {
-                logger({ scope: 'webrtc', action: 'create-peer-for-incoming-offer', error: String(error) });
-            }
-            return;
-        }
-        updatePeerConnectionStatus(pc.connectionState);
-        initListenersPeerConn();
+async function acceptIncomingCall() {
+    const pendingCall = incomingState.pendingCall;
+    if (!pendingCall?.caller) {
+        return;
     }
-    
-    setCallee(caller);
+
+    clearIncomingOfferTimeout();
+    stopIncomingCallMelody();
+    hideIncomingCall();
+
+    setCallee(pendingCall.caller);
     ensureLocalCameraTile();
     try {
-        const shouldEnableMic = !(micTrack && micTrack.enabled);
-        await ensureMicTrack(shouldEnableMic);
+        await ensureMicTrack(true);
     } catch (error) {
-        console.error("Microphone access failed:", error);
+        console.error('Microphone access failed:', error);
     }
-    
+
+    syncLocalAvatarTile();
+
     try {
-        await getOffer(offerData);
+        await acceptIncomingLiveKitCall();
         setVideoPanelVisible(true);
-        buttons.hidden = false;
-        callButton2.hidden = false;
-        activeCall = true;
-        if (typeof updateCallActionButtonState === 'function') {
-            updateCallActionButtonState();
+        if (buttons) {
+            buttons.hidden = false;
         }
-        logger("Offer обработан успешно");
+        if (callButton2) {
+            callButton2.hidden = false;
+        }
     } catch (error) {
-        console.error("Ошибка при обработке offer:", error);
-        activeCall = false;
-        if (typeof updateCallActionButtonState === 'function') {
-            updateCallActionButtonState();
-        }
+        console.error('Failed to accept incoming LiveKit call:', error);
+    } finally {
+        incomingState.pendingCall = null;
+        updateCallActionButtonState();
     }
+}
+
+function rejectIncomingCall() {
+    const pendingCall = incomingState.pendingCall;
+
+    clearIncomingOfferTimeout();
+    stopIncomingCallMelody();
+    hideIncomingCall();
+
+    if (pendingCall?.caller) {
+        sendCallSignal('reject', null, pendingCall.caller);
+    }
+
+    incomingState.pendingCall = null;
+    updateCallActionButtonState();
 }

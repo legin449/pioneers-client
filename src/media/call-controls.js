@@ -1,13 +1,13 @@
-import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton} from '../ui/dom-elements.js';
-import { Room, RoomEvent, VideoPresets, Track, videoCodecs, VideoQuality, VideoResolution } from 'livekit-client';
-import { GetLiveKitToken, SendCall } from '../livekit.js';
+import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton, buttons} from '../ui/dom-elements.js';
+import { leaveLiveKitCall, hasActiveLiveKitCall, startOutgoingLiveKitCall } from '../livekit.js';
 import { setVideoPanelVisible } from '../ui/dom-elements.js';
 import {resetCallSession, beginOutgoingCallAttempt, pc} from '../webrtc.js';
-import {Callee, apiKey} from '../auth-state.js';
+import {Callee} from '../auth-state.js';
 import {updateMicButtonState, updateCameraButtonState, updateStreamButtonState, updateScreenShareAudioMuteButtonState, updateQuickMuteAllButtonState} from './button-state.js';
 import {syncLocalAvatarTile, ensureLocalCameraTile} from './avatar.js';
-import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, getDefaultMicDeviceId, ensureMicTrack} from './local-tracks.js';
+import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, ensureMicTrack} from './local-tracks.js';
 import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getSelectedScreenShareResolutionId, getSelectedScreenShareFps} from './button-state.js';
+import { logMicrophoneState } from '../ui/app-status.js';
 
 const APP_NAME = 'pioneers-client';
 const SCREENSHARE_SINK_LABEL = `${APP_NAME}_stream_sink`;
@@ -848,10 +848,10 @@ function initMediaDeviceControls() {
 }
 
 function isCallSessionActive() {
-    return Boolean(pc && ['new', 'connecting', 'connected'].includes(pc.connectionState));
+    return hasActiveLiveKitCall() || Boolean(pc && ['new', 'connecting', 'connected'].includes(pc.connectionState));
 }
 
-function updateCallActionButtonState() {
+export function updateCallActionButtonState() {
     if (!callButton) {
         return;
     }
@@ -873,10 +873,14 @@ function updateCallActionButtonState() {
 
 callButton.addEventListener('click', async () => {
     if (isCallSessionActive()) {
-        if (Callee) {
-            sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
+        if (hasActiveLiveKitCall()) {
+            await leaveLiveKitCall('ended-by-user', { notifyPeer: true });
+        } else {
+            if (Callee) {
+                sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
+            }
+            resetCallSession('ended-by-user');
         }
-        resetCallSession('ended-by-user');
         updateCallActionButtonState();
         return;
     }
@@ -892,15 +896,15 @@ callButton.addEventListener('click', async () => {
         console.error('Microphone access failed:', error);
     }
     beginOutgoingCallAttempt();
-    let token = await GetLiveKitToken();
-    console.log(token)
-    const room = new Room();
-    await room.connect("wss://livekit.zloilegin.ru", token)
-    SendCall();
-    // createOffer();
+    try {
+        await startOutgoingLiveKitCall();
+    } catch (error) {
+        console.error('Failed to start outgoing LiveKit call:', error);
+        updateCallActionButtonState();
+        return;
+    }
     setVideoPanelVisible(true);
-    buttons.hidden = true;
-    activeCall = false;
+    buttons.hidden = false;
     syncMediaControlStates();
     updateCallActionButtonState();
 });
@@ -945,11 +949,15 @@ if (quickMuteAllButton) {
 }
 
 if (endCall) {
-    endCall.addEventListener("click", () => {
-        if (Callee) {
-            sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
+    endCall.addEventListener("click", async () => {
+        if (hasActiveLiveKitCall()) {
+            await leaveLiveKitCall('ended-by-user', { notifyPeer: true });
+        } else {
+            if (Callee) {
+                sendCallSignal('call_ended', { reason: 'ended-by-user' }, Callee);
+            }
+            resetCallSession('ended-by-user');
         }
-        resetCallSession('ended-by-user');
         updateCallActionButtonState();
     });
 }
@@ -968,7 +976,6 @@ async function emptyStreams() {
     displaySender = null;
     displayStream = null;
     resetQuickMuteState();
-    activeCall = false;
     syncMediaControlStates();
     updateCallActionButtonState();
 }

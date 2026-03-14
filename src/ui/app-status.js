@@ -1,4 +1,5 @@
 import {app, peerStatus, peerStatusText, peerStatusIndicator, wsStatusText, wsStatusIndicator} from './dom-elements.js';
+let currentCallTransport = 'webrtc';
 /**
  * Logs diagnostic messages to the browser console.
  *
@@ -43,7 +44,7 @@ function getMicStateSnapshot() {
  * @param {Record<string, unknown>} [details={}] - Extra context payload.
  * @returns {void}
  */
-function logMicrophoneState(functionName, details = {}) {
+export function logMicrophoneState(functionName, details = {}) {
     logger({
         scope: 'microphone',
         functionName,
@@ -58,7 +59,8 @@ function logMicrophoneState(functionName, details = {}) {
  * @param {RTCPeerConnectionState|string|undefined} state - Current connection state.
  * @returns {void}
  */
-function updatePeerConnectionStatus(state) {
+export function updatePeerConnectionStatus(state) {
+    currentCallTransport = 'webrtc';
     if (!peerStatus || !peerStatusText || !peerStatusIndicator) {
         return;
     }
@@ -77,13 +79,34 @@ function updatePeerConnectionStatus(state) {
     peerStatusText.textContent = `WebRTC: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
 }
 
+export function updateLiveKitStatus(state) {
+    currentCallTransport = 'livekit';
+    if (!peerStatus || !peerStatusText || !peerStatusIndicator) {
+        return;
+    }
+
+    const normalizedState = state || 'disconnected';
+    const isConnected = normalizedState === 'connected' || normalizedState === 'reconnected';
+    const statusLabels = {
+        connecting: 'Подключение...',
+        connected: 'Подключено',
+        reconnecting: 'Переподключение...',
+        reconnected: 'Подключено',
+        disconnected: 'Не подключено',
+        failed: 'Ошибка подключения'
+    };
+
+    peerStatusIndicator.classList.toggle('connected', isConnected);
+    peerStatusText.textContent = `LiveKit: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
+}
+
 /**
  * Updates websocket badge and label in the UI.
  *
  * @param {'connecting'|'connected'|'disconnected'|'failed'|'reconnect-timeout'|string|undefined} state - Current websocket state.
  * @returns {void}
  */
-function updateWebSocketStatus(state) {
+export function updateWebSocketStatus(state) {
     if (!wsStatusText || !wsStatusIndicator) {
         return;
     }
@@ -105,13 +128,19 @@ function updateWebSocketStatus(state) {
 window.logger = logger;
 window.logMicrophoneState = logMicrophoneState;
 window.updatePeerConnectionStatus = updatePeerConnectionStatus;
+window.updateLiveKitStatus = updateLiveKitStatus;
 window.updateWebSocketStatus = updateWebSocketStatus;
 
 const runtime = window.AppRuntime;
 if (runtime && typeof runtime.on === 'function') {
     runtime.on('status:peer', updatePeerConnectionStatus);
+    runtime.on('status:livekit', updateLiveKitStatus);
     runtime.on('status:ws', updateWebSocketStatus);
 }
 
-updatePeerConnectionStatus('disconnected');
+if (currentCallTransport === 'livekit') {
+    updateLiveKitStatus('disconnected');
+} else {
+    updatePeerConnectionStatus('disconnected');
+}
 updateWebSocketStatus('disconnected');

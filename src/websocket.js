@@ -5,8 +5,10 @@ import {Caller, Callee, apiKey, setCallee} from './auth-state.js';
 import {initIncomingCallUI} from './incoming.js';
 import {GetOnliners} from './usersPanel.js';
 import {getWsUrl} from './config/server-config.js';
-import { GetLiveKitToken, handleIncomingCall } from './livekit.js';
-import { Room, RoomEvent } from 'livekit-client';
+import { leaveLiveKitCall, hasActiveLiveKitCall } from './livekit.js';
+import { handleIncomingCall } from './incoming.js';
+import { logger, updateWebSocketStatus } from './ui/app-status.js';
+import { setRemoteCameraEnabled } from './media/avatar.js';
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
 const WS_AUTO_RECONNECT_TIMEOUT_MS = 30000;
@@ -421,7 +423,7 @@ export async function connectWS() {
               logger("answer");
               break;
           case "call":
-              handleIncomingCall(jsObject.from);
+              handleIncomingCall(jsObject.from, jsObject.data);
               break;
           case "candidate":
               if (pc && jsObject.data) {
@@ -442,11 +444,19 @@ export async function connectWS() {
               break;
           case "reject":
               logger("Вызов отклонен пользователем " + jsObject.from);
-              resetCallSession('ended-by-peer');
+              if (hasActiveLiveKitCall()) {
+                  await leaveLiveKitCall('rejected-by-peer');
+              } else {
+                  resetCallSession('ended-by-peer');
+              }
               break;
           case "call_ended":
               logger("Звонок завершен пользователем " + jsObject.from);
-              resetCallSession('ended-by-peer');
+              if (hasActiveLiveKitCall()) {
+                  await leaveLiveKitCall('ended-by-peer');
+              } else {
+                  resetCallSession('ended-by-peer');
+              }
               break;
          case "media_state":
              if (jsObject.from && !Callee) {
@@ -533,8 +543,4 @@ export async function connectWS() {
     });
 
     return true;
-}
-
-export function handleTrackSubscribed(track, publication, participant){
-    videoManager.addStream(track.mediaStream)
 }

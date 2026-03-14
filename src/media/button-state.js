@@ -1,5 +1,6 @@
 import { callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton } from '../ui/dom-elements.js';
 import { videoManager } from '../webrtc.js';
+import { logMicrophoneState } from '../ui/app-status.js';
 
 /**
  * Synchronizes microphone button appearance with current mic track state.

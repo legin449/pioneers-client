@@ -31,6 +31,12 @@
             pc: null,
             turnConfig: null
         },
+        livekit: {
+            room: null,
+            roomName: '',
+            connectionState: 'disconnected',
+            participants: []
+        },
         ws: {
             socket: null,
             wsReconnectTimeoutId: null,
@@ -120,6 +126,18 @@
         });
         bindAlias('turn_config', () => state.webrtc.turnConfig, (value) => {
             state.webrtc.turnConfig = value;
+        });
+        bindAlias('livekitRoom', () => state.livekit.room, (value) => {
+            state.livekit.room = value;
+        });
+        bindAlias('livekitRoomName', () => state.livekit.roomName, (value) => {
+            state.livekit.roomName = value;
+        });
+        bindAlias('livekitConnectionState', () => state.livekit.connectionState, (value) => {
+            state.livekit.connectionState = value;
+        });
+        bindAlias('livekitParticipants', () => state.livekit.participants, (value) => {
+            state.livekit.participants = value;
         });
         bindAlias('socket', () => state.ws.socket, (value) => {
             state.ws.socket = value;

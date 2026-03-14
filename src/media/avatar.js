@@ -1,5 +1,8 @@
 import {pc, activeCall, videoManager} from '../webrtc.js';
 import {Caller, Callee} from '../auth-state.js';
+import { hasActiveLiveKitCall } from '../livekit.js';
+import { sendCallSignal } from '../websocket.js';
+import { logMicrophoneState } from '../ui/app-status.js';
 /**
  * Returns first letter for current local user avatar.
  *
@@ -45,6 +48,7 @@ function getAvatarColor(name) {
  */
 export function syncLocalAvatarTile() {
     const hasCallSession = Boolean(
+        hasActiveLiveKitCall() ||
         activeCall ||
         (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState))
     );
@@ -169,7 +173,11 @@ function recreateLocalCameraStream() {
  * @returns {boolean}
  */
 function hasCallSessionNow() {
-    return Boolean(activeCall || (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState)));
+    return Boolean(
+        hasActiveLiveKitCall() ||
+        activeCall ||
+        (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState))
+    );
 }
 
 /**
@@ -239,7 +247,7 @@ function bindRemoteAvatarSync(stream) {
  * @param {boolean} cameraEnabled - Remote camera flag.
  * @returns {void}
  */
-function setRemoteCameraEnabled(cameraEnabled) {
+export function setRemoteCameraEnabled(cameraEnabled) {
     avatarState.remoteCameraEnabled = Boolean(cameraEnabled);
     syncRemoteAvatarTiles();
 }
@@ -249,7 +257,7 @@ function setRemoteCameraEnabled(cameraEnabled) {
  *
  * @returns {void}
  */
-function resetRemoteAvatarState() {
+export function resetRemoteAvatarState() {
     avatarState.remoteCameraEnabled = null;
     avatarState.lastSentCameraEnabledState = null;
     avatarState.lastSentCameraStatePeer = null;

@@ -1,6 +1,7 @@
 import {getApiUrl} from './config/server-config.js';
 import {Caller, Callee, apiKey, setCallee} from './auth-state.js';
 import {callButton, userList} from './ui/dom-elements.js';
+import { logger } from './ui/app-status.js';
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
 

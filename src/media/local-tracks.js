@@ -1,6 +1,7 @@
 import {pc} from '../webrtc.js';
 import {updateMicButtonState, updateCameraButtonState} from './button-state.js';
 import {syncLocalAvatarTile, attachMicTrackToPeer} from './avatar.js';
+import { logMicrophoneState } from '../ui/app-status.js';
 const DEFAULT_MIC_CONSTRAINTS = {
     echoCancellation: true,
     noiseSuppression: true

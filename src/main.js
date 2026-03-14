@@ -1,9 +1,25 @@
-const { app, BrowserWindow, session } = require('electron');
+const { app, BrowserWindow, desktopCapturer, session } = require('electron');
 const path = require('node:path');
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (require('electron-squirrel-startup')) {
   app.quit();
+}
+
+function buildDisplayGrant(request, sources) {
+  const screenSource = sources.find((source) => source.id.startsWith('screen:'));
+  const selectedSource = screenSource || sources[0];
+
+  if (!selectedSource) {
+    return {};
+  }
+
+  const grant = { video: selectedSource };
+  if (request.audio !== false) {
+    grant.audio = 'loopback';
+  }
+
+  return grant;
 }
 
 const createWindow = () => {
@@ -17,7 +33,25 @@ const createWindow = () => {
       allowRunningInsecureContent: true, // Allow mixed content (HTTP/HTTPS)
     },
   });
+  const useSystemPicker = process.platform !== 'linux';
 
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
+      callback(buildDisplayGrant(request, sources));
+    });
+    // If true, use the system picker if available.
+    // Note: this is currently experimental. If the system picker
+    // is available, it will be used and the media request handler
+    // will not be invoked.
+  }, { useSystemPicker })
+  session.defaultSession.setDevicePermissionHandler((details) => {
+  if (details.deviceType === 'camera' || details.deviceType === 'microphone') {
+    // Return true to grant permission automatically, 
+    // or false to deny, or implement custom logic/prompt.
+    return true; 
+  }
+  return false;
+});
   // and load the index.html of the app.
   mainWindow.loadURL(MAIN_WINDOW_WEBPACK_ENTRY);
 

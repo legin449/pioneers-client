@@ -1,7 +1,7 @@
 import { setCallee } from './auth-state.js';
 import { buttons, callButton2, setVideoPanelVisible } from './ui/dom-elements.js';
 import { ensureLocalCameraTile, syncLocalAvatarTile } from './media/avatar.js';
-import { ensureMicTrack } from './media/local-tracks.js';
+import { ensureMicTrack, ensureMicStartsMuted } from './media/local-tracks.js';
 import { updateCallActionButtonState } from './media/call-controls.js';
 
 const INCOMING_RING_LOOP_MS = 1700;
@@ -217,6 +217,7 @@ async function acceptIncomingCall() {
 
     try {
         await callLiveKitApi('acceptIncomingLiveKitCall', pendingCall.data || {});
+        await ensureMicStartsMuted();
         setVideoPanelVisible(true);
         if (buttons) {
             buttons.hidden = false;

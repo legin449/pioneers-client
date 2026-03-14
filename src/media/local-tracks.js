@@ -184,6 +184,7 @@ export async function ensureMicTrack(startMuted = true) {
         }
         attachMicTrackToPeer();
         updateMicButtonState();
+        await syncLiveKitLocalAudioTrack(micTrack);
         logMicrophoneState('ensureMicTrack', { stage: 'reuse-live-track', startMuted });
         return micTrack;
     }
@@ -206,6 +207,24 @@ export async function ensureMicTrack(startMuted = true) {
     bindMicTrackEnded(micTrack);
 
     return micTrack;
+}
+
+/**
+ * Forces current microphone track into muted state and syncs it to LiveKit/UI.
+ *
+ * @returns {Promise<void>}
+ */
+export async function ensureMicStartsMuted() {
+    if (!micTrack || micTrack.readyState !== 'live') {
+        return;
+    }
+
+    micTrack.enabled = false;
+    attachMicTrackToPeer();
+    updateMicButtonState();
+    syncLocalAvatarTile();
+    await syncLiveKitLocalAudioTrack(micTrack);
+    logMicrophoneState('ensureMicStartsMuted', { stage: 'done' });
 }
 
 /**

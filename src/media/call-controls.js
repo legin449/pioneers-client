@@ -2,7 +2,7 @@ import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, mic
 import { setVideoPanelVisible } from '../ui/dom-elements.js';
 import {beginScreenShareStartPending, finishScreenShareStartPending, isCurrentScreenShareStartAttempt, updateMicButtonState, updateCameraButtonState, updateStreamButtonState, updateScreenShareAudioMuteButtonState, updateQuickMuteAllButtonState} from './button-state.js';
 import {syncLocalAvatarTile, ensureLocalCameraTile} from './avatar.js';
-import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, ensureMicTrack, setPreferredMicDevice, setPreferredCameraDevice, toggleMic, toggleCam, startCameraTrack} from './local-tracks.js';
+import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, ensureMicTrack, ensureMicStartsMuted, setPreferredMicDevice, setPreferredCameraDevice, toggleMic, toggleCam, startCameraTrack} from './local-tracks.js';
 import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getScreenShareQualityProfiles, getSelectedScreenShareQualityProfileId, getSelectedScreenShareQualityProfileLabel, getSelectedScreenShareResolutionId, getSelectedScreenShareFps, getScreenShareSettings, setSelectedScreenShareQualityProfileId, setSelectedScreenShareResolutionId, setSelectedScreenShareFps} from './button-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { getActiveScreenShareAudioTracks, getScreenShareAudioStream, hasScreenShareAudioTrack, isScreenShareAudioMuted, setScreenShareAudioMutedState, setScreenShareAudioStream } from './screen-share-runtime.js';
@@ -955,6 +955,11 @@ callButton.addEventListener('click', async () => {
         console.error('Failed to start outgoing LiveKit call:', error);
         updateCallActionButtonState();
         return;
+    }
+    try {
+        await ensureMicStartsMuted();
+    } catch (error) {
+        console.error('Failed to enforce muted microphone state:', error);
     }
     setVideoPanelVisible(true);
     buttons.hidden = false;

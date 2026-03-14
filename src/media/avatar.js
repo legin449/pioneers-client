@@ -1,6 +1,7 @@
 import {Caller, Callee} from '../features/auth/auth-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { videoManager } from '../core/video-manager-runtime.js';
+import { getLocalCameraDisplayTrack } from './camera-background.js';
 
 const remoteAvatarNamesByStreamId = new Map();
 
@@ -117,12 +118,15 @@ export function ensureLocalCameraTile() {
 export function recreateLocalCameraStream() {
     const previousStream = cameraStream;
     const nextStream = new MediaStream();
+    const liveCameraTrack = getLocalCameraDisplayTrack(
+        cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null
+    );
 
     if (micTrack && micTrack.readyState === 'live') {
         nextStream.addTrack(micTrack);
     }
-    if (cameraTrack && cameraTrack.readyState === 'live') {
-        nextStream.addTrack(cameraTrack);
+    if (liveCameraTrack && liveCameraTrack.readyState === 'live') {
+        nextStream.addTrack(liveCameraTrack);
     }
 
     cameraStream = nextStream;
@@ -130,7 +134,7 @@ export function recreateLocalCameraStream() {
     if (previousStream && previousStream !== nextStream) {
         previousStream.getTracks().forEach((track) => {
             previousStream.removeTrack(track);
-            const isActiveSharedTrack = track === micTrack || track === cameraTrack;
+            const isActiveSharedTrack = track === micTrack || track === cameraTrack || track === liveCameraTrack;
             if (!isActiveSharedTrack && track.readyState === 'live') {
                 track.stop();
             }
@@ -300,7 +304,9 @@ export function clearRemoteAvatarParticipant(streamId) {
 export function ensureVideoTrackForCameraTile() {
     ensureLocalCameraTile();
 
-    const liveCameraTrack = cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null;
+    const liveCameraTrack = getLocalCameraDisplayTrack(
+        cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null
+    );
     cameraStream.getVideoTracks().forEach((track) => {
         if (track !== liveCameraTrack) {
             cameraStream.removeTrack(track);
@@ -343,7 +349,9 @@ export function attachMicTrackToPeer() {
  * @returns {void}
  */
 export function attachCameraTrackToPeer() {
-    const trackToSend = cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null;
+    const trackToSend = getLocalCameraDisplayTrack(
+        cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null
+    );
     if (!trackToSend || trackToSend.readyState !== 'live') {
         cameraSender = null;
         return;

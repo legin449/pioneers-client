@@ -65,13 +65,23 @@ export function syncLocalAvatarTile() {
 
     const name = (Caller || "").trim();
     const isCameraEnabled = Boolean(cameraTrack && cameraTrack.readyState === 'live');
+    const hasLocalCameraTile = Boolean(
+        videoManager.streams.has("cameraVideo") ||
+        videoManager.videoElements.has("cameraVideo")
+    );
+    const shouldShowAvatar = Boolean((hasCallSession || hasLocalCameraTile) && !isCameraEnabled);
 
     videoManager.setStreamAvatar(
         "cameraVideo",
         getAvatarInitial(),
         getAvatarColor(name || "user"),
-        hasCallSession && !isCameraEnabled
+        shouldShowAvatar
     );
+
+    const localCameraVideo = videoManager.videoElements.get("cameraVideo");
+    if (localCameraVideo) {
+        localCameraVideo.classList.toggle('avatar-only', shouldShowAvatar);
+    }
 }
 
 /**

@@ -703,6 +703,10 @@ body.app-video-only .video-panel {
   background: #000;
 }
 
+.resizable-container.avatar-only {
+  opacity: 0;
+}
+
 .local-camera-mirrored {
   transform: scaleX(-1);
 }
@@ -728,6 +732,7 @@ body.app-video-only .video-panel {
 .avatar-video-overlay {
   position: absolute;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
 }
 

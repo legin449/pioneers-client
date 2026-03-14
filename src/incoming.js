@@ -2,9 +2,6 @@ import { setCallee } from './auth-state.js';
 import { buttons, callButton2, setVideoPanelVisible } from './ui/dom-elements.js';
 import { ensureLocalCameraTile, syncLocalAvatarTile } from './media/avatar.js';
 import { ensureMicTrack } from './media/local-tracks.js';
-import { acceptIncomingLiveKitCall, hasActiveLiveKitCall } from './livekit.js';
-import { sendCallSignal } from './websocket.js';
-import { pc } from './webrtc.js';
 import { updateCallActionButtonState } from './media/call-controls.js';
 
 const INCOMING_RING_LOOP_MS = 1700;
@@ -17,6 +14,31 @@ const incomingState = {
     offerTimeoutId: null,
     pendingCall: null
 };
+
+function getCurrentPeerConnection() {
+    return window.AppRuntime?.state?.webrtc?.pc || window.pc || null;
+}
+
+function hasActiveLiveKitSession() {
+    return Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+}
+
+function sendAppSignal(type, data, to) {
+    if (typeof window !== 'undefined' && typeof window.sendCallSignal === 'function') {
+        return window.sendCallSignal(type, data, to);
+    }
+
+    console.warn(`Skip signaling "${type}": sendCallSignal is unavailable`);
+    return false;
+}
+
+function callLiveKitApi(methodName, ...args) {
+    if (typeof window !== 'undefined' && typeof window[methodName] === 'function') {
+        return window[methodName](...args);
+    }
+
+    throw new Error(`LiveKit API "${methodName}" is unavailable`);
+}
 
 function clearIncomingOfferTimeout() {
     if (!incomingState.offerTimeoutId) {
@@ -84,7 +106,7 @@ function startIncomingCallMelody() {
     scheduleLoop();
 }
 
-function stopIncomingCallMelody() {
+export function stopIncomingCallMelody() {
     incomingState.ringActive = false;
     if (incomingState.ringLoopTimeoutId) {
         clearTimeout(incomingState.ringLoopTimeoutId);
@@ -155,7 +177,8 @@ export function showIncomingCall(callerName) {
 }
 
 function hasActiveCall() {
-    return hasActiveLiveKitCall() || Boolean(pc && pc.connectionState === 'connected');
+    const pc = getCurrentPeerConnection();
+    return hasActiveLiveKitSession() || Boolean(pc && pc.connectionState === 'connected');
 }
 
 export function handleIncomingCall(caller, data) {
@@ -165,7 +188,7 @@ export function handleIncomingCall(caller, data) {
     }
 
     if (hasActiveCall()) {
-        sendCallSignal('reject', { reason: 'busy' }, caller);
+        sendAppSignal('reject', { reason: 'busy' }, caller);
         return;
     }
 
@@ -194,7 +217,7 @@ async function acceptIncomingCall() {
     syncLocalAvatarTile();
 
     try {
-        await acceptIncomingLiveKitCall();
+        await callLiveKitApi('acceptIncomingLiveKitCall');
         setVideoPanelVisible(true);
         if (buttons) {
             buttons.hidden = false;
@@ -218,7 +241,7 @@ function rejectIncomingCall() {
     hideIncomingCall();
 
     if (pendingCall?.caller) {
-        sendCallSignal('reject', null, pendingCall.caller);
+        sendAppSignal('reject', null, pendingCall.caller);
     }
 
     incomingState.pendingCall = null;

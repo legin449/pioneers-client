@@ -9,6 +9,16 @@
 1. Стабилизировать гибридную ветку, чтобы приложение снова собиралось и имело один каноничный сценарий звонка.
 2. Поэтапно убрать legacy WebRTC после переноса media lifecycle на LiveKit.
 
+## Промежуточный статус
+
+На 2026-03-14 уже сделано:
+
+- проект стабильно собирается на webpack;
+- `Room` централизован в `src/livekit.js`;
+- incoming/outgoing flow использует app-level `call/reject/call_ended`, а legacy `offer/answer/candidate` больше не участвуют в основном сценарии;
+- локальные `microphone/camera/screen share` уже публикуются через LiveKit;
+- основные circular dependencies после миграции на webpack устранены.
+
 ## Фаза 0. Стабилизация текущей ветки
 
 Цель: вернуть проект в рабочее состояние без расширения функциональности.
@@ -244,9 +254,9 @@
 - [x] Есть единый service для `Room`
 - [x] Incoming call не зависит от `offer`
 - [x] Outgoing call не зависит от `createOffer()`
-- [ ] Камера работает через LiveKit
-- [ ] Микрофон работает через LiveKit
-- [ ] Screen share работает через LiveKit
+- [x] Камера работает через LiveKit
+- [x] Микрофон работает через LiveKit
+- [x] Screen share работает через LiveKit
 - [ ] Завершение звонка делает единый cleanup
-- [ ] `websocket.js` не обрабатывает SDP/ICE
+- [x] `websocket.js` не обрабатывает SDP/ICE
 - [ ] `webrtc.js` удален или больше не участвует в звонке

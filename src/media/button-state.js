@@ -1,6 +1,7 @@
 import { callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton } from '../ui/dom-elements.js';
-import { videoManager } from '../webrtc.js';
+import { videoManager } from '../core/video-manager-runtime.js';
 import { logMicrophoneState } from '../ui/app-status.js';
+import { hasScreenShareAudioTrack, isScreenShareAudioMuted } from './screen-share-runtime.js';
 
 /**
  * Synchronizes microphone button appearance with current mic track state.
@@ -64,9 +65,7 @@ export function updateStreamButtonState() {
             : 'Start screen share';
     }
 
-    if (typeof updateScreenShareAudioMuteButtonState === 'function') {
-        updateScreenShareAudioMuteButtonState();
-    }
+    updateScreenShareAudioMuteButtonState();
 }
 
 /**
@@ -80,12 +79,8 @@ export function updateScreenShareAudioMuteButtonState() {
     }
 
     const sharing = videoManager.streams.has("displayVideo");
-    const hasAudioTrack = typeof hasScreenShareAudioTrack === 'function'
-        ? hasScreenShareAudioTrack()
-        : false;
-    const muted = typeof isScreenShareAudioMuted === 'function'
-        ? isScreenShareAudioMuted()
-        : true;
+    const hasAudioTrack = hasScreenShareAudioTrack();
+    const muted = isScreenShareAudioMuted();
     const isDisabled = !sharing || !hasAudioTrack;
 
     screenShareAudioMuteButton.disabled = isDisabled;
@@ -134,7 +129,7 @@ function clearScreenShareStartUnlockTimer() {
  *
  * @returns {number} Current start attempt id.
  */
-function beginScreenShareStartPending() {
+export function beginScreenShareStartPending() {
     screenShareUiState.startAttemptId += 1;
     const attemptId = screenShareUiState.startAttemptId;
 
@@ -159,7 +154,7 @@ function beginScreenShareStartPending() {
  * @param {number} attemptId
  * @returns {boolean}
  */
-function isCurrentScreenShareStartAttempt(attemptId) {
+export function isCurrentScreenShareStartAttempt(attemptId) {
     return attemptId === screenShareUiState.startAttemptId;
 }
 
@@ -169,7 +164,7 @@ function isCurrentScreenShareStartAttempt(attemptId) {
  * @param {number} [attemptId]
  * @returns {void}
  */
-function finishScreenShareStartPending(attemptId) {
+export function finishScreenShareStartPending(attemptId) {
     if (
         typeof attemptId === 'number' &&
         attemptId !== screenShareUiState.startAttemptId
@@ -220,17 +215,88 @@ export function updateQuickMuteAllButtonState() {
 }
 
 const SCREEN_SHARE_RESOLUTION_PRESETS = [
-    { id: '720p', width: 1280, height: 720 },
-    { id: '1080p', width: 1920, height: 1080 },
-    { id: '1440p', width: 2560, height: 1440 },
-    { id: '2160p', width: 3840, height: 2160 }
+    {
+        id: '720p',
+        width: 1280,
+        height: 720,
+        maxBitrateByFps: {
+            30: 12_000_000,
+            60: 22_000_000,
+            90: 30_000_000,
+            120: 38_000_000
+        }
+    },
+    {
+        id: '1080p',
+        width: 1920,
+        height: 1080,
+        maxBitrateByFps: {
+            30: 20_000_000,
+            60: 35_000_000,
+            90: 50_000_000,
+            120: 65_000_000
+        }
+    },
+    {
+        id: '1440p',
+        width: 2560,
+        height: 1440,
+        maxBitrateByFps: {
+            30: 32_000_000,
+            60: 55_000_000,
+            90: 75_000_000,
+            120: 90_000_000
+        }
+    },
+    {
+        id: '2160p',
+        width: 3840,
+        height: 2160,
+        maxBitrateByFps: {
+            30: 55_000_000,
+            60: 90_000_000,
+            90: 90_000_000,
+            120: 90_000_000
+        }
+    }
 ];
 
 const SCREEN_SHARE_FPS_PRESETS = [30, 60, 90, 120];
+const DEFAULT_SCREEN_SHARE_SYSTEM_AUDIO = 'include';
+const DEFAULT_SCREEN_SHARE_CONTENT_HINT = 'motion';
+const DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE = 'maintain-framerate';
+const CUSTOM_SCREEN_SHARE_QUALITY_PROFILE_ID = 'custom';
+const SCREEN_SHARE_QUALITY_PROFILES = [
+    {
+        id: 'balanced',
+        label: 'Balanced',
+        resolutionId: '720p',
+        fps: 30
+    },
+    {
+        id: 'smooth',
+        label: 'Smooth',
+        resolutionId: '720p',
+        fps: 60
+    },
+    {
+        id: 'sharp',
+        label: 'Sharp',
+        resolutionId: '1080p',
+        fps: 60
+    },
+    {
+        id: 'ultra',
+        label: 'Ultra',
+        resolutionId: '1440p',
+        fps: 60
+    }
+];
 
 const screenShareSettingsState = {
     selectedResolutionId: '1080p',
-    selectedFps: 60
+    selectedFps: 60,
+    selectedQualityProfileId: 'sharp'
 };
 
 /**
@@ -252,6 +318,15 @@ export function getScreenShareFpsPresets() {
 }
 
 /**
+ * Returns available named quality profiles for screen share.
+ *
+ * @returns {{id: string, label: string, resolutionId: string, fps: number}[]}
+ */
+export function getScreenShareQualityProfiles() {
+    return SCREEN_SHARE_QUALITY_PROFILES;
+}
+
+/**
  * Returns currently selected screen share resolution id.
  *
  * @returns {string}
@@ -270,15 +345,46 @@ export function getSelectedScreenShareFps() {
 }
 
 /**
+ * Returns currently selected quality profile id or `custom`.
+ *
+ * @returns {string}
+ */
+export function getSelectedScreenShareQualityProfileId() {
+    return screenShareSettingsState.selectedQualityProfileId;
+}
+
+function findScreenShareQualityProfileById(profileId) {
+    return SCREEN_SHARE_QUALITY_PROFILES.find((profile) => profile.id === profileId) || null;
+}
+
+function findMatchingScreenShareQualityProfile(resolutionId, fps) {
+    return SCREEN_SHARE_QUALITY_PROFILES.find((profile) => (
+        profile.resolutionId === resolutionId && profile.fps === fps
+    )) || null;
+}
+
+function syncScreenShareQualityProfileSelection() {
+    const matchingProfile = findMatchingScreenShareQualityProfile(
+        screenShareSettingsState.selectedResolutionId,
+        screenShareSettingsState.selectedFps
+    );
+
+    screenShareSettingsState.selectedQualityProfileId = matchingProfile
+        ? matchingProfile.id
+        : CUSTOM_SCREEN_SHARE_QUALITY_PROFILE_ID;
+}
+
+/**
  * Updates selected screen share resolution id if preset exists.
  *
  * @param {string} resolutionId
  * @returns {void}
  */
-function setSelectedScreenShareResolutionId(resolutionId) {
+export function setSelectedScreenShareResolutionId(resolutionId) {
     const exists = SCREEN_SHARE_RESOLUTION_PRESETS.some((preset) => preset.id === resolutionId);
     if (exists) {
         screenShareSettingsState.selectedResolutionId = resolutionId;
+        syncScreenShareQualityProfileSelection();
     }
 }
 
@@ -288,11 +394,42 @@ function setSelectedScreenShareResolutionId(resolutionId) {
  * @param {number|string} fps
  * @returns {void}
  */
-function setSelectedScreenShareFps(fps) {
+export function setSelectedScreenShareFps(fps) {
     const nextFps = Number(fps);
     if (SCREEN_SHARE_FPS_PRESETS.includes(nextFps)) {
         screenShareSettingsState.selectedFps = nextFps;
+        syncScreenShareQualityProfileSelection();
     }
+}
+
+/**
+ * Applies a named quality profile to current screen share settings.
+ *
+ * @param {string} profileId
+ * @returns {void}
+ */
+export function setSelectedScreenShareQualityProfileId(profileId) {
+    const profile = findScreenShareQualityProfileById(profileId);
+    if (!profile) {
+        return;
+    }
+
+    screenShareSettingsState.selectedResolutionId = profile.resolutionId;
+    screenShareSettingsState.selectedFps = profile.fps;
+    screenShareSettingsState.selectedQualityProfileId = profile.id;
+}
+
+/**
+ * Returns user-facing label for the selected quality profile.
+ *
+ * @returns {string}
+ */
+export function getSelectedScreenShareQualityProfileLabel() {
+    const profile = findScreenShareQualityProfileById(
+        screenShareSettingsState.selectedQualityProfileId
+    );
+
+    return profile ? profile.label : 'Custom';
 }
 
 /**
@@ -300,7 +437,24 @@ function setSelectedScreenShareFps(fps) {
  *
  * @returns {{width: number, height: number, fps: number}}
  */
-function getScreenShareSettings() {
+function resolveScreenShareMaxBitrate(resolutionPreset, fps) {
+    if (!resolutionPreset?.maxBitrateByFps) {
+        return 20_000_000;
+    }
+
+    if (Number.isFinite(resolutionPreset.maxBitrateByFps[fps])) {
+        return resolutionPreset.maxBitrateByFps[fps];
+    }
+
+    const fallbackFps = SCREEN_SHARE_FPS_PRESETS.find((presetFps) => presetFps >= fps);
+    if (Number.isFinite(resolutionPreset.maxBitrateByFps[fallbackFps])) {
+        return resolutionPreset.maxBitrateByFps[fallbackFps];
+    }
+
+    return 20_000_000;
+}
+
+export function getScreenShareSettings() {
     const resolutionPreset = SCREEN_SHARE_RESOLUTION_PRESETS.find(
         (preset) => preset.id === screenShareSettingsState.selectedResolutionId
     ) || SCREEN_SHARE_RESOLUTION_PRESETS[1];
@@ -312,6 +466,15 @@ function getScreenShareSettings() {
     return {
         width: resolutionPreset.width,
         height: resolutionPreset.height,
-        fps
+        fps,
+        livekit: {
+            systemAudio: DEFAULT_SCREEN_SHARE_SYSTEM_AUDIO,
+            contentHint: DEFAULT_SCREEN_SHARE_CONTENT_HINT,
+            degradationPreference: DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE,
+            screenShareEncoding: {
+                maxFramerate: fps,
+                maxBitrate: resolveScreenShareMaxBitrate(resolutionPreset, fps)
+            }
+        }
     };
 }

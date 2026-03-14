@@ -1,8 +1,26 @@
-import {pc, activeCall, videoManager} from '../webrtc.js';
 import {Caller, Callee} from '../auth-state.js';
-import { hasActiveLiveKitCall } from '../livekit.js';
-import { sendCallSignal } from '../websocket.js';
 import { logMicrophoneState } from '../ui/app-status.js';
+import { videoManager } from '../core/video-manager-runtime.js';
+
+function getCurrentPeerConnection() {
+    return window.AppRuntime?.state?.webrtc?.pc || window.pc || null;
+}
+
+function hasLegacyActiveCall() {
+    return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
+}
+
+function hasActiveLiveKitSession() {
+    return Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+}
+
+function sendAppSignal(type, data, to) {
+    if (typeof window !== 'undefined' && typeof window.sendCallSignal === 'function') {
+        return window.sendCallSignal(type, data, to);
+    }
+
+    return false;
+}
 /**
  * Returns first letter for current local user avatar.
  *
@@ -47,9 +65,10 @@ function getAvatarColor(name) {
  * @returns {void}
  */
 export function syncLocalAvatarTile() {
+    const pc = getCurrentPeerConnection();
     const hasCallSession = Boolean(
-        hasActiveLiveKitCall() ||
-        activeCall ||
+        hasActiveLiveKitSession() ||
+        hasLegacyActiveCall() ||
         (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState))
     );
 
@@ -89,7 +108,7 @@ function syncLocalCameraStateToPeer(hasCallSession, isCameraEnabled) {
         return;
     }
 
-    const sent = sendCallSignal('media_state', { cameraEnabled: isCameraEnabled }, Callee);
+    const sent = sendAppSignal('media_state', { cameraEnabled: isCameraEnabled }, Callee);
     if (sent) {
         avatarState.lastSentCameraStatePeer = Callee;
         avatarState.lastSentCameraEnabledState = isCameraEnabled;
@@ -127,7 +146,7 @@ export function ensureLocalCameraTile() {
  *
  * @returns {void}
  */
-function recreateLocalCameraStream() {
+export function recreateLocalCameraStream() {
     const previousStream = cameraStream;
     const nextStream = new MediaStream();
 
@@ -173,9 +192,10 @@ function recreateLocalCameraStream() {
  * @returns {boolean}
  */
 function hasCallSessionNow() {
+    const pc = getCurrentPeerConnection();
     return Boolean(
-        hasActiveLiveKitCall() ||
-        activeCall ||
+        hasActiveLiveKitSession() ||
+        hasLegacyActiveCall() ||
         (pc && ['new', 'connecting', 'connected'].includes(pc.connectionState))
     );
 }
@@ -185,7 +205,7 @@ function hasCallSessionNow() {
  *
  * @returns {void}
  */
-function stopAvatarVideoTrack() {
+export function stopAvatarVideoTrack() {
     // Avatar fallback is now rendered as DOM overlay only.
 }
 
@@ -227,7 +247,7 @@ function syncRemoteAvatarTiles() {
  * @param {MediaStream} stream - Remote media stream.
  * @returns {void}
  */
-function bindRemoteAvatarSync(stream) {
+export function bindRemoteAvatarSync(stream) {
     if (!stream || remoteAvatarBoundStreams.has(stream)) {
         return;
     }
@@ -268,7 +288,7 @@ export function resetRemoteAvatarState() {
  *
  * @returns {void}
  */
-function ensureVideoTrackForCameraTile() {
+export function ensureVideoTrackForCameraTile() {
     ensureLocalCameraTile();
 
     const liveCameraTrack = cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null;
@@ -289,6 +309,7 @@ function ensureVideoTrackForCameraTile() {
  * @returns {void}
  */
 export function attachMicTrackToPeer() {
+    const pc = getCurrentPeerConnection();
     if (!pc || !micTrack || micTrack.readyState !== 'live') {
         logMicrophoneState('attachMicTrackToPeer', { stage: 'skip-no-live-track-or-pc' });
         return;
@@ -317,7 +338,8 @@ export function attachMicTrackToPeer() {
  *
  * @returns {void}
  */
-function attachCameraTrackToPeer() {
+export function attachCameraTrackToPeer() {
+    const pc = getCurrentPeerConnection();
     const trackToSend = cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null;
     if (!pc || !trackToSend || trackToSend.readyState !== 'live') return;
     ensureLocalCameraTile();

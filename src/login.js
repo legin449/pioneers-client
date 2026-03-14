@@ -457,6 +457,12 @@ if (logoutButton) {
     });
 }
 
+if (typeof window !== 'undefined') {
+    window.authFetch = authFetch;
+    window.refreshAuthToken = refreshAuthToken;
+    window.performLogout = performLogout;
+}
+
 [serverUrlField, loginField, passwordField].forEach((field) => {
     if (!field) {
         return;

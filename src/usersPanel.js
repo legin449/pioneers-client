@@ -1,9 +1,33 @@
 import {getApiUrl} from './config/server-config.js';
-import {Caller, Callee, apiKey, setCallee} from './auth-state.js';
 import {callButton, userList} from './ui/dom-elements.js';
 import { logger } from './ui/app-status.js';
+import { updateCallActionButtonState } from './media/call-controls.js';
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
+
+function getCurrentCaller() {
+    return window.AppRuntime?.state?.call?.caller || window.Caller || null;
+}
+
+function getCurrentCallee() {
+    return window.AppRuntime?.state?.call?.callee || window.Callee || null;
+}
+
+function setCurrentCallee(value) {
+    if (typeof window !== 'undefined') {
+        window.Callee = value;
+    }
+}
+
+function getCurrentApiKey() {
+    return window.AppRuntime?.state?.auth?.apiKey || window.apiKey || '';
+}
+
+function getAuthFetch() {
+    return typeof window !== 'undefined' && typeof window.authFetch === 'function'
+        ? window.authFetch
+        : null;
+}
 
 /**
  * Enables call button only when a valid callee is selected.
@@ -11,13 +35,11 @@ let onlineUsersCache = [];
  * @returns {void}
  */
 function updateCallButtonAvailability() {
-    if (typeof updateCallActionButtonState === 'function') {
-        updateCallActionButtonState();
-        return;
-    }
+    updateCallActionButtonState();
 
     if (!callButton) return;
-    const hasCallee = typeof Callee === 'string' && Callee.trim() !== '';
+    const callee = getCurrentCallee();
+    const hasCallee = typeof callee === 'string' && callee.trim() !== '';
     callButton.disabled = !hasCallee;
 }
 
@@ -35,7 +57,8 @@ if (userSearchInput) {
 export async function GetOnliners() {
     try {
         let response;
-        if (typeof authFetch === 'function') {
+        const authFetch = getAuthFetch();
+        if (authFetch) {
             response = await authFetch('/api/v1/getOnline', {
                 method: 'GET',
                 headers: {
@@ -47,7 +70,7 @@ export async function GetOnliners() {
                 method: 'GET',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + apiKey
+                    'Authorization': 'Bearer ' + getCurrentApiKey()
                 }
             });
         }
@@ -91,7 +114,7 @@ function normalizeUsers(data) {
 
             return { username: '', online: false };
         })
-        .filter((user) => user.username && user.username !== Caller);
+        .filter((user) => user.username && user.username !== getCurrentCaller());
 }
 
 /**
@@ -100,9 +123,10 @@ function normalizeUsers(data) {
  * @returns {void}
  */
 function renderUsersList() {
-    const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === Callee);
-    if (Callee && !selectedUserStillOnline) {
-        setCallee(null);
+    const callee = getCurrentCallee();
+    const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === callee);
+    if (callee && !selectedUserStillOnline) {
+        setCurrentCallee(null);
         if (typeof onCalleeSelected === 'function') {
             onCalleeSelected(null);
         }
@@ -145,12 +169,12 @@ function renderUsersList() {
         item.appendChild(left);
         item.appendChild(state);
 
-        if (Callee === user.username) {
+        if (callee === user.username) {
             item.classList.add('selected');
         }
 
         item.addEventListener('click', () => {
-            setCallee(user.username);
+            setCurrentCallee(user.username);
             renderUsersList();
             if (typeof onCalleeSelected === 'function') {
                 onCalleeSelected(user.username);
@@ -165,3 +189,7 @@ function renderUsersList() {
 }
 
 updateCallButtonAvailability();
+
+if (typeof window !== 'undefined') {
+    window.GetOnliners = GetOnliners;
+}

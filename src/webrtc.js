@@ -1,12 +1,16 @@
-import { VideoStreamManager } from "./videoManager";
-import {callButton2} from './ui/dom-elements.js';
+import { videoManager } from './core/video-manager-runtime.js';
+import {buttons, callButton2, setVideoPanelVisible} from './ui/dom-elements.js';
 import {getWsUrl} from "./config/server-config.js";
 import {Caller, Callee, apiKey} from './auth-state.js';
 import { logger, updatePeerConnectionStatus } from './ui/app-status.js';
+import { startOutgoingCallMelody, stopOutgoingCallMelody } from './ui/audio-notifications.js';
+import { stopIncomingCallMelody } from './incoming.js';
+import { bindRemoteAvatarSync, resetRemoteAvatarState, syncLocalAvatarTile } from './media/avatar.js';
+import { cleanupLocalMedia } from './media/local-tracks.js';
+import { emptyStreams, resetQuickMuteState, updateCallActionButtonState } from './media/call-controls.js';
+import { sendCallSignal } from './websocket.js';
 
 if (typeof socket === 'undefined') var socket = null;
-
-export const videoManager = new VideoStreamManager('video-container');
 const OUTGOING_CALL_CONNECT_TIMEOUT_MS = 30000;
 const WEBRTC_RECONNECT_DELAY_MS = 2000;
 const WEBRTC_RECONNECT_TIMEOUT_MS = 30000;
@@ -53,9 +57,7 @@ function publishPeerStatus(state) {
     if (window.AppRuntime && typeof window.AppRuntime.emit === 'function') {
         window.AppRuntime.emit('status:peer', state);
     }
-    if (typeof updatePeerConnectionStatus === 'function') {
-        updatePeerConnectionStatus(state);
-    }
+    updatePeerConnectionStatus(state);
 }
 
 function clearTimer(timerId) {
@@ -151,9 +153,7 @@ export function scheduleOutgoingCallConnectTimeout() {
  */
 export function beginOutgoingCallAttempt() {
     webrtcRuntimeState.isOutgoingCallAttempt = true;
-    if (typeof startOutgoingCallMelody === 'function') {
-        startOutgoingCallMelody();
-    }
+    startOutgoingCallMelody();
     scheduleOutgoingCallConnectTimeout();
 }
 
@@ -243,39 +243,19 @@ export function resetCallSession(reason = 'unknown') {
             pc = null;
         }
 
-        if (typeof emptyStreams === 'function') {
-            emptyStreams();
-        }
-        if (typeof cleanupLocalMedia === 'function') {
-            cleanupLocalMedia();
-        }
-        if (typeof resetRemoteAvatarState === 'function') {
-            resetRemoteAvatarState();
-        }
-        if (typeof resetQuickMuteState === 'function') {
-            resetQuickMuteState();
-        }
-
-        if (typeof setVideoPanelVisible === 'function') {
-            setVideoPanelVisible(false);
-        }
+        emptyStreams();
+        cleanupLocalMedia();
+        resetRemoteAvatarState();
+        resetQuickMuteState();
+        setVideoPanelVisible(false);
         buttons.hidden = true;
         callButton2.hidden = false;
         activeCall = false;
         publishPeerStatus('disconnected');
-        if (typeof updateCallActionButtonState === 'function') {
-            updateCallActionButtonState();
-        }
-
-        if (typeof syncLocalAvatarTile === 'function') {
-            syncLocalAvatarTile();
-        }
-        if (typeof stopIncomingCallMelody === 'function') {
-            stopIncomingCallMelody();
-        }
-        if (typeof stopOutgoingCallMelody === 'function') {
-            stopOutgoingCallMelody();
-        }
+        updateCallActionButtonState();
+        syncLocalAvatarTile();
+        stopIncomingCallMelody();
+        stopOutgoingCallMelody();
 
         if (incomingCallContainer) {
             incomingCallContainer.classList.add('hidden');
@@ -309,9 +289,7 @@ export async function createOffer() {
     } catch (error) {
         console.error('Failed to create/send offer:', error);
         negotiationState.sentOfferId = null;
-        if (typeof logger === 'function') {
-            logger({ scope: 'webrtc', action: 'createOffer', error: String(error) });
-        }
+        logger({ scope: 'webrtc', action: 'createOffer', error: String(error) });
         throw error;
     }
 }
@@ -337,15 +315,11 @@ async function getAnswer(answer) {
         await pc.setRemoteDescription(
             new RTCSessionDescription(answer),
         );
-        if (typeof stopOutgoingCallMelody === 'function') {
-            stopOutgoingCallMelody();
-        }
+        stopOutgoingCallMelody();
         scheduleOutgoingCallConnectTimeout();
     } catch (error) {
         console.error('Failed to apply remote answer:', error);
-        if (typeof logger === 'function') {
-            logger({ scope: 'webrtc', action: 'getAnswer', error: String(error) });
-        }
+        logger({ scope: 'webrtc', action: 'getAnswer', error: String(error) });
         throw error;
     }
 }
@@ -417,9 +391,7 @@ async function getOffer(offer) {
     } catch (error) {
         console.error('Failed to process incoming offer:', error);
         negotiationState.pendingOfferId = null;
-        if (typeof logger === 'function') {
-            logger({ scope: 'webrtc', action: 'getOffer', error: String(error) });
-        }
+        logger({ scope: 'webrtc', action: 'getOffer', error: String(error) });
         throw error;
     }
 }
@@ -441,9 +413,7 @@ async function iceCandidate() {
             }
         } catch (error) {
             console.error('Failed to send local ICE candidate:', error);
-            if (typeof logger === 'function') {
-                logger({ scope: 'webrtc', action: 'sendIceCandidate', error: String(error) });
-            }
+            logger({ scope: 'webrtc', action: 'sendIceCandidate', error: String(error) });
         }
     });
 }
@@ -485,9 +455,7 @@ export function initListenersPeerConn(){
         } catch (error) {
             console.error('Failed to attach remote stream to video manager:', error);
         }
-        if (typeof bindRemoteAvatarSync === 'function') {
-            bindRemoteAvatarSync(stream);
-        }
+        bindRemoteAvatarSync(stream);
         bindRemoteStreamLifecycle(stream);
         stream.getTracks().forEach((track) => {
             bindRemoteTrackEndedListener(track, stream);
@@ -503,41 +471,29 @@ export function initListenersPeerConn(){
         if (state === 'connected') {
         clearOutgoingCallConnectTimeout();
         resetWebRtcReconnectState();
-        if (typeof stopOutgoingCallMelody === 'function') {
-            stopOutgoingCallMelody();
-        }
+        stopOutgoingCallMelody();
         activeCall = true
-        if (typeof setVideoPanelVisible === 'function') {
-            setVideoPanelVisible(true);
-        }
+        setVideoPanelVisible(true);
         buttons.hidden = false
         callButton2.hidden = false
-        if (typeof updateCallActionButtonState === 'function') {
-            updateCallActionButtonState();
-        }
+        updateCallActionButtonState();
         syncLocalAvatarTile()
         }
         if (state === 'new' || state === 'connecting') {
-        if (state === 'connecting' && typeof stopOutgoingCallMelody === 'function') {
+        if (state === 'connecting') {
             stopOutgoingCallMelody();
         }
         scheduleOutgoingCallConnectTimeout();
-        if (typeof updateCallActionButtonState === 'function') {
-            updateCallActionButtonState();
-        }
+        updateCallActionButtonState();
         }
         if (state === 'disconnected' || state === 'failed') {
         console.log(`Peer connection ${state}, scheduling reconnect.`);
-        if (typeof updateCallActionButtonState === 'function') {
-            updateCallActionButtonState();
-        }
+        updateCallActionButtonState();
         scheduleWebRtcReconnect(`connection-${state}`);
         return;
         }
         if (state === 'closed') {
-        if (typeof updateCallActionButtonState === 'function') {
-            updateCallActionButtonState();
-        }
+        updateCallActionButtonState();
         resetCallSession(`connection-${state}`);
         }
     };
@@ -638,4 +594,10 @@ function bindRemoteStreamLifecycle(stream) {
     stream.addEventListener('removetrack', () => {
         handleRemoteStreamStateChange(stream);
     });
+}
+
+if (typeof window !== 'undefined') {
+    window.beginOutgoingCallAttempt = beginOutgoingCallAttempt;
+    window.resetCallSession = resetCallSession;
+    window.handleWebSocketReconnected = handleWebSocketReconnected;
 }

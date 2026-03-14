@@ -14,6 +14,7 @@ export class VideoStreamManager {
         this.streams = new Map();
         this.videoElements = new Map();
         this.tileElements = new Map();
+        this.speakingStates = new Map();
         this.layoutMode = 'grid';
         this.mainVideoId = null;
         this.volumeContextMenu = null;
@@ -320,6 +321,33 @@ export class VideoStreamManager {
         }
 
         overlay.classList.toggle('hidden', !visible);
+        return true;
+    }
+
+    /**
+     * Updates speaking highlight state for a stream tile.
+     *
+     * @param {string} streamId
+     * @param {boolean} speaking
+     * @param {number} [intensity=0]
+     * @returns {boolean}
+     */
+    setStreamSpeaking(streamId, speaking, intensity = 0) {
+        const tile = this.tileElements.get(streamId);
+        if (!tile) {
+            return false;
+        }
+
+        const normalizedIntensity = Number.isFinite(intensity)
+            ? Math.max(0, Math.min(1, intensity))
+            : 0;
+
+        tile.classList.toggle('is-speaking', Boolean(speaking));
+        tile.style.setProperty('--speaking-level', normalizedIntensity.toFixed(3));
+        this.speakingStates.set(streamId, {
+            speaking: Boolean(speaking),
+            intensity: normalizedIntensity
+        });
         return true;
     }
 
@@ -852,6 +880,8 @@ export class VideoStreamManager {
         videoElement.srcObject = null;
         this.videoElements.delete(streamId);
         this.streams.delete(streamId);
+        this.speakingStates.delete(streamId);
+        tile.style.removeProperty('--speaking-level');
         const removed = this.removeTile(streamId);
         if (this.tileElements.size === 0 && document.fullscreenElement) {
             document.exitFullscreen().catch(() => {});

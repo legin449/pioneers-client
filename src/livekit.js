@@ -10,7 +10,9 @@ const LOCAL_SCREEN_SHARE_STREAM_ID = 'displayVideo';
 export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-updated';
 
 let activeRoom = null;
+let audioActivityContext = null;
 const subscribedTrackEntries = new Map();
+const audioActivityMonitors = new Map();
 const publishedLocalTracks = {
     microphone: null,
     camera: null,
@@ -23,6 +25,169 @@ const publishedLocalPublications = {
     screenShare: null,
     screenShareAudio: null
 };
+
+function getAudioActivityContext() {
+    const AudioCtx = typeof window !== 'undefined'
+        ? (window.AudioContext || window.webkitAudioContext)
+        : null;
+
+    if (!AudioCtx) {
+        return null;
+    }
+
+    if (!audioActivityContext || audioActivityContext.state === 'closed') {
+        audioActivityContext = new AudioCtx();
+    }
+
+    return audioActivityContext;
+}
+
+function setSpeakingState(streamId, speaking, intensity = 0) {
+    if (!streamId || typeof videoManager.setStreamSpeaking !== 'function') {
+        return;
+    }
+
+    videoManager.setStreamSpeaking(streamId, speaking, intensity);
+}
+
+function stopAudioActivityMonitor(monitorKey) {
+    const monitor = audioActivityMonitors.get(monitorKey);
+    if (!monitor) {
+        return;
+    }
+
+    audioActivityMonitors.delete(monitorKey);
+
+    if (monitor.rafId) {
+        cancelAnimationFrame(monitor.rafId);
+    }
+
+    try {
+        monitor.source?.disconnect();
+    } catch (_) {
+        // Ignore analyser disconnect cleanup errors.
+    }
+
+    try {
+        monitor.analyser?.disconnect();
+    } catch (_) {
+        // Ignore analyser disconnect cleanup errors.
+    }
+
+    setSpeakingState(monitor.streamId, false, 0);
+}
+
+function startAudioActivityMonitor(monitorKey, stream, streamId) {
+    stopAudioActivityMonitor(monitorKey);
+
+    if (!streamId || !stream || typeof stream.getAudioTracks !== 'function') {
+        return;
+    }
+
+    const audioTracks = stream.getAudioTracks().filter((track) => track && track.readyState === 'live');
+    if (!audioTracks.length) {
+        setSpeakingState(streamId, false, 0);
+        return;
+    }
+
+    const context = getAudioActivityContext();
+    if (!context) {
+        return;
+    }
+
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.72;
+
+    const source = context.createMediaStreamSource(new MediaStream(audioTracks));
+    source.connect(analyser);
+
+    const samples = new Uint8Array(analyser.fftSize);
+    const threshold = 0.02;
+    let smoothedLevel = 0;
+    let stopped = false;
+    let rafId = 0;
+
+    const tick = () => {
+        if (stopped) {
+            return;
+        }
+
+        if (context.state === 'suspended') {
+            context.resume().catch(() => {});
+        }
+
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (let index = 0; index < samples.length; index += 1) {
+            const normalized = (samples[index] - 128) / 128;
+            sum += normalized * normalized;
+        }
+
+        const rms = Math.sqrt(sum / samples.length);
+        smoothedLevel = Math.max(rms, smoothedLevel * 0.86);
+
+        if (!audioTracks.some((track) => track.readyState === 'live')) {
+            stopAudioActivityMonitor(monitorKey);
+            return;
+        }
+
+        const speaking = smoothedLevel > threshold;
+        const intensity = speaking
+            ? Math.min(1, (smoothedLevel - threshold) / 0.12)
+            : 0;
+
+        setSpeakingState(streamId, speaking, intensity);
+        rafId = requestAnimationFrame(tick);
+        const currentMonitor = audioActivityMonitors.get(monitorKey);
+        if (currentMonitor) {
+            currentMonitor.rafId = rafId;
+        }
+    };
+
+    audioActivityMonitors.set(monitorKey, {
+        streamId,
+        analyser,
+        source,
+        rafId
+    });
+
+    tick();
+}
+
+function getRemoteScreenShareStreamId(participant) {
+    return getRemoteStreamId({
+        kind: Track.Kind.Video,
+        source: Track.Source.ScreenShare
+    }, null, participant);
+}
+
+function getSpeakingTargetStreamId(source, participant) {
+    if (source === Track.Source.ScreenShareAudio) {
+        return participant ? getRemoteScreenShareStreamId(participant) : LOCAL_SCREEN_SHARE_STREAM_ID;
+    }
+
+    return participant ? getRemoteCameraStreamId(participant) : 'cameraVideo';
+}
+
+function syncLocalAudioActivity(trackKey, track) {
+    const streamId = trackKey === 'screenShareAudio'
+        ? LOCAL_SCREEN_SHARE_STREAM_ID
+        : trackKey === 'microphone'
+            ? 'cameraVideo'
+            : '';
+
+    if (!streamId) {
+        return;
+    }
+
+    if (!track || track.readyState !== 'live') {
+        stopAudioActivityMonitor(`local:${trackKey}`);
+        return;
+    }
+
+    startAudioActivityMonitor(`local:${trackKey}`, new MediaStream([track]), streamId);
+}
 
 function getCurrentUsername() {
     return window.AppRuntime?.state?.auth?.authState?.username || '';
@@ -254,6 +419,10 @@ function cleanupSubscribedTrack(trackKey) {
         entry.element.remove();
     }
 
+    if (entry.audioActivityKey) {
+        stopAudioActivityMonitor(entry.audioActivityKey);
+    }
+
     subscribedTrackEntries.delete(trackKey);
 }
 
@@ -326,9 +495,22 @@ function handleTrackSubscribed(track, publication, participant) {
         audioElement.dataset.livekitTrackKey = trackKey;
         audioElement.style.display = 'none';
         document.body.appendChild(audioElement);
+        const source = resolveTrackSource(track, publication);
+        const streamId = getSpeakingTargetStreamId(source, participant);
+        const mediaStream = getTrackMediaStream(track, publication);
+        const audioActivityKey = `remote:${trackKey}`;
+
+        if (mediaStream && streamId) {
+            startAudioActivityMonitor(audioActivityKey, mediaStream, streamId);
+        }
+
         subscribedTrackEntries.set(trackKey, {
             kind: Track.Kind.Audio,
-            element: audioElement
+            element: audioElement,
+            source,
+            participantIdentity: participant?.identity || '',
+            streamId,
+            audioActivityKey
         });
         return;
     }
@@ -491,6 +673,8 @@ function cleanupLiveKitUi() {
         publishedLocalTracks[trackKey] = null;
         publishedLocalPublications[trackKey] = null;
     });
+    stopAudioActivityMonitor('local:microphone');
+    stopAudioActivityMonitor('local:screenShareAudio');
     if (typeof window !== 'undefined') {
         window.livekitRoom = null;
     }
@@ -539,6 +723,8 @@ function syncScreenSharePublicationState(room = activeRoom) {
     } else if (screenShareAudioPublication?.track?.mediaStreamTrack) {
         publishedLocalTracks.screenShareAudio = screenShareAudioPublication.track.mediaStreamTrack;
     }
+
+    syncLocalAudioActivity('screenShareAudio', publishedLocalTracks.screenShareAudio);
 }
 
 function buildLocalScreenSharePreviewStream(room = activeRoom) {
@@ -627,14 +813,17 @@ async function syncLocalTrackPublication(trackKey, explicitTrack = undefined) {
         }
         publishedLocalTracks[trackKey] = null;
         publishedLocalPublications[trackKey] = null;
+        syncLocalAudioActivity(trackKey, null);
     }
 
     if (!track || track.readyState !== 'live') {
+        syncLocalAudioActivity(trackKey, null);
         return;
     }
 
     if (publishedLocalTracks[trackKey] === track) {
         await syncPublicationMuteState(trackKey, track);
+        syncLocalAudioActivity(trackKey, track);
         return;
     }
 
@@ -645,6 +834,7 @@ async function syncLocalTrackPublication(trackKey, explicitTrack = undefined) {
         publishedLocalTracks[trackKey] = track;
         publishedLocalPublications[trackKey] = publication;
         await syncPublicationMuteState(trackKey, track);
+        syncLocalAudioActivity(trackKey, track);
         syncLocalScreenSharePreview(activeRoom);
     } catch (error) {
         console.error(`Failed to publish LiveKit ${trackKey} track:`, error);
@@ -703,6 +893,7 @@ export async function stopLiveKitScreenShare() {
     publishedLocalTracks.screenShareAudio = null;
     publishedLocalPublications.screenShare = null;
     publishedLocalPublications.screenShareAudio = null;
+    syncLocalAudioActivity('screenShareAudio', null);
     syncLocalScreenSharePreview();
 }
 

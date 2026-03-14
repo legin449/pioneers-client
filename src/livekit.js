@@ -4,6 +4,7 @@ import {resetCallSession, pc} from './webrtc.js';
 import {sendCallSignal} from './websocket.js'
 import {Callee} from './auth-state.js';
 import { apiKey } from './auth-state.js';
+import { showIncomingCall } from './incoming.js';
 const videoManager = new VideoStreamManager('video-container');
 
 const webrtcRuntimeState = {
@@ -89,4 +90,21 @@ function clearTimer(timerId) {
 
     clearTimeout(timerId);
     return null;
+}
+
+/**
+ * Routes incoming offer either to auto-processing or to accept/reject banner.
+ *
+ * @param {string} caller - Caller username.
+ * @returns {void}
+ */
+export async function handleIncomingCall(caller) {
+    if (!caller) {
+        console.warn('Skip incoming call: missing caller', { caller });
+        return;
+    }
+
+    showIncomingCall(caller, {
+        caller: caller
+    });
 }

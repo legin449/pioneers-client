@@ -1,5 +1,11 @@
+import { Room, RoomEvent, VideoPresets, Track, videoCodecs, VideoQuality, VideoResolution } from 'livekit-client';
 import {resetCallSession, initListenersPeerConn, pc, turn_config} from './webrtc.js';
 import {Callee, setCallee} from './auth-state.js';
+import {setVideoPanelVisible} from './ui/dom-elements.js';
+import {ensureLocalCameraTile, syncLocalAvatarTile} from './media/avatar.js'
+import {ensureMicTrack} from './media/local-tracks.js';
+import { GetLiveKitToken } from './livekit.js';
+import { handleTrackSubscribed } from './websocket.js';
 const INCOMING_RING_LOOP_MS = 1700;
 const INCOMING_OFFER_TIMEOUT_MS = 30000;
 const incomingState = {
@@ -137,10 +143,9 @@ export function initIncomingCallUI() {
  * Shows incoming call banner and stores pending offer for further processing.
  *
  * @param {string} callerName - Display name of caller.
- * @param {{caller: string, data: RTCSessionDescriptionInit|string}} offer - Deferred offer payload.
  * @returns {void}
  */
-function showIncomingCall(callerName, offer) {
+export function showIncomingCall(callerName) {
     if (!incomingCallContainer || !incomingCallerName) {
         initIncomingCallUI();
     }
@@ -153,19 +158,12 @@ function showIncomingCall(callerName, offer) {
         return;
     }
     
-    // Extract offerId from offer if available (for perfect negotiation)
-    const offerId = (offer && offer.offerId) ? offer.offerId : `incoming-${Date.now()}`;
-    
     incomingCallerName.textContent = callerName;
-    pendingOffer = offer;
     incomingCallContainer.classList.remove('hidden');
     startIncomingCallMelody();
 
     // Clear previous timer and associate new one with this specific offer
     clearIncomingOfferTimeout();
-    incomingState.activeOfferId = offerId;
-    
-    const scheduledOfferId = offerId;
     // Автоматически скрыть через 30 секунд если не ответили.
     incomingState.offerTimeoutId = setTimeout(() => {
         incomingState.offerTimeoutId = null;
@@ -188,28 +186,21 @@ function showIncomingCall(callerName, offer) {
 async function acceptIncomingCall() {
     clearIncomingOfferTimeout();
     stopIncomingCallMelody();
-    incomingState.activeOfferId = null;
-    if (incomingCallContainer) {
-        incomingCallContainer.classList.add('hidden');
-    }
     activeCall = true;
     setVideoPanelVisible(true);
-    ensureLocalCameraTile();
+    ensureLocalCameraTile()
     try {
         await ensureMicTrack(true);
     } catch (error) {
         console.error("Microphone access failed:", error);
     }
     syncLocalAvatarTile();
-    
-    // Обрабатываем сохраненный offer
-    if (pendingOffer && pendingOffer.caller && pendingOffer.data) {
-        handleIncomingOffer(pendingOffer.caller, pendingOffer.data);
-    } else if (pendingOffer) {
-        console.warn('Pending offer has invalid structure:', pendingOffer);
-    }
-    
-    pendingOffer = null;
+    let token = await GetLiveKitToken();
+    const room = new Room();
+    room.connect("wss://livekit.zloilegin.ru", token);
+    console.log(room.remoteParticipants);
+    room.localParticipant.setScreenShareEnabled(true);
+    room.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
 }
 
 /**

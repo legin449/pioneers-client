@@ -1,10 +1,11 @@
+import { Track } from 'livekit-client';
 import {resetCallSession, handleWebSocketReconnected, pc, turn_config, setTurnConfig, videoManager} from './webrtc.js';
 import {wsReconnectButton} from './ui/dom-elements.js';
 import {Caller, Callee, apiKey, setCallee} from './auth-state.js';
 import {initIncomingCallUI} from './incoming.js';
 import {GetOnliners} from './usersPanel.js';
 import {getWsUrl} from './config/server-config.js';
-import { GetLiveKitToken } from './livekit.js';
+import { GetLiveKitToken, handleIncomingCall } from './livekit.js';
 import { Room, RoomEvent } from 'livekit-client';
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
@@ -420,13 +421,7 @@ export async function connectWS() {
               logger("answer");
               break;
           case "call":
-            //   handleIncomingOffer(jsObject.from, jsObject.data);
-              let token = await GetLiveKitToken();
-              const room = new Room();
-              room.connect("wss://livekit.zloilegin.ru", token);
-              console.log(room.remoteParticipants);
-              room.localParticipant.setScreenShareEnabled(true);
-              room.on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
+              handleIncomingCall(jsObject.from);
               break;
           case "candidate":
               if (pc && jsObject.data) {
@@ -540,6 +535,6 @@ export async function connectWS() {
     return true;
 }
 
-function handleTrackSubscribed(track, publication, participant){
+export function handleTrackSubscribed(track, publication, participant){
     videoManager.addStream(track.mediaStream)
 }

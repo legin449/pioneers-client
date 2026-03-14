@@ -13,8 +13,7 @@
         call: {
             caller: null,
             callee: null,
-            activeCall: false,
-            pendingOffer: null
+            activeCall: false
         },
         media: {
             displaySender: null,
@@ -26,10 +25,6 @@
             cameraTrack: null,
             micTrack: null,
             quickMuteSnapshot: null
-        },
-        webrtc: {
-            pc: null,
-            turnConfig: null
         },
         livekit: {
             room: null,
@@ -91,9 +86,6 @@
         bindAlias('activeCall', () => state.call.activeCall, (value) => {
             state.call.activeCall = Boolean(value);
         });
-        bindAlias('pendingOffer', () => state.call.pendingOffer, (value) => {
-            state.call.pendingOffer = value;
-        });
         bindAlias('displaySender', () => state.media.displaySender, (value) => {
             state.media.displaySender = value;
         });
@@ -120,12 +112,6 @@
         });
         bindAlias('quickMuteSnapshot', () => state.media.quickMuteSnapshot, (value) => {
             state.media.quickMuteSnapshot = value;
-        });
-        bindAlias('pc', () => state.webrtc.pc, (value) => {
-            state.webrtc.pc = value;
-        });
-        bindAlias('turn_config', () => state.webrtc.turnConfig, (value) => {
-            state.webrtc.turnConfig = value;
         });
         bindAlias('livekitRoom', () => state.livekit.room, (value) => {
             state.livekit.room = value;

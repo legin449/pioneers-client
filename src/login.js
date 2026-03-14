@@ -2,7 +2,7 @@ import {loginButton, logoutButton, loginField, passwordField, serverUrlField, lo
 import {getApiUrl, normalizeServerBaseUrl, getApiBaseUrl, setServerBaseUrl} from './config/server-config.js';
 // socket imported dynamically to avoid circular dependency
 // import {saveAuthSession, clearAuthSession, loadAuthSession} from './session-storage.js';
-import {resetCallSession} from './webrtc.js';
+import {resetCallSession} from './core/call-session-runtime.js';
 import {connectWS, clearWsReconnectTimer, setManualWsReconnectVisibility} from './websocket.js';
 import {Caller, Callee, apiKey, setCaller, setCallee, setApiKey} from './auth-state.js';
 const AUTH_SESSION_BACKUP_KEY = 'pioneers_auth_session_backup';

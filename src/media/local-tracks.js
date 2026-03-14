@@ -209,7 +209,7 @@ export async function ensureMicTrack(startMuted = true) {
 }
 
 /**
- * Starts local camera track and binds it to local tile and peer connection.
+ * Starts local camera track and binds it to the local tile and LiveKit sync.
  *
  * @returns {Promise<void>}
  */

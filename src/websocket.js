@@ -32,12 +32,12 @@ function getRuntimeState() {
     return window.AppRuntime?.state || null;
 }
 
-function getCurrentPeerConnection() {
-    return window.AppRuntime?.state?.webrtc?.pc || window.pc || null;
-}
-
 function hasActiveLiveKitSession() {
     return Boolean(window.AppRuntime?.state?.livekit?.room || window.livekitRoom);
+}
+
+function hasActiveCallRuntime() {
+    return Boolean(window.AppRuntime?.state?.call?.activeCall || window.activeCall);
 }
 
 function callLiveKitApi(methodName, ...args) {
@@ -48,7 +48,7 @@ function callLiveKitApi(methodName, ...args) {
     return undefined;
 }
 
-function callWebRtcApi(methodName, ...args) {
+function callCallSessionApi(methodName, ...args) {
     if (typeof window !== 'undefined' && typeof window[methodName] === 'function') {
         return window[methodName](...args);
     }
@@ -141,7 +141,7 @@ async function Register() {
 /**
  * Sends signaling payload through active WebSocket connection.
  *
- * @param {string} type - Signal type (offer/answer/candidate/connect/reject).
+ * @param {string} type - App-level signal type (`call`, `reject`, `call_ended`, `media_state`, `connect`).
  * @param {unknown} data - Signal data payload.
  * @param {string|undefined} to - Target username.
  * @returns {void}
@@ -475,7 +475,7 @@ export async function connectWS() {
         setManualWsReconnectVisibility(false);
         publishWebSocketStatus('connected');
         Register();
-        callWebRtcApi('handleWebSocketReconnected', {
+        callCallSessionApi('handleCallSessionSignalingReconnected', {
             recoveredAfterWebSocketBlink: shouldRecoverWebRtcAfterWsReconnect
         });
     });
@@ -526,7 +526,7 @@ export async function connectWS() {
               if (hasActiveLiveKitSession()) {
                   await callLiveKitApi('leaveLiveKitCall', 'rejected-by-peer');
               } else {
-                  callWebRtcApi('resetCallSession', 'ended-by-peer');
+                  callCallSessionApi('resetCallSession', 'ended-by-peer');
               }
               break;
           case "call_ended":
@@ -534,7 +534,7 @@ export async function connectWS() {
               if (hasActiveLiveKitSession()) {
                   await callLiveKitApi('leaveLiveKitCall', 'ended-by-peer');
               } else {
-                  callWebRtcApi('resetCallSession', 'ended-by-peer');
+                  callCallSessionApi('resetCallSession', 'ended-by-peer');
               }
               break;
          case "media_state":
@@ -551,7 +551,7 @@ export async function connectWS() {
          case "turn_secret":
               logger({
                   scope: 'websocket',
-                  action: 'ignore-legacy-signal',
+                  action: 'ignore-deprecated-signal',
                   type: jsObject.type
               });
               break;
@@ -581,8 +581,7 @@ export async function connectWS() {
             return;
         }
 
-        const pc = getCurrentPeerConnection();
-        if (pc && pc.connectionState !== 'closed') {
+        if (hasActiveLiveKitSession() || hasActiveCallRuntime()) {
             wsState.disconnectedDuringCall = true;
             syncWsStateRuntime();
         }

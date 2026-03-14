@@ -1,6 +1,12 @@
-const DEFAULT_SERVER_URL = 'https://81.23.153.140:8080';
+const DEFAULT_SERVER_URL = 'https://s3.zloilegin.ru';
 const SERVER_URL_STORAGE_KEY = 'pioneers_server_url';
+const DEFAULT_LIVEKIT_URL = 'wss://livekit.zloilegin.ru';
+const DEFAULT_LIVEKIT_TOKEN_URL = 'http://192.168.77.54:8080/api/v1/GetToken';
+const LIVEKIT_URL_STORAGE_KEY = 'pioneers_livekit_url';
+const LIVEKIT_TOKEN_URL_STORAGE_KEY = 'pioneers_livekit_token_url';
 let serverBaseUrl = DEFAULT_SERVER_URL;
+let liveKitUrl = DEFAULT_LIVEKIT_URL;
+let liveKitTokenUrl = DEFAULT_LIVEKIT_TOKEN_URL;
 
 /**
  * Returns whether host is a localhost variant allowed for insecure HTTP.
@@ -70,6 +76,68 @@ export function getWsUrl() {
 }
 
 /**
+ * Returns current LiveKit websocket URL.
+ *
+ * @returns {string}
+ */
+export function getLiveKitUrl() {
+    return liveKitUrl;
+}
+
+/**
+ * Returns current LiveKit token endpoint URL.
+ *
+ * @returns {string}
+ */
+export function getLiveKitTokenUrl() {
+    return liveKitTokenUrl;
+}
+
+/**
+ * Updates LiveKit websocket URL and persists it in local storage.
+ *
+ * @param {string} raw
+ * @returns {string}
+ */
+export function setLiveKitUrl(raw) {
+    const normalized = String(raw || '').trim();
+    if (!normalized) {
+        throw new Error('LiveKit URL is required');
+    }
+
+    const parsed = new URL(normalized);
+    if (!/^wss?:$/i.test(parsed.protocol)) {
+        throw new Error('LiveKit URL must use ws:// or wss://');
+    }
+
+    liveKitUrl = `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/$/, '')}`;
+    localStorage.setItem(LIVEKIT_URL_STORAGE_KEY, liveKitUrl);
+    return liveKitUrl;
+}
+
+/**
+ * Updates LiveKit token endpoint URL and persists it in local storage.
+ *
+ * @param {string} raw
+ * @returns {string}
+ */
+export function setLiveKitTokenUrl(raw) {
+    const normalized = String(raw || '').trim();
+    if (!normalized) {
+        throw new Error('LiveKit token URL is required');
+    }
+
+    const parsed = new URL(normalized, getApiBaseUrl());
+    if (!/^https?:$/i.test(parsed.protocol)) {
+        throw new Error('LiveKit token URL must use http:// or https://');
+    }
+
+    liveKitTokenUrl = parsed.toString().replace(/\/$/, '');
+    localStorage.setItem(LIVEKIT_TOKEN_URL_STORAGE_KEY, liveKitTokenUrl);
+    return liveKitTokenUrl;
+}
+
+/**
  * Updates server URL state and persists it in local storage.
  *
  * @param {string} raw - Raw URL from input.
@@ -96,4 +164,22 @@ function initServerBaseUrl() {
     }
 }
 
+function initLiveKitConfig() {
+    const storedLiveKitUrl = localStorage.getItem(LIVEKIT_URL_STORAGE_KEY);
+    const storedLiveKitTokenUrl = localStorage.getItem(LIVEKIT_TOKEN_URL_STORAGE_KEY);
+
+    try {
+        setLiveKitUrl(storedLiveKitUrl || DEFAULT_LIVEKIT_URL);
+    } catch (_) {
+        setLiveKitUrl(DEFAULT_LIVEKIT_URL);
+    }
+
+    try {
+        setLiveKitTokenUrl(storedLiveKitTokenUrl || DEFAULT_LIVEKIT_TOKEN_URL);
+    } catch (_) {
+        setLiveKitTokenUrl(DEFAULT_LIVEKIT_TOKEN_URL);
+    }
+}
+
 initServerBaseUrl();
+initLiveKitConfig();

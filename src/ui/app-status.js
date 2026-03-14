@@ -1,5 +1,4 @@
 import {app, peerStatus, peerStatusText, peerStatusIndicator, wsStatusText, wsStatusIndicator} from './dom-elements.js';
-let currentCallTransport = 'webrtc';
 /**
  * Logs diagnostic messages to the browser console.
  *
@@ -18,22 +17,20 @@ export function logger(logMessage) {
 /**
  * Captures current microphone runtime state for diagnostics.
  *
- * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, hasSender: boolean, streamTracks: number, peerState: string|null}}
+ * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, hasSender: boolean, streamTracks: number}}
  */
 function getMicStateSnapshot() {
     const runtimeState = window.AppRuntime?.state;
     const track = runtimeState?.media?.micTrack || null;
     const sender = runtimeState?.media?.micSender || null;
     const stream = runtimeState?.media?.micStream || null;
-    const peer = runtimeState?.webrtc?.pc || null;
 
     return {
         hasTrack: Boolean(track),
         readyState: track ? track.readyState : null,
         enabled: Boolean(track && track.enabled),
         hasSender: Boolean(sender),
-        streamTracks: stream ? stream.getTracks().length : 0,
-        peerState: peer ? peer.connectionState : null
+        streamTracks: stream ? stream.getTracks().length : 0
     };
 }
 
@@ -54,33 +51,12 @@ export function logMicrophoneState(functionName, details = {}) {
 }
 
 /**
- * Updates peer connection badge and label in the UI.
+ * Updates LiveKit badge and label in the UI.
  *
- * @param {RTCPeerConnectionState|string|undefined} state - Current connection state.
+ * @param {string|undefined} state - Current LiveKit room connection state.
  * @returns {void}
  */
-export function updatePeerConnectionStatus(state) {
-    currentCallTransport = 'webrtc';
-    if (!peerStatus || !peerStatusText || !peerStatusIndicator) {
-        return;
-    }
-
-    const normalizedState = state || 'disconnected';
-    const isConnected = normalizedState === 'connected';
-    const statusLabels = {
-        new: 'Ожидание подключения',
-        connecting: 'Подключение...',
-        connected: 'Подключено',
-        disconnected: 'Не подключено',
-        failed: 'Ошибка подключения',
-        closed: 'Соединение закрыто'
-    };
-    peerStatusIndicator.classList.toggle('connected', isConnected);
-    peerStatusText.textContent = `WebRTC: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
-}
-
 export function updateLiveKitStatus(state) {
-    currentCallTransport = 'livekit';
     if (!peerStatus || !peerStatusText || !peerStatusIndicator) {
         return;
     }
@@ -127,20 +103,14 @@ export function updateWebSocketStatus(state) {
 
 window.logger = logger;
 window.logMicrophoneState = logMicrophoneState;
-window.updatePeerConnectionStatus = updatePeerConnectionStatus;
 window.updateLiveKitStatus = updateLiveKitStatus;
 window.updateWebSocketStatus = updateWebSocketStatus;
 
 const runtime = window.AppRuntime;
 if (runtime && typeof runtime.on === 'function') {
-    runtime.on('status:peer', updatePeerConnectionStatus);
     runtime.on('status:livekit', updateLiveKitStatus);
     runtime.on('status:ws', updateWebSocketStatus);
 }
 
-if (currentCallTransport === 'livekit') {
-    updateLiveKitStatus('disconnected');
-} else {
-    updatePeerConnectionStatus('disconnected');
-}
+updateLiveKitStatus('disconnected');
 updateWebSocketStatus('disconnected');

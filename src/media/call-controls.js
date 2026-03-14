@@ -47,7 +47,7 @@ function callLiveKitApi(methodName, ...args) {
     return method(...args);
 }
 
-function callWebRtcApi(methodName, ...args) {
+function callCallSessionApi(methodName, ...args) {
     if (typeof window === 'undefined') {
         return undefined;
     }
@@ -927,7 +927,7 @@ callButton.addEventListener('click', async () => {
             if (callee) {
                 sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
             }
-            callWebRtcApi('resetCallSession', 'ended-by-user');
+            callCallSessionApi('resetCallSession', 'ended-by-user');
         }
         updateCallActionButtonState();
         return;
@@ -1004,7 +1004,7 @@ if (endCall) {
             if (callee) {
                 sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
             }
-            callWebRtcApi('resetCallSession', 'ended-by-user');
+            callCallSessionApi('resetCallSession', 'ended-by-user');
         }
         updateCallActionButtonState();
     });

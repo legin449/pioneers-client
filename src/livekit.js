@@ -1,10 +1,9 @@
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { apiKey, Callee } from './auth-state.js';
+import { getLiveKitTokenUrl, getLiveKitUrl } from './config/server-config.js';
 import { videoManager } from './core/video-manager-runtime.js';
 import { buttons, callButton2, setVideoPanelVisible } from './ui/dom-elements.js';
 
-const LIVEKIT_URL = 'wss://livekit.zloilegin.ru';
-const LIVEKIT_TOKEN_PATH = 'http://192.168.77.54:8080/api/v1/GetToken';
 const LOCAL_SCREEN_SHARE_STREAM_ID = 'displayVideo';
 export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-updated';
 
@@ -496,12 +495,20 @@ export function getActiveLiveKitRoom() {
     return activeRoom;
 }
 
+export function getLiveKitConnectionConfig() {
+    return {
+        url: getLiveKitUrl(),
+        tokenUrl: getLiveKitTokenUrl()
+    };
+}
+
 export async function GetLiveKitToken() {
     const username = getCurrentUsername();
+    const { tokenUrl } = getLiveKitConnectionConfig();
     let token = '';
 
     try {
-        const response = await fetch(LIVEKIT_TOKEN_PATH, {
+        const response = await fetch(tokenUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -541,7 +548,8 @@ export async function connectLiveKitRoom() {
 
     const room = new Room();
     bindRoomEvents(room);
-    await room.connect(LIVEKIT_URL, token);
+    const { url } = getLiveKitConnectionConfig();
+    await room.connect(url, token);
 
     activeRoom = room;
     updateRoomSnapshot(room, 'connected');

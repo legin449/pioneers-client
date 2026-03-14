@@ -11,7 +11,7 @@ const incomingState = {
     ringContext: null,
     ringLoopTimeoutId: null,
     ringActive: false,
-    offerTimeoutId: null,
+    responseTimeoutId: null,
     pendingCall: null
 };
 
@@ -41,12 +41,12 @@ function callLiveKitApi(methodName, ...args) {
 }
 
 function clearIncomingOfferTimeout() {
-    if (!incomingState.offerTimeoutId) {
+    if (!incomingState.responseTimeoutId) {
         return;
     }
 
-    clearTimeout(incomingState.offerTimeoutId);
-    incomingState.offerTimeoutId = null;
+    clearTimeout(incomingState.responseTimeoutId);
+    incomingState.responseTimeoutId = null;
 }
 
 function playIncomingRingBurst() {
@@ -168,8 +168,8 @@ export function showIncomingCall(callerName) {
 
     clearIncomingOfferTimeout();
     const scheduledCall = incomingState.pendingCall;
-    incomingState.offerTimeoutId = setTimeout(() => {
-        incomingState.offerTimeoutId = null;
+    incomingState.responseTimeoutId = setTimeout(() => {
+        incomingState.responseTimeoutId = null;
         if (incomingState.pendingCall === scheduledCall) {
             rejectIncomingCall();
         }

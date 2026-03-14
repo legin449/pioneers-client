@@ -15,9 +15,12 @@
 
 - проект стабильно собирается на webpack;
 - `Room` централизован в `src/livekit.js`;
+- LiveKit URL и token endpoint вынесены из transport-layer хардкодов в config;
 - incoming/outgoing flow использует app-level `call/reject/call_ended`, а legacy `offer/answer/candidate` больше не участвуют в основном сценарии;
 - локальные `microphone/camera/screen share` уже публикуются через LiveKit;
 - обычные local media path больше не используют `pc.addTrack/removeTrack`;
+- из runtime-кода удалены `pendingOffer`, `turn_config`, `status:peer` и неиспользуемый `screen-share-utils`;
+- legacy `webrtc.js` удален, общий cleanup вынесен в `core/call-session-runtime.js`;
 - основные circular dependencies после миграции на webpack устранены.
 
 ## Фаза 0. Стабилизация текущей ветки
@@ -258,6 +261,6 @@
 - [x] Камера работает через LiveKit
 - [x] Микрофон работает через LiveKit
 - [x] Screen share работает через LiveKit
-- [ ] Завершение звонка делает единый cleanup
+- [x] Завершение звонка делает единый cleanup
 - [x] `websocket.js` не обрабатывает SDP/ICE
-- [ ] `webrtc.js` удален или больше не участвует в звонке
+- [x] `webrtc.js` удален или больше не участвует в звонке

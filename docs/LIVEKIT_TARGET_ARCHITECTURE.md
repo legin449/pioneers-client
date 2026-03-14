@@ -151,20 +151,16 @@ Sender-ы `pc.addTrack()` и прямые зависимости от `RTCPeerCo
 - `src/media/local-tracks.js` -> фабрика/кеш local tracks
 - `src/media/avatar.js` -> fallback UI для LiveKit track presence
 
-### Постепенно вывести из эксплуатации
+### Уже выведено из эксплуатации
 
 - `src/webrtc.js`
 - `handleIncomingOffer/getOffer/getAnswer/createOffer`
-- обработку `offer/answer/candidate/turn_secret`
+- обработка `offer/answer/candidate/turn_secret` в основном user flow
 
-## Граница удаления legacy
+## Следующая граница
 
-`src/webrtc.js` можно удалять только когда одновременно выполнены условия:
+После удаления `src/webrtc.js` остается финальный cleanup:
 
-1. Incoming и outgoing звонки работают без SDP/ICE.
-2. Камера и микрофон публикуются только через LiveKit.
-3. Screen share работает через LiveKit.
-4. Завершение звонка и reconnect не зависят от `pc`.
-5. UI-статусы больше не читают `pc.connectionState`.
-
-До этого момента допустим адаптерный слой, но не смешивание двух каноничных состояний в одном и том же user flow.
+1. убрать из `src/websocket.js` даже ignored-ветки `offer/answer/candidate/turn_secret`;
+2. убрать последние legacy-упоминания из audit/docs;
+3. добить naming до полностью LiveKit-first слоя без `legacy`/`peer` semantics там, где они уже не нужны.

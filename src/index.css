@@ -506,7 +506,7 @@ body.app-video-only .video-panel-container {
 }
 
 body.app-video-only .video-panel {
-  padding: 0;
+  padding: 10px;
 }
 
 .video-panel-container {

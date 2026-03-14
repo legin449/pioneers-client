@@ -13,6 +13,29 @@ function getCurrentCaller() {
     return window.AppRuntime?.state?.call?.caller || window.Caller || null;
 }
 
+function getCurrentUsernames() {
+    const runtimeAuth = window.AppRuntime?.state?.auth?.authState || null;
+    const candidates = [
+        getCurrentCaller(),
+        runtimeAuth?.username,
+        runtimeAuth?.client
+    ];
+
+    return new Set(
+        candidates
+            .map((value) => (typeof value === 'string' ? value.trim().toLowerCase() : ''))
+            .filter(Boolean)
+    );
+}
+
+function isCurrentUser(username) {
+    if (typeof username !== 'string') {
+        return false;
+    }
+
+    return getCurrentUsernames().has(username.trim().toLowerCase());
+}
+
 function getCurrentCallee() {
     return window.AppRuntime?.state?.call?.callee || window.Callee || null;
 }
@@ -230,7 +253,7 @@ function normalizeUsers(data) {
 
             return { username: '', online: false };
         })
-        .filter((user) => user.username && user.username !== getCurrentCaller());
+        .filter((user) => user.username && !isCurrentUser(user.username));
 }
 
 /**
@@ -251,6 +274,7 @@ function renderUsersList() {
     userList.innerHTML = '';
     const query = (userSearchInput?.value || '').trim().toLowerCase();
     const filtered = onlineUsersCache
+        .filter((user) => !isCurrentUser(user.username))
         .filter((user) => user.username.toLowerCase().includes(query))
         .sort((a, b) => {
             if (a.online !== b.online) {

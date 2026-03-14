@@ -1,4 +1,4 @@
-import {Caller} from './auth-state.js';
+import {Caller} from '../auth/auth-state.js';
 const chatTitle = document.getElementById('chat-title');
 const chatStatus = document.getElementById('chat-status');
 const chatMessages = document.getElementById('chat-messages');

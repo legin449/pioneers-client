@@ -1,8 +1,8 @@
-import {wsReconnectButton} from './ui/dom-elements.js';
-import {Caller, apiKey} from './auth-state.js';
-import {handleIncomingCall, initIncomingCallUI} from './incoming.js';
-import {getWsUrl} from './config/server-config.js';
-import { logger, updateWebSocketStatus } from './ui/app-status.js';
+import {wsReconnectButton} from '../../ui/dom-elements.js';
+import {Caller, apiKey} from '../auth/auth-state.js';
+import {handleIncomingCall, initIncomingCallUI} from '../call/incoming.js';
+import {getWsUrl} from '../../config/server-config.js';
+import { logger, updateWebSocketStatus } from '../../ui/app-status.js';
 
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;

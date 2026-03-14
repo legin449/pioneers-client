@@ -1,6 +1,6 @@
 import { buttons, callButton2, setVideoPanelVisible } from '../ui/dom-elements.js';
 import { logger } from '../ui/app-status.js';
-import { stopIncomingCallMelody } from '../incoming.js';
+import { stopIncomingCallMelody } from '../features/call/incoming.js';
 import { stopOutgoingCallMelody } from '../ui/audio-notifications.js';
 import { resetRemoteAvatarState, syncLocalAvatarTile } from '../media/avatar.js';
 import { cleanupLocalMedia } from '../media/local-tracks.js';

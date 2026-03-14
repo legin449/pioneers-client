@@ -1,8 +1,8 @@
-import {getApiUrl} from './config/server-config.js';
-import { setCallee as setAuthCallee } from './auth-state.js';
-import {callButton, userList} from './ui/dom-elements.js';
-import { logger } from './ui/app-status.js';
-import { updateCallActionButtonState } from './media/call-controls.js';
+import {getApiUrl} from '../../config/server-config.js';
+import { setCallee as setAuthCallee } from '../auth/auth-state.js';
+import {callButton, userList} from '../../ui/dom-elements.js';
+import { logger } from '../../ui/app-status.js';
+import { updateCallActionButtonState } from '../../media/call-controls.js';
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
 let userInviteMenu = null;

@@ -1,4 +1,4 @@
-import { VideoStreamManager } from '../videoManager.js';
+import { VideoStreamManager } from '../features/call/videoManager.js';
 
 export const videoManager = new VideoStreamManager('video-container');
 

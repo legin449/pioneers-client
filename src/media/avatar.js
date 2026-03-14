@@ -1,4 +1,4 @@
-import {Caller, Callee} from '../auth-state.js';
+import {Caller, Callee} from '../features/auth/auth-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 

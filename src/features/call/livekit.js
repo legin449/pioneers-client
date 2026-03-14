@@ -1,10 +1,10 @@
 import { Room, RoomEvent, Track } from 'livekit-client';
-import { apiKey, Callee } from './auth-state.js';
-import { getLiveKitTokenUrl, getLiveKitUrl } from './config/server-config.js';
-import { videoManager } from './core/video-manager-runtime.js';
-import { buttons, callButton2, setVideoPanelVisible } from './ui/dom-elements.js';
-import { logger } from './ui/app-status.js';
-import { bindRemoteAvatarSync, clearRemoteAvatarParticipant, setRemoteAvatarParticipant } from './media/avatar.js';
+import { apiKey, Callee } from '../auth/auth-state.js';
+import { getLiveKitTokenUrl, getLiveKitUrl } from '../../config/server-config.js';
+import { videoManager } from '../../core/video-manager-runtime.js';
+import { buttons, callButton2, setVideoPanelVisible } from '../../ui/dom-elements.js';
+import { logger } from '../../ui/app-status.js';
+import { bindRemoteAvatarSync, clearRemoteAvatarParticipant, setRemoteAvatarParticipant } from '../../media/avatar.js';
 
 const LOCAL_SCREEN_SHARE_STREAM_ID = 'displayVideo';
 export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-updated';

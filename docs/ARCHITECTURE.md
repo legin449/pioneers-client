@@ -1,30 +1,34 @@
 # Архитектура проекта
 
-Актуализировано: 2026-03-14.
+Актуализировано: 2026-03-15.
 
 ## 1. Контекст
 
-Приложение состоит из двух основных слоев:
-
-- Main process (`src/main.js`) — lifecycle Electron-окон, media permissions, IPC, screen-capture grant, native audio-router bridge.
-- Renderer process (`src/renderer.js` + `src/**/*.js`) — UI, auth/session, WebSocket signaling, LiveKit, media-controls.
-
-Текущая ветка больше не использует `RTCPeerConnection` как центр звонка. Каноничная схема такая:
+Текущая версия клиента уже живет в модели `LiveKit-first`:
 
 - WebSocket отвечает за presence и signaling высокого уровня.
 - LiveKit отвечает за media transport.
-- Общий cleanup звонка вынесен в `src/core/call-session-runtime.js`.
+- Общий cleanup звонка централизован в `src/core/call-session-runtime.js`.
+- `RTCPeerConnection` больше не является центром call lifecycle.
+
+Приложение делится на три слоя:
+
+- Main process — окно, permissions, IPC, native integrations.
+- Preload bridge — узкая и безопасная граница между renderer и Electron API.
+- Renderer — UI, auth, signaling, LiveKit, media, chat.
 
 ## 2. Main Process
 
 Файл: `src/main.js`
 
-Основные задачи:
+Зона ответственности:
 
-- Создание главного и дополнительного `BrowserWindow`.
-- Подключение preload через `MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY`.
-- Настройка `desktopCapturer` через `setDisplayMediaRequestHandler`.
-- Автовыдача разрешений на камеру/микрофон.
+- создание главного и дополнительного `BrowserWindow`;
+- подключение preload через `MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY`;
+- выдача `desktopCapturer` grant для screen share;
+- auto-allow camera/microphone permissions;
+- чтение и запись `userData/auth-session.json`;
+- загрузка native модуля `build/modules/audio_router_rs.node`;
 - IPC `invoke`-каналы:
   - `get-app-version`
   - `get-app-author`
@@ -34,38 +38,43 @@
   - `auth-session:clear`
   - `audio-router:start`
   - `audio-router:stop`
-- IPC `send`-каналы:
-  - `quit-app`
-  - `toggle-fullscreen`
-  - `second`
-- Поиск и загрузка native модуля `build/modules/audio_router_rs.node`.
+
+Исторические `ipcRenderer.send(...)` сценарии вроде `quit-app` или `toggle-fullscreen` в текущем коде не являются частью активного preload API и не считаются каноничными.
 
 ## 3. Preload Bridge
 
 Файл: `src/preload.js`
 
 - Экспортирует `window.appBridge.invoke(...)` через `contextBridge`.
-- Использует allowlist IPC-каналов.
-- Renderer не должен импортировать `electron` напрямую.
+- Работает только по allowlist каналов.
+- Renderer не импортирует `electron` напрямую.
 
-## 4. Renderer Modules
+Это обязательная прослойка для:
 
-### 4.1 Runtime и bootstrap
+- auth session persistence;
+- app version / author modal;
+- audio-router lifecycle.
 
-- `src/core/app-runtime.js` — централизованный runtime-store и event bus (`AppRuntime.on/emit`).
-- `src/core/call-session-runtime.js` — единый reset/cleanup звонка.
-- `src/ui/bootstrap.js` — инициализация модалок и runtime hooks.
-- `src/ui/runtime-errors.js` — глобальные `error/unhandledrejection` handlers.
+## 4. Renderer
+
+### 4.1 Bootstrap и runtime
+
+- `src/renderer.js` — точка входа webpack bundle.
+- `src/core/app-runtime.js` — каноничный store `window.AppRuntime.state` и event bus `AppRuntime.on/emit`.
+- `src/core/call-session-runtime.js` — единый reset звонка, очистка UI и локальных медиа.
+- `src/core/video-manager-runtime.js` — shared runtime для video manager.
+- `src/ui/bootstrap.js` — стартовая инициализация UI/runtime-хуков.
+- `src/ui/runtime-errors.js` — глобальные `error` и `unhandledrejection` handlers.
 
 ### 4.2 UI слой
 
-- `src/ui/dom-elements.js` — централизованный доступ к DOM-элементам.
-- `src/ui/app-status.js` — статус WebSocket/LiveKit и runtime-логи.
-- `src/ui/video-panel-resize.js` — resize видеопанели и chat layout.
+- `src/ui/dom-elements.js` — DOM refs и простые UI helpers.
+- `src/ui/app-status.js` — статус WebSocket/LiveKit и runtime-логирование.
+- `src/ui/video-panel-resize.js` — resize логика для video/chat layout.
 - `src/ui/app-version-modal.js` — модалка версии через preload IPC.
-- `src/ui/audio-notifications.js` — служебные сигналы/мелодии.
+- `src/ui/audio-notifications.js` — входящие/исходящие мелодии и служебный звук.
 
-### 4.3 Конфигурация
+### 4.3 Конфиг
 
 Файл: `src/config/server-config.js`
 
@@ -74,34 +83,49 @@
 - API base URL;
 - WebSocket URL;
 - LiveKit websocket URL;
-- LiveKit token endpoint.
+- LiveKit token endpoint;
+- `localStorage` persistence для этих URL.
 
-## 5. Auth/session
+## 5. Auth и session
 
-### `src/session-storage.js`
+### `src/features/auth/auth-state.js`
 
-- сохраняет auth session в `localStorage`;
-- при наличии preload bridge пишет и читает резервную копию через IPC-файл в `userData`.
+Содержит совместимые shared bindings:
 
-### `src/login.js`
+- `Caller`
+- `Callee`
+- `apiKey`
 
-- логин;
-- refresh токена;
+### `src/features/auth/session-storage.js`
+
+- хранит сессию в `pioneers_auth_session_v2`;
+- умеет читать legacy keys;
+- при наличии preload bridge использует IPC-backed файл как источник истины;
+- при поврежденной сессии очищает и IPC, и `localStorage`.
+
+### `src/features/auth/login.js`
+
+- логин через `POST /api/v1/login`;
+- refresh токена по сохраненным credentials;
 - `authFetch(...)` с retry после `401`;
 - startup restore сессии;
-- logout и cleanup runtime.
+- logout и cleanup call/runtime состояния;
+- запуск `connectWS()` после успешной авторизации.
 
-## 6. Signaling слой
+## 6. Presence и signaling
 
-Файл: `src/websocket.js`
+Файл: `src/features/presence/websocket.js`
 
 Зона ответственности:
 
-- открытие `WebSocket` по URL из `getWsUrl()`;
-- регистрация пользователя через `connect`;
-- heartbeat (`ping/pong`);
-- reconnect/backoff/manual fallback;
-- обработка app-level событий:
+- открытие `WebSocket` по `getWsUrl()`;
+- регистрация текущего пользователя через `connect`;
+- heartbeat `ping/pong`;
+- stale-connection detection;
+- exponential backoff reconnect;
+- manual reconnect button после timeout;
+- soft recovery при auth-related close;
+- обработка app-level сообщений:
   - `call`
   - `reject`
   - `call_ended`
@@ -111,70 +135,79 @@ Deprecated типы `offer`, `answer`, `candidate`, `turn_secret` все еще 
 
 ## 7. LiveKit слой
 
-Файл: `src/livekit.js`
+Файл: `src/features/call/livekit.js`
 
-Каноничная точка управления звонком:
+Это каноничная точка управления звонком. Модуль отвечает за:
 
-- `GetLiveKitToken(...)`
-- `connectLiveKitRoom(...)`
-- `startOutgoingLiveKitCall(...)`
-- `acceptIncomingLiveKitCall(...)`
-- `inviteUserToActiveLiveKitRoom(...)`
-- `leaveLiveKitCall(...)`
-- screen share publish/unpublish
-- синхронизация remote tracks в UI
+- получение LiveKit token;
+- формирование `roomName` и call metadata;
+- `startOutgoingLiveKitCall(...)`;
+- `acceptIncomingLiveKitCall(...)`;
+- `inviteUserToActiveLiveKitRoom(...)`;
+- `leaveLiveKitCall(...)`;
+- синхронизацию `AppRuntime.state.livekit`;
+- обработку `RoomEvent.*`;
+- публикацию локальных audio/video tracks;
+- публикацию и cleanup screen share;
+- подписку на удаленные треки и синхронизацию их с video manager и avatar fallback.
 
-Состояние active room отражается в `AppRuntime.state.livekit`.
+`AppRuntime.state.call.activeCall` уже определяется через состояние LiveKit room и call-session runtime, а не через peer connection.
 
 ## 8. Media слой
 
-- `src/media/local-tracks.js` — mic/camera lifecycle, device switching, sync в LiveKit.
-- `src/media/call-controls.js` — call UI actions, screen share, quick mute, audio-router integration.
-- `src/media/button-state.js` — состояние кнопок и screen share presets.
-- `src/media/avatar.js` — local/remote avatar fallback.
-- `src/media/screen-share-runtime.js` — runtime для audio mute state и временного audio stream.
+- `src/media/local-tracks.js` — микрофон, камера, device switching, LiveKit sync.
+- `src/media/call-controls.js` — UI-экшены звонка, screen share, quick mute, audio-router integration.
+- `src/media/button-state.js` — состояние кнопок, профили и пресеты screen share.
+- `src/media/avatar.js` — local/remote avatar fallback и local tile sync.
+- `src/media/screen-share-runtime.js` — runtime для screen share audio state и временного stream.
 
-## 9. Основные сценарии
+В `AppRuntime.state.media` по историческим причинам еще сохранены поля вроде `displaySender`, `cameraSender`, `micSender`, хотя основной transport уже LiveKit.
 
-### 9.1 Авторизация
+## 9. Дополнительные feature-модули
+
+- `src/features/presence/usersPanel.js` — online users, выбор callee, room invite.
+- `src/features/call/incoming.js` — incoming banner, ringtone, accept/reject timeout.
+- `src/features/chat/chat.js` — локальный demo-чат без backend sync.
+
+## 10. Основные сценарии
+
+### 10.1 Авторизация
 
 1. Пользователь вводит login/password/server URL.
 2. `login.js` вызывает `POST /api/v1/login`.
-3. При успехе токен сохраняется в runtime и в auth-session storage.
-4. Запускается `connectWS()`.
+3. Токен и credentials сохраняются в runtime и session storage.
+4. После логина поднимается `connectWS()`.
 
-### 9.2 Исходящий звонок
+### 10.2 Исходящий звонок
 
-1. Пользователь выбирает `callee`.
-2. `call-controls.js` подготавливает локальные медиа.
-3. `livekit.js` получает token и подключает пользователя к room.
-4. Через WebSocket отправляется `call` с metadata и `roomName`.
+1. Пользователь выбирает `callee` в users panel.
+2. `call-controls.js` подготавливает локальные медиа и UI.
+3. `livekit.js` получает token, подключает пользователя к room и обновляет runtime.
+4. Через WebSocket уходит `call` с metadata и `roomName`.
 
-### 9.3 Входящий звонок
+### 10.3 Входящий звонок
 
 1. В `websocket.js` приходит `call`.
-2. `incoming.js` показывает incoming banner.
+2. `incoming.js` показывает баннер и запускает ringtone.
 3. При accept вызывается `acceptIncomingLiveKitCall(...)`.
-4. После подключения room UI переводится в in-call state.
+4. После подключения room интерфейс переходит в in-call режим.
 
-### 9.4 Завершение звонка
+### 10.4 Завершение звонка
 
-1. Пользователь нажимает end call или приходит `call_ended`.
-2. `leaveLiveKitCall(...)` отключает room.
-3. `resetCallSession(...)` очищает UI и локальные медиа.
+1. При локальном завершении или `call_ended` вызывается `leaveLiveKitCall(...)`.
+2. `livekit.js` отключает room и снимает публикации.
+3. `resetCallSession(...)` очищает UI, локальные медиа и avatar/video state.
 
-### 9.5 Screen share
+### 10.5 Screen share
 
 1. Renderer запрашивает display stream.
-2. При доступности запускается native audio-router bridge.
-3. Виртуальный audio input подмешивается в screen share stream.
-4. Публикация и остановка происходят через LiveKit.
+2. На Linux при необходимости поднимается native audio-router bridge.
+3. Виртуальный audio input может быть добавлен к screen share stream.
+4. Публикация и остановка идут через LiveKit.
 
-## 10. Runtime state
+## 11. Runtime state
 
-Каноничное состояние — `window.AppRuntime.state`.
-
-Ключевые домены:
+Каноничное состояние хранится в `window.AppRuntime.state` и разделено на домены:
 
 - `auth`
 - `call`
@@ -183,10 +216,12 @@ Deprecated типы `offer`, `answer`, `candidate`, `turn_secret` все еще 
 - `ws`
 - `ui`
 
-Старые глобалы сохранены как alias поверх runtime-state, чтобы не ломать оставшиеся legacy-участки UI.
+Старые глобалы все еще доступны как alias, чтобы не ломать оставшиеся legacy-участки UI.
 
-## 11. Актуальные риски
+## 12. Актуальные риски
 
-- Packaging parity с оригиналом еще не полностью восстановлена: текущий стек использует Electron Forge, а не прежний `electron-builder`.
-- LiveKit token endpoint по умолчанию остается environment-specific и требует явной конфигурации.
-- WebSocket signaling еще не очищен полностью от deprecated message types.
+- Signaling-протокол не версионирован.
+- LiveKit token endpoint по умолчанию environment-specific и должен быть явно настроен под окружение.
+- Deprecated message types в WebSocket еще не удалены физически.
+- Packaging parity с историческим `electron-builder` стеком остается неполной.
+- Автотесты для runtime/media сценариев пока не настроены.

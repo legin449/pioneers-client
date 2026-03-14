@@ -1,157 +1,137 @@
 # Аудит миграции на LiveKit
 
-Актуализировано: 2026-03-14.
+Актуализировано: 2026-03-15.
 
 ## Контекст
 
-Базой для сравнения взяты:
+Сверка велась между:
 
-- текущий проект: `/home/oleg/pioneers-client`
-- оригинал: `/home/oleg/test/pioneers-client`
+- текущим проектом: `/home/oleg/pioneers-client`
+- оригиналом: `/home/oleg/test/pioneers-client`
 
-Сейчас проект уже не является гибридом в прежнем смысле. Основной call flow переведен на схему:
+Вывод по состоянию ветки: миграция уже завершила главный технический переход. Проект больше не является гибридом между старым WebRTC-путем и новым transport-слоем. Каноничная схема сейчас такая:
 
-- WebSocket отвечает за presence и app-level signaling;
-- LiveKit отвечает за media transport;
-- legacy `webrtc.js` удален;
-- общий call cleanup вынесен в `src/core/call-session-runtime.js`.
+- WebSocket — presence и signaling высокого уровня;
+- LiveKit — media transport;
+- `webrtc.js` удален;
+- общий cleanup звонка живет в `src/core/call-session-runtime.js`.
 
-## Что уже сделано
+## Что точно закрыто
 
-### 1. Сборка и модульный граф стабилизированы
+### 1. Звонок больше не держится на `RTCPeerConnection`
 
-- проект работает на `Electron Forge + webpack`;
-- устранены runtime ошибки после перехода на webpack;
-- circular dependencies в `src/renderer.js` больше не фиксируются.
-
-### 2. LiveKit стал каноничным transport-слоем
-
-- `src/livekit.js` хранит active `Room` и состояние подключения;
-- `AppRuntime.state.livekit` является основным runtime-доменом звонка;
+- исходящий и входящий flow завязаны на `src/features/call/livekit.js`;
+- `AppRuntime.state.livekit` стал каноничным runtime-доменом звонка;
 - локальные `microphone`, `camera` и `screen share` публикуются через LiveKit;
-- room events используются для remote tracks и локального screen share preview.
+- remote tracks синхронизируются через `RoomEvent.*`.
 
-### 3. Signaling переведен на app-level события
+### 2. Signaling упрощен до app-level событий
 
-В `src/websocket.js` основной сценарий использует:
+Основной flow в `src/features/presence/websocket.js` использует:
 
 - `call`
 - `reject`
 - `call_ended`
 - `update`
 
-Сигнал `media_state` больше не нужен: наличие камеры и screen share определяется по фактическим LiveKit tracks и tile streams.
+`offer`, `answer`, `candidate`, `turn_secret` больше не участвуют в основном пользовательском сценарии.
 
-Legacy события `offer`, `answer`, `candidate`, `turn_secret` больше не участвуют в основном пользовательском сценарии.
+### 3. Общий call lifecycle централизован
 
-### 4. Общий call lifecycle вынесен в отдельный runtime-модуль
+- `src/core/call-session-runtime.js` выполняет единый reset;
+- logout, remote end, reject и local hangup больше не держат собственные разрозненные cleanup-ветки;
+- UI и media reset вызываются согласованно.
 
-- `src/core/call-session-runtime.js` отвечает за единый cleanup;
-- завершение звонка больше не зависит от `RTCPeerConnection`;
-- `src/login.js`, `src/websocket.js` и UI-слой используют общий call-session API.
+### 4. Electron-side регрессии после перехода на Forge восстановлены
 
-### 5. Конфиг LiveKit вынесен из transport-layer хардкодов
+Ранее потерянные части уже возвращены:
 
-- LiveKit URL и token endpoint теперь берутся из `src/config/server-config.js`;
-- текущий runtime может хранить эти значения отдельно от базового API/WebSocket URL.
+- preload IPC bridge;
+- `auth-session:*` handlers;
+- `get-app-version` и `get-app-author`;
+- `audio-router:start/stop`;
+- native resource `build/modules/audio_router_rs.node`;
+- упаковка `.node` ресурса через `forge.config.js`.
 
-## Что еще требует внимания
+### 5. Конфиг LiveKit вынесен из жестких хардкодов transport-слоя
 
-### 0. Восстановить потерянный Electron-side функционал после перехода на Forge
+- LiveKit websocket URL хранится отдельно от API base URL;
+- LiveKit token endpoint настраивается отдельно;
+- эти значения переживают перезапуск через `localStorage`.
 
-Во время сверки с оригиналом были найдены реальные регрессии вне LiveKit-слоя:
+## Что еще остается открытым
 
-- пропавший preload IPC bridge;
-- пропавшие `auth-session:*` handlers;
-- пропавшие `get-app-version/get-app-author`;
-- пропавшие `audio-router:start/stop`;
-- отсутствие `build/modules/audio_router_rs.node` в текущем дереве проекта.
+### 1. Нужно формализовать backend contract для token endpoint
 
-На 2026-03-14 это уже исправлено в текущей ветке:
+Клиент уже отправляет `roomName` и строит signaling вокруг него. Для стабильного incoming/outgoing flow backend должен:
 
-- `src/main.js` снова обслуживает нужные IPC каналы;
-- `src/preload.js` снова публикует `window.appBridge.invoke(...)`;
-- `src/session-storage.js` снова использует IPC-backed persistence;
-- `build/modules/audio_router_rs.node` и сопутствующие build resources возвращены;
-- `forge.config.js` обновлен для упаковки native `.node` ресурсов.
+- либо уважать переданный `roomName`,
+- либо возвращать каноничное `roomName` вместе с token.
 
-### 1. Проверить backend contract для LiveKit token endpoint
+Это самый важный внешний контракт во всей миграции.
 
-Клиент теперь отправляет `roomName` при запросе токена и использует его же в payload `call`.
+### 2. Нужно окончательно зафиксировать payload `call`
 
-Открытый вопрос:
-
-- backend должен либо уважать переданный `roomName`, либо возвращать согласованный `roomName` вместе с token.
-
-Это сейчас самый важный внешний контракт для корректного incoming/outgoing flow.
-
-### 2. Довести signaling payload до окончательной формы
-
-Сейчас в `call` уже передаются:
+Сейчас в нем уже используются:
 
 - `provider`
 - `callId`
 - `createdAt`
 - `roomName`
 
-Следующий логичный шаг:
+Для room invite дополнительно идут:
 
-- закрепить этот контракт и при необходимости синхронизировать его с backend/documentation.
+- `invitation`
+- `fromRoom`
+- `caller`
+- `callee`
 
-### 3. Довести QA и telemetry для room/track contract
+Следующий шаг не технический, а контрактный: закрепить это с backend и документацией.
 
-В `src/livekit.js` уже добавлены диагностические логи по:
+### 3. Нужен ручной QA реальных сценариев
 
-- запросу token и итоговому `roomName`;
-- подключению к комнате;
-- подписке и отписке от remote tracks;
-- локальной публикации screen share.
-
-Это должно помочь быстро понять, подключаются ли оба клиента в одну room и действительно ли приходят remote track subscriptions.
-
-### 4. Обновить документацию под текущее состояние
-
-`docs/LIVEKIT_TARGET_ARCHITECTURE.md` и `docs/LIVEKIT_MIGRATION_PLAN.md` уже частично обновлены, но audit раньше описывал старое гибридное состояние.
-
-После текущего этапа стоит считать актуальным следующее:
-
-- `RTCPeerConnection` больше не является частью основного call lifecycle;
-- `webrtc.js` больше не существует;
-- screen share и local media уже живут в LiveKit-first модели.
-
-## Остаточные риски
-
-### 1. Логика входящего звонка зависит от корректного `roomName`
-
-Если token backend проигнорирует `roomName`, у двух клиентов могут получиться разные комнаты даже при корректном WebSocket `call`.
-
-### 2. Нужен ручной QA ключевых сценариев
-
-Минимально важно проверить:
+Минимальный список для проверки:
 
 - исходящий звонок;
 - входящий звонок и accept;
 - reject;
 - local end / remote end;
-- свой preview screen share;
-- screen share stop;
+- reconnect WebSocket во время звонка;
+- camera on/off;
+- mute/unmute mic;
+- screen share start/stop;
 - screen share audio через native router на Linux;
-- version modal и startup restore auth-session после перезапуска приложения;
-- reconnect WebSocket во время звонка.
+- startup restore auth-session и version modal.
 
-### 3. Решить вопрос packaging parity с оригиналом
+### 4. Нужно дочистить legacy-хвосты
 
-С точки зрения desktop distribution часть функциональности пока не перенесена один в один:
+Остались не архитектурные, а санитарные хвосты:
 
-- в оригинале были `electron-builder` цели под `portable/dmg/pacman/AppImage`;
-- текущая ветка подтверждена на `electron-forge package`, но не повторяет весь набор исторических distributable targets.
+- удалить ignored-ветки deprecated signaling типов;
+- сократить alias/global compatibility слой там, где он уже не нужен;
+- обновить naming в нескольких местах, где остались исторические `sender` semantics.
 
-## Короткий вывод
+## Остаточные риски
 
-Миграция уже перешла из стадии "гибридного черновика" в стадию LiveKit-first реализации.
+### 1. Разъезд `roomName` между клиентом и token backend
 
-Главные незавершенные задачи теперь не в удалении legacy WebRTC, а в:
+Если backend проигнорирует `roomName`, два клиента могут подключиться в разные комнаты даже при корректном WebSocket `call`.
 
-- финализации signaling/token contract;
-- ручной проверке call flow;
-- полировке runtime/UI поведения в реальных звонках.
+### 2. Неполная parity по packaging targets
+
+Сейчас рабочая сборка ориентирована на Electron Forge. Исторические `electron-builder` distributable targets не перенесены в полном объеме.
+
+### 3. Отсутствие автотестов на runtime/media сценарии
+
+Это не блокирует работу приложения, но увеличивает риск тихих регрессий при следующих изменениях call flow.
+
+## Вывод
+
+Миграцию уже корректнее считать не "переходом с WebRTC", а этапом стабилизации уже готовой `LiveKit-first` архитектуры.
+
+Главные незакрытые задачи сейчас:
+
+- контракт `roomName` и token endpoint;
+- ручной QA ключевых сценариев;
+- cleanup deprecated signaling и compatibility-хвостов;
+- полировка packaging и test pipeline.

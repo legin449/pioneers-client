@@ -1,266 +1,104 @@
-# План миграции на LiveKit
+# План оставшихся работ по LiveKit
 
-Актуализировано: 2026-03-14.
+Актуализировано: 2026-03-15.
 
-## Принцип миграции
+## Текущий статус
 
-Миграция пойдет в два больших шага:
+Ключевая миграция уже завершена:
 
-1. Стабилизировать гибридную ветку, чтобы приложение снова собиралось и имело один каноничный сценарий звонка.
-2. Поэтапно убрать legacy WebRTC после переноса media lifecycle на LiveKit.
+- проект собирается на `Electron Forge + webpack`;
+- `Room` централизован в `src/features/call/livekit.js`;
+- incoming/outgoing flow использует app-level `call/reject/call_ended`;
+- `offer/answer/candidate` выведены из основного пользовательского сценария;
+- локальные `microphone`, `camera` и `screen share` публикуются через LiveKit;
+- `webrtc.js` удален;
+- общий cleanup вынесен в `src/core/call-session-runtime.js`.
 
-## Промежуточный статус
+Ниже не исторический план миграции, а текущий backlog до состояния "архитектура стабилизирована и дочищена".
 
-На 2026-03-14 уже сделано:
+## Приоритет 1. Зафиксировать внешний контракт
 
-- проект стабильно собирается на webpack;
-- `Room` централизован в `src/livekit.js`;
-- LiveKit URL и token endpoint вынесены из transport-layer хардкодов в config;
-- incoming/outgoing flow использует app-level `call/reject/call_ended`, а legacy `offer/answer/candidate` больше не участвуют в основном сценарии;
-- локальные `microphone/camera/screen share` уже публикуются через LiveKit;
-- обычные local media path больше не используют `pc.addTrack/removeTrack`;
-- из runtime-кода удалены `pendingOffer`, `turn_config`, `status:peer` и неиспользуемый `screen-share-utils`;
-- legacy `webrtc.js` удален, общий cleanup вынесен в `core/call-session-runtime.js`;
-- основные circular dependencies после миграции на webpack устранены.
+### Что сделать
 
-## Фаза 0. Стабилизация текущей ветки
+- Формализовать backend contract для LiveKit token endpoint.
+- Зафиксировать каноничный payload `call` и room invite.
+- Явно договориться, кто является источником истины для `roomName`:
+  - клиент;
+  - backend;
+  - backend с обязательным возвратом `roomName`.
 
-Цель: вернуть проект в рабочее состояние без расширения функциональности.
+### Критерий готовности
 
-### Задачи
+- входящий и исходящий flow не зависят от неявного поведения backend;
+- документация и backend используют один и тот же контракт.
 
-- Исправить `src/incoming.js`, чтобы сборка проходила.
-- Убрать конфликт между legacy incoming offer flow и новым `call` flow.
-- Определить, какой сценарий сейчас временно является каноничным:
-  - вариант A: только `call` + LiveKit room;
-  - вариант B: временно оставить `offer/answer`, но не смешивать это с LiveKit в одном accept path.
-- Убрать очевидные поломки:
-  - `scheduledOfferId` без объявления;
-  - несовпадение сигнатур `showIncomingCall(...)`;
-  - локальные `Room()` без сохранения общего состояния;
-  - `activeCall = false` сразу после исходящего `room.connect(...)`.
+## Приоритет 2. Закрыть ручной QA
 
-### Результат фазы
-
-- приложение бандлится;
-- входящий и исходящий сценарий не находятся в "двойной" логике;
-- есть минимально стабильная отправная точка для дальнейшей миграции.
-
-## Фаза 1. Ввести единый LiveKit service
-
-Цель: убрать создание `Room` в разных местах и сделать один каноничный lifecycle звонка.
-
-### Задачи
-
-- Переписать `src/livekit.js` в service-слой.
-- Добавить API уровня приложения:
-  - `startOutgoingCall(callee)`
-  - `acceptIncomingCall(callInfo)`
-  - `rejectIncomingCall(callInfo)`
-  - `leaveCall(reason)`
-  - `connectRoom(...)`
-  - `disconnectRoom(...)`
-- Хранить `room`, `roomName`, `connectionState` и participant state в одном месте.
-- Добавить домен `livekit` в `AppRuntime.state`.
-
-### Файлы
-
-- `src/livekit.js`
-- `src/core/app-runtime.js`
-- `src/auth-state.js` или отдельный `call-state` модуль при необходимости
-
-### Критерии готовности
-
-- `Room` создается только в одном модуле;
-- UI и другие модули получают room state централизованно;
-- завершение звонка не зависит от прямого доступа к локальной переменной `room`.
-
-## Фаза 2. Перенести signaling на модель "call metadata"
-
-Цель: сохранить WebSocket для координации, но убрать зависимость от SDP/ICE.
-
-### Задачи
-
-- Определить payload для `call`, например:
-  - `roomName`
-  - `caller`
-  - `callee`
-  - опционально `displayName`, `callId`, `createdAt`
-- Изменить входящий сценарий:
-  - `websocket.js` получает `call`;
-  - `incoming.js` показывает баннер по `callInfo`;
-  - accept/reject работают только с этим payload.
-- Оставить `reject` и `call_ended` как app-level события.
-- Постепенно перестать использовать:
-  - `offer`
-  - `answer`
-  - `candidate`
-  - `turn_secret`
-
-### Файлы
-
-- `src/websocket.js`
-- `src/incoming.js`
-- backend signaling contract
-
-### Критерии готовности
-
-- входящий звонок больше не зависит от `pendingOffer`;
-- accept path не вызывает `getOffer()` / `createAnswer()`;
-- `turn_config` больше не нужен для базового call flow.
-
-## Фаза 3. Перенести local audio/video lifecycle
-
-Цель: перевести микрофон и камеру на LiveKit publications.
-
-### Задачи
-
-- Отвязать `src/media/local-tracks.js` от `pc.addTrack/removeTrack`.
-- Сделать слой:
-  - `ensureLocalMicTrack()`
-  - `ensureLocalCameraTrack()`
-  - `publishLocalMic()`
-  - `publishLocalCamera()`
-  - `mute/unmute`
-  - `unpublish`
-- Адаптировать `src/media/call-controls.js` под LiveKit publication state.
-- Обновить `src/media/button-state.js`, чтобы оно читало состояние не из `pc`, а из room/publications.
-
-### Файлы
-
-- `src/media/local-tracks.js`
-- `src/media/call-controls.js`
-- `src/media/button-state.js`
-
-### Критерии готовности
-
-- камера и микрофон работают без `pc`;
-- кнопки состояния не читают `pc.connectionState`;
-- нет прямого `addTrack/removeTrack` для обычных медиа.
-
-## Фаза 4. Перенести remote tracks и video layout
-
-Цель: сделать LiveKit единственным источником удаленных медиа в UI.
-
-### Задачи
-
-- Подписать `RoomEvent.TrackSubscribed`, `TrackUnsubscribed`, `ParticipantConnected`, `ParticipantDisconnected`.
-- Адаптировать `videoManager` к LiveKit media stream/track lifecycle.
-- Пересобрать avatar fallback на основе присутствия remote/local publications.
-
-### Файлы
-
-- `src/livekit.js`
-- `src/videoManager.js`
-- `src/media/avatar.js`
-- `src/websocket.js` или другой модуль, если обработчики будут вынесены
-
-### Критерии готовности
-
-- remote media отображается только через события LiveKit;
-- отключение участника корректно очищает плитки;
-- avatar fallback не зависит от legacy peer state.
-
-## Фаза 5. Перенести screen share
-
-Цель: убрать зависимость screen share от sender-ов `RTCPeerConnection`.
-
-### Задачи
-
-- Публиковать display/video/audio track через LiveKit.
-- Сохранить Linux/audio-router fallback, если он нужен, но отвязать его от peer sender-ов.
-- Переписать stop/start screen share cleanup через LiveKit publications.
-
-### Файлы
-
-- `src/media/call-controls.js`
-- `src/media/screen-share-utils.js`
-- `src/livekit.js`
-
-### Критерии готовности
-
-- screen share стартует и останавливается без `displaySender`;
-- mute/unmute аудио шаринга работает без `pc`;
-- cleanup после stop не оставляет висячих публикаций.
-
-## Фаза 6. Удалить legacy WebRTC слой
-
-Цель: завершить миграцию и убрать старый транспорт.
-
-### Задачи
-
-- Удалить обработку `offer/answer/candidate/turn_secret` из `src/websocket.js`.
-- Удалить или радикально сократить `src/webrtc.js`.
-- Выпилить обращения к:
-  - `pc`
-  - `turn_config`
-  - sender-ам
-  - `getOffer/getAnswer/createOffer`
-- Обновить `src/ui/app-status.js` на отображение статуса LiveKit room вместо peer connection.
-
-### Критерии готовности
-
-- в приложении нет user-facing сценариев, завязанных на `RTCPeerConnection`;
-- `pc` больше не участвует в call lifecycle;
-- старый signaling контракт не нужен для звонка.
-
-## Фаза 7. Тестирование и регрессия
-
-Цель: проверить, что миграция не сломала базовые сценарии.
-
-### Минимальный тестовый набор
+### Минимальный прогон
 
 - логин и восстановление сессии;
 - список онлайн-пользователей;
 - исходящий звонок;
-- входящий звонок;
+- входящий звонок и accept;
 - reject звонка;
 - завершение звонка локально и удаленно;
 - reconnect WebSocket во время звонка;
 - mute/unmute микрофона;
-- камера on/off;
+- camera on/off;
 - screen share start/stop;
+- screen share audio через native router на Linux;
+- version modal;
 - cleanup после разрыва.
 
-### Что стоит добавить в автотесты
+### Критерий готовности
 
-- unit-тесты на нормализацию signaling payload;
-- unit-тесты на room state transitions;
-- smoke-тесты на `leaveCall()` cleanup;
-- отдельный чек на отсутствие импорта и записи в mutable ES module bindings.
+- все ключевые сценарии подтверждены ручной проверкой минимум на двух клиентах.
 
-## Рекомендуемый порядок работ на ближайшие итерации
+## Приоритет 3. Дочистить legacy-хвосты
 
-### Итерация 1
+### Что сделать
 
-- закрыть Фазу 0;
-- определить финальный payload для `call`;
-- сделать единый `Room` service.
+- Удалить ignored-обработчики `offer/answer/candidate/turn_secret` из `src/features/presence/websocket.js`.
+- Уменьшить compatibility-слой alias-глобалов там, где это уже безопасно.
+- Пересмотреть исторические поля в `AppRuntime.state.media`, если они больше не несут смысла.
+- Добить naming, где еще остались legacy `sender` semantics.
 
-### Итерация 2
+### Критерий готовности
 
-- перевести incoming/outgoing flow на `call metadata`;
-- перестать использовать `pendingOffer` в основном сценарии.
+- в коде нет ложного впечатления, что старый WebRTC transport еще поддерживается как рабочий путь;
+- runtime-модель описывает только реально используемые сущности.
 
-### Итерация 3
+## Приоритет 4. Укрепить стабильность проекта
 
-- перевести микрофон и камеру на LiveKit publications;
-- обновить call controls.
+### Что сделать
 
-### Итерация 4
+- Добавить хотя бы минимальный test pipeline.
+- Покрыть unit-тестами:
+  - нормализацию signaling payload;
+  - room state transitions;
+  - cleanup `leaveLiveKitCall()` / `resetCallSession()`.
+- Решить, нужна ли полная packaging parity с историческими `electron-builder` targets.
 
-- перевести remote tracks и screen share;
-- удалить основной объем legacy WebRTC.
+### Критерий готовности
 
-## Чеклист выполнения
+- проект имеет базовый regression safety net;
+- стратегия дистрибуции зафиксирована и отражена в документации.
+
+## Рекомендуемый порядок
+
+1. Сначала закрыть контракт `roomName` и token endpoint.
+2. Затем прогнать ручной QA на двух клиентах.
+3. После этого удалить deprecated signaling ветки.
+4. Последним этапом добавить тесты и принять решение по packaging parity.
+
+## Чеклист
 
 - [x] Сборка проходит без ошибок
 - [x] Есть единый service для `Room`
 - [x] Incoming call не зависит от `offer`
 - [x] Outgoing call не зависит от `createOffer()`
-- [x] Камера работает через LiveKit
-- [x] Микрофон работает через LiveKit
-- [x] Screen share работает через LiveKit
-- [x] Завершение звонка делает единый cleanup
-- [x] `websocket.js` не обрабатывает SDP/ICE
-- [x] `webrtc.js` удален или больше не участвует в звонке
+- [x] Локальные медиа публикуются через LiveKit
+- [ ] Зафиксирован backend contract для `roomName`
+- [ ] Проведен ручной QA ключевых сценариев
+- [ ] Удалены deprecated signaling ветки
+- [ ] Настроен минимальный test pipeline

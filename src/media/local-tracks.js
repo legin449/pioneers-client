@@ -1,7 +1,7 @@
 import {updateMicButtonState, updateCameraButtonState} from './button-state.js';
 import {attachCameraTrackToPeer, attachMicTrackToPeer, ensureLocalCameraTile, ensureVideoTrackForCameraTile, recreateLocalCameraStream, stopAvatarVideoTrack, syncLocalAvatarTile} from './avatar.js';
 import { logMicrophoneState } from '../ui/app-status.js';
-import { syncLiveKitLocalAudioTrack, syncLiveKitLocalVideoTrack } from '../livekit.js';
+import { syncLiveKitLocalAudioTrack, syncLiveKitLocalVideoTrack } from '../features/call/livekit.js';
 const DEFAULT_MIC_CONSTRAINTS = {
     echoCancellation: true,
     noiseSuppression: true

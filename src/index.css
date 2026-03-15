@@ -818,25 +818,26 @@ body.app-video-only .video-panel {
 }
 
 .video-tile::before {
-  inset: -8px;
+  inset: 0;
   z-index: 0;
   opacity: 0;
-  border-radius: 16px;
+  border-radius: inherit;
 }
 
 .video-tile::after {
-  inset: -3px;
+  inset: 0;
   z-index: 2;
   padding: 2px;
   opacity: 0;
-  border-radius: 13px;
+  border-radius: inherit;
   background:
     linear-gradient(
-      135deg,
-      rgba(238, 106, 89, calc(0.68 + 0.18 * var(--speaking-level, 0))) 0%,
-      rgba(249, 172, 103, calc(0.52 + 0.2 * var(--speaking-level, 0))) 32%,
-      rgba(249, 172, 103, calc(0.16 + 0.12 * var(--speaking-level, 0))) 58%,
-      rgba(249, 172, 103, 0) 82%
+      140deg,
+      rgba(238, 106, 89, calc(0.78 + 0.12 * var(--speaking-level, 0))) 0%,
+      rgba(249, 172, 103, calc(0.62 + 0.14 * var(--speaking-level, 0))) 28%,
+      rgba(249, 172, 103, calc(0.24 + 0.12 * var(--speaking-level, 0))) 56%,
+      rgba(249, 172, 103, calc(0.08 + 0.08 * var(--speaking-level, 0))) 72%,
+      rgba(249, 172, 103, 0) 100%
     );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -851,17 +852,14 @@ body.app-video-only .video-panel {
 
 .video-tile.is-speaking::before {
   opacity: 1;
-  background:
-    radial-gradient(circle at 12% 18%, rgba(238, 106, 89, calc(0.22 + 0.16 * var(--speaking-level, 0))) 0%, rgba(238, 106, 89, 0) 58%),
-    radial-gradient(circle at 85% 82%, rgba(249, 172, 103, calc(0.18 + 0.14 * var(--speaking-level, 0))) 0%, rgba(249, 172, 103, 0) 62%);
-  filter: blur(calc(8px + 10px * var(--speaking-level, 0)));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, calc(0.04 + 0.04 * var(--speaking-level, 0)));
 }
 
 .video-tile.is-speaking::after {
   opacity: 1;
   box-shadow:
-    0 0 calc(10px + 10px * var(--speaking-level, 0)) rgba(238, 106, 89, calc(0.12 + 0.08 * var(--speaking-level, 0))),
-    0 0 calc(18px + 16px * var(--speaking-level, 0)) rgba(249, 172, 103, calc(0.08 + 0.08 * var(--speaking-level, 0)));
+    inset 0 0 0 1px rgba(255, 255, 255, calc(0.06 + 0.04 * var(--speaking-level, 0))),
+    0 0 calc(8px + 6px * var(--speaking-level, 0)) rgba(249, 172, 103, calc(0.1 + 0.06 * var(--speaking-level, 0)));
 }
 
 .resizable-container {

@@ -1,4 +1,14 @@
-import {app, peerStatus, peerStatusText, peerStatusIndicator, wsStatusText, wsStatusIndicator} from './dom-elements.js';
+import {
+    app,
+    peerStatus,
+    peerStatusText,
+    peerStatusIndicator,
+    serverBadge,
+    serverBadgeText,
+    wsStatusText,
+    wsStatusIndicator
+} from './dom-elements.js';
+import { getApiBaseUrl } from '../config/server-config.js';
 import { t } from './i18n.js';
 /**
  * Logs diagnostic messages to the browser console.
@@ -106,16 +116,35 @@ export function updateWebSocketStatus(state) {
     });
 }
 
+/**
+ * Updates current server URL badge in the UI.
+ *
+ * @param {string|undefined} serverUrl
+ * @returns {void}
+ */
+export function updateServerBadge(serverUrl) {
+    if (!serverBadge || !serverBadgeText) {
+        return;
+    }
+
+    const normalizedServerUrl = String(serverUrl || getApiBaseUrl() || '').trim();
+    serverBadgeText.textContent = normalizedServerUrl;
+    serverBadge.title = normalizedServerUrl;
+}
+
 window.logger = logger;
 window.logMicrophoneState = logMicrophoneState;
 window.updateLiveKitStatus = updateLiveKitStatus;
 window.updateWebSocketStatus = updateWebSocketStatus;
+window.updateServerBadge = updateServerBadge;
 
 const runtime = window.AppRuntime;
 if (runtime && typeof runtime.on === 'function') {
+    runtime.on('config:server-url', updateServerBadge);
     runtime.on('status:livekit', updateLiveKitStatus);
     runtime.on('status:ws', updateWebSocketStatus);
 }
 
+updateServerBadge(getApiBaseUrl());
 updateLiveKitStatus('disconnected');
 updateWebSocketStatus('disconnected');

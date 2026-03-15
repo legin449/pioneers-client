@@ -8,6 +8,13 @@ let serverBaseUrl = DEFAULT_SERVER_URL;
 let liveKitUrl = DEFAULT_LIVEKIT_URL;
 let liveKitTokenUrl = DEFAULT_LIVEKIT_TOKEN_URL;
 
+function emitServerUrlChange(serverUrl) {
+    const runtime = typeof window !== 'undefined' ? window.AppRuntime : null;
+    if (runtime && typeof runtime.emit === 'function') {
+        runtime.emit('config:server-url', serverUrl);
+    }
+}
+
 /**
  * Returns whether host is a localhost variant allowed for insecure HTTP.
  *
@@ -147,6 +154,7 @@ export function setServerBaseUrl(raw) {
     const normalized = normalizeServerBaseUrl(raw);
     serverBaseUrl = normalized;
     localStorage.setItem(SERVER_URL_STORAGE_KEY, normalized);
+    emitServerUrlChange(normalized);
     return normalized;
 }
 

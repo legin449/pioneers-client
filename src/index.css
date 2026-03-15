@@ -827,10 +827,11 @@ body.app-video-only .video-panel {
 .video-tile::after {
   inset: 0;
   z-index: 2;
-  padding: 2px;
+  border: 2px solid transparent;
   opacity: 0;
   border-radius: inherit;
   background:
+    linear-gradient(transparent, transparent) padding-box,
     linear-gradient(
       140deg,
       rgba(238, 106, 89, calc(0.78 + 0.12 * var(--speaking-level, 0))) 0%,
@@ -838,12 +839,7 @@ body.app-video-only .video-panel {
       rgba(249, 172, 103, calc(0.24 + 0.12 * var(--speaking-level, 0))) 56%,
       rgba(249, 172, 103, calc(0.08 + 0.08 * var(--speaking-level, 0))) 72%,
       rgba(249, 172, 103, 0) 100%
-    );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+    ) border-box;
 }
 
 .video-tile.is-speaking {

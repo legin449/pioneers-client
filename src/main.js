@@ -1,4 +1,5 @@
 const { app, BrowserWindow, desktopCapturer, session, ipcMain, systemPreferences } = require('electron');
+const { createRequire } = require('node:module');
 const path = require('node:path');
 const fsSync = require('node:fs');
 const fs = require('node:fs/promises');
@@ -25,6 +26,8 @@ const AUTH_SESSION_FILE_NAME = 'auth-session.json';
 const AUDIO_ROUTER_MODULE_RELATIVE_PATH = path.join('build', 'modules', 'audio_router_rs.node');
 const AUDIO_ROUTER_MODULE_CANDIDATES = [
   path.resolve(__dirname, '..', AUDIO_ROUTER_MODULE_RELATIVE_PATH),
+  path.resolve(__dirname, '..', '..', AUDIO_ROUTER_MODULE_RELATIVE_PATH),
+  path.resolve(process.cwd(), AUDIO_ROUTER_MODULE_RELATIVE_PATH),
 ];
 
 if (process.resourcesPath) {
@@ -39,6 +42,9 @@ if (process.resourcesPath) {
 
 let audioRouterModulePath = null;
 let audioRouterModule = null;
+const nodeRequire = typeof __non_webpack_require__ === 'function'
+  ? __non_webpack_require__
+  : createRequire(__filename);
 
 function getAuthSessionFilePath() {
   return path.join(app.getPath('userData'), AUTH_SESSION_FILE_NAME);
@@ -101,7 +107,7 @@ function loadAudioRouterModule() {
     return audioRouterModule;
   }
 
-  audioRouterModule = require(resolveAudioRouterModulePath());
+  audioRouterModule = nodeRequire(resolveAudioRouterModulePath());
   return audioRouterModule;
 }
 
@@ -114,7 +120,12 @@ function unloadAudioRouterModule() {
   }
 
   try {
-    delete require.cache[require.resolve(modulePath)];
+    const resolvedModulePath = typeof nodeRequire.resolve === 'function'
+      ? nodeRequire.resolve(modulePath)
+      : modulePath;
+    if (nodeRequire.cache && resolvedModulePath in nodeRequire.cache) {
+      delete nodeRequire.cache[resolvedModulePath];
+    }
   } catch (_) {
     // Nothing to unload from cache.
   }

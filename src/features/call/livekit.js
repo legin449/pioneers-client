@@ -84,6 +84,18 @@ function stopAudioActivityMonitor(monitorKey) {
     setSpeakingState(monitor.streamId, false, 0);
 }
 
+function stopMediaTrack(track) {
+    if (!track || track.readyState !== 'live') {
+        return;
+    }
+
+    try {
+        track.stop();
+    } catch (error) {
+        console.error('Failed to stop media track:', error);
+    }
+}
+
 function startAudioActivityMonitor(monitorKey, stream, streamId) {
     stopAudioActivityMonitor(monitorKey);
 
@@ -1070,6 +1082,11 @@ export async function stopLiveKitScreenShare() {
         } catch (error) {
             console.error('Failed to unpublish LiveKit screen share audio track:', error);
         }
+    }
+
+    stopMediaTrack(screenShareTrack);
+    if (screenShareAudioTrack !== screenShareTrack) {
+        stopMediaTrack(screenShareAudioTrack);
     }
 
     publishedLocalTracks.screenShare = null;

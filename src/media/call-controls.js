@@ -127,6 +127,18 @@ function setScreenShareNoticeVisible(visible) {
     videoManager.setStreamNotice('displayVideo', t('video.paused'), visible);
 }
 
+function stopDisplayStreamTracks(stream) {
+    if (!stream || typeof stream.getTracks !== 'function') {
+        return;
+    }
+
+    stream.getTracks().forEach((track) => {
+        if (track?.readyState === 'live') {
+            track.stop();
+        }
+    });
+}
+
 function isScreenShareFocused() {
     if (typeof videoManager.getFocusedStreamId === 'function') {
         return videoManager.getFocusedStreamId() === 'displayVideo';
@@ -518,13 +530,7 @@ function stopScreenShare() {
         void callLiveKitApi('stopLiveKitScreenShare');
     }
 
-    if (displayStream) {
-        displayStream.getTracks().forEach((track) => {
-            if (track.readyState === 'live') {
-                track.stop();
-            }
-        });
-    }
+    stopDisplayStreamTracks(displayStream);
 
     if (videoManager.streams.has("displayVideo")) {
         videoManager.removeStream("displayVideo");
@@ -1202,6 +1208,7 @@ export async function emptyStreams() {
     setScreenShareNoticeVisible(false);
     stopScreenShareVirtualAudioStream();
     void stopAudioRouterForScreenShare();
+    stopDisplayStreamTracks(displayStream);
     videoManager.removeAllStreams();
     displaySender = null;
     displayStream = null;

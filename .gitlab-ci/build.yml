@@ -1,130 +1,191 @@
-build_appimage:
+build_zip:
   stage: build
-  image: registry.himozzza.ru/docker/node-crossbuild:latest
-  rules:
-    - when: on_success
-  needs:
-    - job: init_vars
-      artifacts: true
-  cache:
-    key:
-      files:
-        - package-lock.json
-      prefix: "$CI_PROJECT_NAME-appimage"
-    paths:
-      - .npm/_cacache/
-      - .cache/electron/
-      - .cache/electron-builder/
-    policy: pull-push
-  variables:
-    npm_config_cache: "$CI_PROJECT_DIR/.npm"
-    ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/electron"
-    ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
-  script:
-    - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
-    - npm ci --prefer-offline --no-audit
-    # сборка AppImage пакета
-    - npm run dist:appimage -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
-    - APPIMAGE_SRC=$(find ./dist -maxdepth 1 -type f -name "*.AppImage" -printf "%f\n" | head -n 1)
-    - mv "./dist/$APPIMAGE_SRC" "./pkg/$APPIMAGE_NAME"
-  artifacts:
-    paths:
-      - ./pkg
-    expire_in: 1 hour
-
-
-build_archlinux:
-  stage: build
-  image: registry.himozzza.ru/docker/node-crossbuild:latest
-  rules:
-    - if: '$CI_COMMIT_TAG'
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - when: never
-  needs:
-    - job: init_vars
-      artifacts: true
-  cache:
-    key:
-      files:
-        - package-lock.json
-      prefix: "$CI_PROJECT_NAME-archlinux"
-    paths:
-      - .npm/_cacache/
-      - .cache/electron/
-      - .cache/electron-builder/
-    policy: pull-push
-  variables:
-    npm_config_cache: "$CI_PROJECT_DIR/.npm"
-    ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/electron"
-    ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
-  script:
-    - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
-    - npm ci --prefer-offline --no-audit
-    # сборка archlinux пакета
-    - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
-    - ARCHLINUX_SRC=$(find ./dist -maxdepth 1 -type f -name "*.pacman" -printf "%f\n" | head -n 1)
-    - mv "./dist/$ARCHLINUX_SRC" "./pkg/$ARCHLINUX_NAME"
-  artifacts:
-    paths:
-      - ./pkg
-    expire_in: 1 hour
-
-
-build_win:
-  stage: build
-  image: registry.himozzza.ru/docker/node-crossbuild:latest
-  rules:
-    - if: '$CI_COMMIT_TAG'
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - when: never
-  needs:
-    - job: init_vars
-      artifacts: true
-  cache:
-    key:
-      files:
-        - package-lock.json
-      prefix: "$CI_PROJECT_NAME-windows"
-    paths:
-      - .npm/_cacache/
-      - .cache/electron/
-      - .cache/electron-builder/
-    policy: pull-push
-  variables:
-    npm_config_cache: "$CI_PROJECT_DIR/.npm"
-    ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/electron"
-    ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
-  script:
-    - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
-    - npm ci --prefer-offline --no-audit
-    # сбока windows пакета
-    - npm run dist:win -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
-    - WIN_SRC=$(find ./dist -maxdepth 1 -type f -name "*.exe" -printf "%f\n" | head -n 1)
-    - mv "./dist/$WIN_SRC" "./pkg/$WIN_NAME"
-  artifacts:
-    paths:
-      - ./pkg
-    expire_in: 1 hour
-
-
-build_macos:
-  stage: build
-  tags:
-    - mac-mini-runner
-  rules:
-    - when: on_success
+  image: registry.himozzza.ru/docker/archlinux-build:latest
   needs:
     - job: init_vars
       artifacts: true
   script:
     - mkdir -p ./pkg
-    - npm ci
-    # сбока macos пакета
-    - npm i -D electron-builder
-    - npm run dist:mac -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
-    - MAC_SRC=$(find ./dist -maxdepth 1 -type f -name "*.dmg" | head -n 1)
-    - mv "$MAC_SRC" "./pkg/$MAC_NAME"
+    
+    ## сборка zip
+    - npm ci --prefer-offline --no-audit
+    - npm pkg set version="${VERSION}"
+    - npm pkg set productName="${PKG_NAME}"
+    - npm run linux
+
+    ## перемещение в build/archlinux
+    - ZIP_FILE=$(find out -type f -name '*.zip' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+    - ZIP_FILENAME=$(basename $ZIP_FILE)
+    - echo "ZIP_FILENAME=${ZIP_FILENAME}" >> build.env
+    - mv "$ZIP_FILE" ./pkg/app.zip
   artifacts:
+    reports:
+      dotenv: build.env
     paths:
       - ./pkg
+      - ./build.env
     expire_in: 1 hour
+
+build_archlinux:
+  stage: build
+  image: registry.himozzza.ru/docker/archlinux-build:latest
+  needs:
+    - job: init_vars
+      artifacts: true
+    - job: build_zip
+      artifacts: true
+  before_script:
+    - useradd -m builder
+    - chown -R builder:builder "$CI_PROJECT_DIR"
+  script:
+    - mkdir -p ./pkg
+    - mv ./pkg/app.zip build/archlinux
+    - cd ./build/archlinux
+
+      ## сбока archlinux пакета
+    - su builder -c "makepkg -sCf"
+
+    ## вернуть артефакт
+    - cd "$CI_PROJECT_DIR" 
+    - ARCHLINUX_PATH=$(find dist -type f -name '*.pkg.tar.zst' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+    - ARCHLINUX_NAME=$(basename $ARCHLINUX_PATH)
+    - mv "$ARCHLINUX_PATH" "./pkg/$ARCHLINUX_NAME"
+    - echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+    paths:
+      - ./pkg
+      - ./build.env
+    expire_in: 1 hour
+
+
+# build_archlinux:
+#   stage: build
+#   image: registry.himozzza.ru/docker/node-crossbuild:latest
+#   rules:
+#     - if: '$CI_COMMIT_TAG'
+#     - if: '$CI_COMMIT_BRANCH == "main"'
+#     - when: never
+#   needs:
+#     - job: init_vars
+#       artifacts: true
+#   # cache:
+#   #   key:
+#   #     files:
+#   #       - package-lock.json
+#   #     prefix: "$CI_PROJECT_NAME-archlinux"
+#   #   paths:
+#   #     - .npm/_cacache/
+#   #     - .cache/electron/
+#   #     - .cache/electron-builder/
+#     # policy: pull-push
+#   variables:
+#     npm_config_cache: "$CI_PROJECT_DIR/.npm"
+#     ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/elпше ыефырectron"
+#     ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
+#   script:
+#     - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
+#     - npm ci --prefer-offline --no-audit
+#     # сборка archlinux пакета
+#     - npm run dist:archlinux -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
+#     - ARCHLINUX_SRC=$(find ./dist -maxdepth 1 -type f -name "*.pacman" -printf "%f\n" | head -n 1)
+#     - mv "./dist/$ARCHLINUX_SRC" "./pkg/$ARCHLINUX_NAME"
+#   artifacts:
+#     paths:
+#       - ./pkg
+#     expire_in: 1 hour
+
+
+# build_appimage:
+#   stage: build
+#   image: registry.himozzza.ru/docker/node-crossbuild:latest
+#   rules:
+#     - when: on_success
+#   needs:
+#     - job: init_vars
+#       artifacts: true
+#   cache:
+#     key:
+#       files:
+#         - package-lock.json
+#       prefix: "$CI_PROJECT_NAME-appimage"
+#     paths:
+#       - .npm/_cacache/
+#       - .cache/electron/
+#       - .cache/electron-builder/
+#     policy: pull-push
+#   variables:
+#     npm_config_cache: "$CI_PROJECT_DIR/.npm"
+#     ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/electron"
+#     ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
+#   script:
+#     - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
+#     - npm ci --prefer-offline --no-audit
+#     # сборка AppImage пакета
+#     - npm run dist:appimage -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
+#     - APPIMAGE_SRC=$(find ./dist -maxdepth 1 -type f -name "*.AppImage" -printf "%f\n" | head -n 1)
+#     - mv "./dist/$APPIMAGE_SRC" "./pkg/$APPIMAGE_NAME"
+#   artifacts:
+#     paths:
+#       - ./pkg
+#     expire_in: 1 hour
+
+
+# build_win:
+#   stage: build
+#   image: registry.himozzza.ru/docker/node-crossbuild:latest
+#   rules:
+#     - if: '$CI_COMMIT_TAG'
+#     - if: '$CI_COMMIT_BRANCH == "main"'
+#     - when: never
+#   needs:
+#     - job: init_vars
+#       artifacts: true
+#   cache:
+#     key:
+#       files:
+#         - package-lock.json
+#       prefix: "$CI_PROJECT_NAME-windows"
+#     paths:
+#       - .npm/_cacache/
+#       - .cache/electron/
+#       - .cache/electron-builder/
+#     policy: pull-push
+#   variables:
+#     npm_config_cache: "$CI_PROJECT_DIR/.npm"
+#     ELECTRON_CACHE: "$CI_PROJECT_DIR/.cache/electron"
+#     ELECTRON_BUILDER_CACHE: "$CI_PROJECT_DIR/.cache/electron-builder"
+#   script:
+#     - mkdir -p ./pkg "$ELECTRON_CACHE" "$ELECTRON_BUILDER_CACHE"
+#     - npm ci --prefer-offline --no-audit
+#     # сбока windows пакета
+#     - npm run dist:win -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
+#     - WIN_SRC=$(find ./dist -maxdepth 1 -type f -name "*.exe" -printf "%f\n" | head -n 1)
+#     - mv "./dist/$WIN_SRC" "./pkg/$WIN_NAME"
+#   artifacts:
+#     paths:
+#       - ./pkg
+#     expire_in: 1 hour
+
+
+# build_macos:
+#   stage: build
+#   tags:
+#     - mac-mini-runner
+#   rules:
+#     - when: on_success
+#   needs:
+#     - job: init_vars
+#       artifacts: true
+#   script:
+#     - mkdir -p ./pkg
+#     - npm ci
+#     # сборка macos пакета
+#     - npm run dist:mac -- -c.extraMetadata.version="${VERSION}" -c.extraMetadata.packageName="${PKG_NAME}"
+#     - MAC_SRC=$(find ./dist -maxdepth 1 -type f -name "*.dmg" | head -n 1)
+#     - mv "$MAC_SRC" "./pkg/$MAC_NAME"
+#   artifacts:
+#     paths:
+#       - ./pkg
+#     expire_in: 1 hour

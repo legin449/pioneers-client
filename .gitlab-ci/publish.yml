@@ -1,27 +1,10 @@
-publish_appimage:
-  stage: publish
-  image: curlimages/curl:latest
-  rules:
-    - when: on_success
-  needs:
-    - job: init_vars
-      artifacts: true
-    - job: build_appimage
-      artifacts: true
-  script:
-    - echo "Публикация $APPIMAGE_NAME в Package Registry"
-    - |
-      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        --upload-file "./pkg/${APPIMAGE_NAME}" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${APPIMAGE_NAME}"
-
-
 publish_archlinux:
   stage: publish
-  image: archlinux
+  image: registry.himozzza.ru/docker/archlinux-build:latest
   rules:
     - if: '$CI_COMMIT_TAG'
     - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev-ci"'
     - when: never
   needs:
     - job: init_vars
@@ -63,44 +46,61 @@ publish_archlinux:
     ## пушим в арч репчик
     - |
       git add .
-      git commit -m "bump $CI_PROJECT_NAME package"
+      git commit -m "bump $ARCHLINUX_NAME package"
       git push https://${GITLAB_USER_LOGIN}:${GITLAB_TOKEN}@${ARCHLINUX_REPO}
 
+# publish_appimage:
+#   stage: publish
+#   image: curlimages/curl:latest
+#   rules:
+#     - when: on_success
+#   needs:
+#     - job: init_vars
+#       artifacts: true
+#     - job: build_appimage
+#       artifacts: true
+#   script:
+#     - echo "Публикация $APPIMAGE_NAME в Package Registry"
+#     - |
+#       curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+#         --upload-file "./pkg/${APPIMAGE_NAME}" \
+#         "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${APPIMAGE_NAME}"
 
-publish_win:
-  stage: publish
-  image: curlimages/curl:latest
-  rules:
-    - if: '$CI_COMMIT_TAG'
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - when: never
-  needs:
-    - job: init_vars
-      artifacts: true
-    - job: build_win
-      artifacts: true
-  script:
-    - echo "Публикация $WIN_NAME в Package Registry"
-    - |
-      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        --upload-file "./pkg/${WIN_NAME}" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${WIN_NAME}"
 
-publish_macos:
-  stage: publish
-  tags:
-    - mac-mini-runner
-  rules:
-    - when: on_success
-  needs:
-    - job: init_vars
-      artifacts: true
-    - job: build_macos
-      artifacts: true
-  script:
-    - echo "Публикация $MAC_NAME в Package Registry"
-    - |
-      curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
-        --upload-file "./pkg/${MAC_NAME}" \
-        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${MAC_NAME}"
+# publish_win:
+#   stage: publish
+#   image: curlimages/curl:latest
+#   rules:
+#     - if: '$CI_COMMIT_TAG'
+#     - if: '$CI_COMMIT_BRANCH == "main"'
+#     - when: never
+#   needs:
+#     - job: init_vars
+#       artifacts: true
+#     - job: build_win
+#       artifacts: true
+#   script:
+#     - echo "Публикация $WIN_NAME в Package Registry"
+#     - |
+#       curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+#         --upload-file "./pkg/${WIN_NAME}" \
+#         "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${WIN_NAME}"
+
+# publish_macos:
+#   stage: publish
+#   tags:
+#     - mac-mini-runner
+#   rules:
+#     - when: on_success
+#   needs:
+#     - job: init_vars
+#       artifacts: true
+#     - job: build_macos
+#       artifacts: true
+#   script:
+#     - echo "Публикация $MAC_NAME в Package Registry"
+#     - |
+#       curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+#         --upload-file "./pkg/${MAC_NAME}" \
+#         "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${VERSION}/${MAC_NAME}"
 

@@ -1,12 +1,13 @@
 const DEFAULT_SERVER_URL = 'https://s3.zloilegin.ru';
 const SERVER_URL_STORAGE_KEY = 'pioneers_server_url';
 const DEFAULT_LIVEKIT_URL = 'wss://livekit.zloilegin.ru';
-const DEFAULT_LIVEKIT_TOKEN_URL = 'http://192.168.77.54:8080/api/v1/GetToken';
+const DEFAULT_LIVEKIT_TOKEN_PATH = '/api/v1/GetToken';
+const LEGACY_DEFAULT_LIVEKIT_TOKEN_URL = 'http://192.168.77.54:8080/api/v1/GetToken';
 const LIVEKIT_URL_STORAGE_KEY = 'pioneers_livekit_url';
 const LIVEKIT_TOKEN_URL_STORAGE_KEY = 'pioneers_livekit_token_url';
 let serverBaseUrl = DEFAULT_SERVER_URL;
 let liveKitUrl = DEFAULT_LIVEKIT_URL;
-let liveKitTokenUrl = DEFAULT_LIVEKIT_TOKEN_URL;
+let liveKitTokenUrl = buildLiveKitTokenUrl(DEFAULT_SERVER_URL);
 
 function emitServerUrlChange(serverUrl) {
     const runtime = typeof window !== 'undefined' ? window.AppRuntime : null;
@@ -72,6 +73,16 @@ export function getApiUrl(path) {
 }
 
 /**
+ * Builds LiveKit token endpoint URL from provided server base URL.
+ *
+ * @param {string} [baseUrl=getApiBaseUrl()]
+ * @returns {string}
+ */
+function buildLiveKitTokenUrl(baseUrl = getApiBaseUrl()) {
+    return new URL(DEFAULT_LIVEKIT_TOKEN_PATH, `${baseUrl}/`).toString().replace(/\/$/, '');
+}
+
+/**
  * Builds WebSocket URL from current server base URL.
  *
  * @returns {string}
@@ -98,6 +109,17 @@ export function getLiveKitUrl() {
  */
 export function getLiveKitTokenUrl() {
     return liveKitTokenUrl;
+}
+
+/**
+ * Returns whether LiveKit token URL matches the computed default.
+ *
+ * @param {string} url
+ * @param {string} [baseUrl=getApiBaseUrl()]
+ * @returns {boolean}
+ */
+function isDefaultLiveKitTokenUrl(url, baseUrl = getApiBaseUrl()) {
+    return url === buildLiveKitTokenUrl(baseUrl) || url === LEGACY_DEFAULT_LIVEKIT_TOKEN_URL;
 }
 
 /**
@@ -151,9 +173,17 @@ export function setLiveKitTokenUrl(raw) {
  * @returns {string}
  */
 export function setServerBaseUrl(raw) {
+    const previousServerBaseUrl = serverBaseUrl;
+    const shouldSyncLiveKitTokenUrl = isDefaultLiveKitTokenUrl(liveKitTokenUrl, previousServerBaseUrl);
     const normalized = normalizeServerBaseUrl(raw);
     serverBaseUrl = normalized;
     localStorage.setItem(SERVER_URL_STORAGE_KEY, normalized);
+
+    if (shouldSyncLiveKitTokenUrl) {
+        liveKitTokenUrl = buildLiveKitTokenUrl(normalized);
+        localStorage.setItem(LIVEKIT_TOKEN_URL_STORAGE_KEY, liveKitTokenUrl);
+    }
+
     emitServerUrlChange(normalized);
     return normalized;
 }
@@ -183,9 +213,9 @@ function initLiveKitConfig() {
     }
 
     try {
-        setLiveKitTokenUrl(storedLiveKitTokenUrl || DEFAULT_LIVEKIT_TOKEN_URL);
+        setLiveKitTokenUrl(storedLiveKitTokenUrl || buildLiveKitTokenUrl());
     } catch (_) {
-        setLiveKitTokenUrl(DEFAULT_LIVEKIT_TOKEN_URL);
+        setLiveKitTokenUrl(buildLiveKitTokenUrl());
     }
 }
 

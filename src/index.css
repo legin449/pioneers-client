@@ -847,15 +847,13 @@ body.app-video-only .video-panel {
 }
 
 .video-tile.is-speaking::before {
-  opacity: 1;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, calc(0.04 + 0.04 * var(--speaking-level, 0)));
+  opacity: 0;
+  box-shadow: none;
 }
 
 .video-tile.is-speaking::after {
   opacity: 1;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, calc(0.06 + 0.04 * var(--speaking-level, 0))),
-    0 0 calc(8px + 6px * var(--speaking-level, 0)) rgba(249, 172, 103, calc(0.1 + 0.06 * var(--speaking-level, 0)));
+  box-shadow: none;
 }
 
 .resizable-container {

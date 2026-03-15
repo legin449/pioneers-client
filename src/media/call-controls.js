@@ -127,14 +127,6 @@ function setScreenShareNoticeVisible(visible) {
     videoManager.setStreamNotice('displayVideo', t('call.screenSharePausedNotice'), visible);
 }
 
-function focusScreenShareTile() {
-    if (!videoManager.streams.has('displayVideo') || typeof videoManager.enterPipMode !== 'function') {
-        return;
-    }
-
-    videoManager.enterPipMode('displayVideo');
-}
-
 function isScreenShareFocused() {
     if (typeof videoManager.getFocusedStreamId === 'function') {
         return videoManager.getFocusedStreamId() === 'displayVideo';
@@ -445,7 +437,6 @@ async function startScreenShare(startAttemptId) {
                 videoManager.addStream(displayStream, "displayVideo", {
                     muted: true
                 });
-                focusScreenShareTile();
             }
             applyScreenShareAudioMuteState();
             updateStreamButtonState();
@@ -488,7 +479,6 @@ async function startScreenShare(startAttemptId) {
         videoManager.addStream(displayStream, "displayVideo", {
             muted: true
         });
-        focusScreenShareTile();
 
         displayStream.getTracks().forEach((track) => {
             track.addEventListener('ended', () => {
@@ -1227,9 +1217,6 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
             videoManager.addStream(displayStream, "displayVideo", {
                 muted: true
             });
-            if (!hadScreenShareTile) {
-                focusScreenShareTile();
-            }
         }
 
         updateStreamButtonState();

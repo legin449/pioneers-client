@@ -1,5 +1,7 @@
 import {videoPanelContainer, contentContainer} from './dom-elements.js';
 import { t } from './i18n.js';
+
+const VIDEO_PANEL_HEIGHT_STORAGE_KEY = 'pioneers_video_panel_height';
 /**
  * Enables mouse-based resize for the video panel container by dragging its bottom edge.
  *
@@ -26,6 +28,29 @@ function initVideoPanelResize() {
     const CHAT_MESSAGES_MIN_HEIGHT_FALLBACK = 92;
 
     const toNumber = (value) => Number.parseFloat(value) || 0;
+    const loadStoredVideoPanelHeight = () => {
+        try {
+            const rawValue = localStorage.getItem(VIDEO_PANEL_HEIGHT_STORAGE_KEY);
+            const parsedValue = Number.parseFloat(rawValue || '');
+            return Number.isFinite(parsedValue) ? parsedValue : null;
+        } catch (_) {
+            return null;
+        }
+    };
+    const persistVideoPanelHeight = (height) => {
+        if (!Number.isFinite(height)) {
+            return;
+        }
+
+        try {
+            localStorage.setItem(
+                VIDEO_PANEL_HEIGHT_STORAGE_KEY,
+                String(Math.round(height))
+            );
+        } catch (_) {
+            // Ignore persistence failures and keep resize behavior functional.
+        }
+    };
 
     const getChatMessagesMinHeight = () => {
         if (cachedChatMessagesMinHeight !== null) {
@@ -122,11 +147,18 @@ function initVideoPanelResize() {
     };
 
     const onMouseUp = () => {
+        const shouldPersist = isResizing;
         isResizing = false;
         document.removeEventListener('mousemove', onMouseMove);
         document.removeEventListener('mouseup', onMouseUp);
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
+
+        if (!shouldPersist || document.fullscreenElement) {
+            return;
+        }
+
+        persistVideoPanelHeight(videoPanelContainer.getBoundingClientRect().height);
     };
 
     const onFullscreenChange = () => {
@@ -199,7 +231,17 @@ function initVideoPanelResize() {
 
     document.addEventListener('fullscreenchange', onFullscreenChange);
     window.addEventListener('resize', enforceVideoHeightBounds);
-    enforceVideoHeightBounds();
+    const storedVideoPanelHeight = loadStoredVideoPanelHeight();
+    if (storedVideoPanelHeight !== null) {
+        const maxHeight = getVideoPanelMaxHeight();
+        const boundedHeight = Math.min(
+            Math.max(storedVideoPanelHeight, MIN_VIDEO_PANEL_HEIGHT),
+            maxHeight
+        );
+        syncLayoutFromVideoHeight(boundedHeight);
+    } else {
+        enforceVideoHeightBounds();
+    }
 }
 
 initVideoPanelResize();

@@ -659,6 +659,10 @@ async function restoreQuickMuteSnapshot() {
         }
     }
 
+    if (snapshot.screenWasSharing) {
+        setScreenShareAudioMuted(snapshot.screenShareAudioWasMuted);
+    }
+
     if (snapshot.cameraWasEnabled) {
         try {
             await startCameraTrack();
@@ -705,10 +709,14 @@ async function toggleQuickMuteAll() {
         micWasEnabled: Boolean(micTrack && micTrack.readyState === 'live' && micTrack.enabled),
         cameraWasEnabled: Boolean(cameraTrack && cameraTrack.readyState === 'live'),
         screenWasSharing: videoManager.streams.has("displayVideo"),
+        screenShareAudioWasMuted: isScreenShareAudioMuted(),
         videoPlaybackStates: captureAllVideoPlaybackStates()
     };
 
     muteAllVideoPlayback();
+    if (quickMuteSnapshot.screenWasSharing) {
+        setScreenShareAudioMuted(true);
+    }
 
     if (quickMuteSnapshot.cameraWasEnabled) {
         stopCameraTrack();

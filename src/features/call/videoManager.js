@@ -20,6 +20,8 @@ export class VideoStreamManager {
         this.tileElements = new Map();
         this.speakingStates = new Map();
         this.renderSuspendedStates = new Map();
+        this.streamAudioElements = new Map();
+        this.streamPlaybackStates = new Map();
         this.layoutMode = 'grid';
         this.mainVideoId = null;
         this.volumeContextMenu = null;
@@ -229,6 +231,7 @@ export class VideoStreamManager {
      */
     openVolumeMenu(videoElement, x, y) {
         this.closeVolumeMenu();
+        const streamId = this.getStreamIdByVideoElement(videoElement);
 
         const menu = document.createElement('div');
         menu.className = 'video-volume-menu';
@@ -255,23 +258,30 @@ export class VideoStreamManager {
         valueLabel.className = 'video-volume-value';
 
         const syncUi = () => {
-            const volumePercent = Math.round((videoElement.volume ?? 1) * 100);
+            const playbackState = this.getStreamPlaybackState(streamId, videoElement);
+            const volumePercent = Math.round(playbackState.volume * 100);
             slider.value = String(volumePercent);
             valueLabel.textContent = `${volumePercent}%`;
-            muteButton.textContent = videoElement.muted ? t('video.unmute') : t('video.mute');
+            muteButton.textContent = playbackState.muted ? t('video.unmute') : t('video.mute');
         };
 
         muteButton.addEventListener('click', (event) => {
             event.stopPropagation();
-            videoElement.muted = !videoElement.muted;
+            const playbackState = this.getStreamPlaybackState(streamId, videoElement);
+            this.applyStreamPlaybackState(streamId, {
+                ...playbackState,
+                muted: !playbackState.muted
+            }, videoElement);
             syncUi();
         });
 
         slider.addEventListener('input', (event) => {
             event.stopPropagation();
             const value = Number(slider.value) / 100;
-            videoElement.volume = value;
-            videoElement.muted = value === 0;
+            this.applyStreamPlaybackState(streamId, {
+                volume: value,
+                muted: value === 0 ? true : false
+            }, videoElement);
             syncUi();
         });
 
@@ -290,6 +300,169 @@ export class VideoStreamManager {
 
         this.volumeContextMenu = menu;
         syncUi();
+    }
+
+    /**
+     * Returns managed stream id for a video element.
+     *
+     * @param {HTMLVideoElement|null|undefined} videoElement
+     * @returns {string}
+     */
+    getStreamIdByVideoElement(videoElement) {
+        const tile = videoElement ? videoElement.closest('.video-tile') : null;
+        return tile?.dataset?.streamId || '';
+    }
+
+    /**
+     * Registers hidden or external audio element associated with a stream tile.
+     *
+     * @param {string} streamId
+     * @param {HTMLMediaElement|null|undefined} mediaElement
+     * @returns {void}
+     */
+    registerStreamAudioElement(streamId, mediaElement) {
+        if (!streamId || !mediaElement) {
+            return;
+        }
+
+        if (!this.streamAudioElements.has(streamId)) {
+            this.streamAudioElements.set(streamId, new Set());
+        }
+
+        const elements = this.streamAudioElements.get(streamId);
+        elements.add(mediaElement);
+
+        const savedState = this.streamPlaybackStates.get(streamId);
+        if (savedState) {
+            this.applyPlaybackStateToElement(mediaElement, savedState);
+            return;
+        }
+
+        this.streamPlaybackStates.set(streamId, this.readPlaybackStateFromElement(mediaElement));
+    }
+
+    /**
+     * Unregisters hidden or external audio element associated with a stream tile.
+     *
+     * @param {string} streamId
+     * @param {HTMLMediaElement|null|undefined} mediaElement
+     * @returns {void}
+     */
+    unregisterStreamAudioElement(streamId, mediaElement) {
+        if (!streamId || !mediaElement) {
+            return;
+        }
+
+        const elements = this.streamAudioElements.get(streamId);
+        if (!elements) {
+            return;
+        }
+
+        elements.delete(mediaElement);
+        if (elements.size === 0) {
+            this.streamAudioElements.delete(streamId);
+            if (!this.videoElements.has(streamId)) {
+                this.streamPlaybackStates.delete(streamId);
+            }
+        }
+    }
+
+    /**
+     * Returns playback state for a stream, preferring attached audio elements over video.
+     *
+     * @param {string} streamId
+     * @param {HTMLMediaElement|null|undefined} fallbackElement
+     * @returns {{muted: boolean, volume: number}}
+     */
+    getStreamPlaybackState(streamId, fallbackElement = null) {
+        const playbackElement = this.getPlaybackElements(streamId, fallbackElement)[0] || null;
+        if (playbackElement) {
+            const state = this.readPlaybackStateFromElement(playbackElement);
+            this.streamPlaybackStates.set(streamId, state);
+            return state;
+        }
+
+        return this.streamPlaybackStates.get(streamId) || {
+            muted: false,
+            volume: 1
+        };
+    }
+
+    /**
+     * Applies playback state to all elements associated with a stream.
+     *
+     * @param {string} streamId
+     * @param {{muted?: boolean, volume?: number}} nextState
+     * @param {HTMLMediaElement|null|undefined} fallbackElement
+     * @returns {void}
+     */
+    applyStreamPlaybackState(streamId, nextState = {}, fallbackElement = null) {
+        const currentState = this.getStreamPlaybackState(streamId, fallbackElement);
+        const normalizedState = {
+            muted: typeof nextState.muted === 'boolean' ? nextState.muted : currentState.muted,
+            volume: Number.isFinite(nextState.volume)
+                ? Math.max(0, Math.min(1, Number(nextState.volume)))
+                : currentState.volume
+        };
+
+        this.streamPlaybackStates.set(streamId, normalizedState);
+        this.getPlaybackElements(streamId, fallbackElement).forEach((element) => {
+            this.applyPlaybackStateToElement(element, normalizedState);
+        });
+    }
+
+    /**
+     * Returns media elements used for stream playback.
+     *
+     * @param {string} streamId
+     * @param {HTMLMediaElement|null|undefined} fallbackElement
+     * @returns {HTMLMediaElement[]}
+     */
+    getPlaybackElements(streamId, fallbackElement = null) {
+        const externalAudioElements = Array.from(this.streamAudioElements.get(streamId) || []).filter((element) => {
+            return Boolean(element && element.isConnected);
+        });
+
+        if (externalAudioElements.length) {
+            this.streamAudioElements.set(streamId, new Set(externalAudioElements));
+            return externalAudioElements;
+        }
+
+        if (fallbackElement) {
+            return [fallbackElement];
+        }
+
+        const videoElement = this.videoElements.get(streamId) || null;
+        return videoElement ? [videoElement] : [];
+    }
+
+    /**
+     * Reads playback state from a media element.
+     *
+     * @param {HTMLMediaElement} mediaElement
+     * @returns {{muted: boolean, volume: number}}
+     */
+    readPlaybackStateFromElement(mediaElement) {
+        return {
+            muted: Boolean(mediaElement?.muted),
+            volume: Number.isFinite(mediaElement?.volume) ? Number(mediaElement.volume) : 1
+        };
+    }
+
+    /**
+     * Applies playback state to a media element.
+     *
+     * @param {HTMLMediaElement} mediaElement
+     * @param {{muted: boolean, volume: number}} state
+     * @returns {void}
+     */
+    applyPlaybackStateToElement(mediaElement, state) {
+        if (!mediaElement) {
+            return;
+        }
+
+        mediaElement.volume = state.volume;
+        mediaElement.muted = state.muted;
     }
 
     /**
@@ -1084,6 +1257,8 @@ export class VideoStreamManager {
 
         const streamIds = Array.from(this.videoElements.keys());
         streamIds.forEach((id) => this.removeStream(id));
+        this.streamAudioElements.clear();
+        this.streamPlaybackStates.clear();
         this.emitLayoutChanged();
     }
 }

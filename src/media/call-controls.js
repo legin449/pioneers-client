@@ -555,10 +555,12 @@ function captureAllVideoPlaybackStates() {
     const states = {};
     Array.from(videoManager.videoElements.entries()).forEach(([streamId, videoElement]) => {
         if (!videoElement) return;
-        states[streamId] = {
-            muted: Boolean(videoElement.muted),
-            volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1
-        };
+        states[streamId] = typeof videoManager.getStreamPlaybackState === 'function'
+            ? videoManager.getStreamPlaybackState(streamId, videoElement)
+            : {
+                muted: Boolean(videoElement.muted),
+                volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1
+            };
     });
     return states;
 }
@@ -576,10 +578,12 @@ function registerQuickMuteVideoState(streamId, videoElement) {
     }
 
     if (!quickMuteSnapshot.videoPlaybackStates[streamId]) {
-        quickMuteSnapshot.videoPlaybackStates[streamId] = {
-            muted: Boolean(videoElement.muted),
-            volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1
-        };
+        quickMuteSnapshot.videoPlaybackStates[streamId] = typeof videoManager.getStreamPlaybackState === 'function'
+            ? videoManager.getStreamPlaybackState(streamId, videoElement)
+            : {
+                muted: Boolean(videoElement.muted),
+                volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1
+            };
     }
 }
 
@@ -589,8 +593,17 @@ function registerQuickMuteVideoState(streamId, videoElement) {
  * @returns {void}
  */
 function muteAllVideoPlayback() {
-    Array.from(videoManager.videoElements.values()).forEach((videoElement) => {
+    Array.from(videoManager.videoElements.entries()).forEach(([streamId, videoElement]) => {
         if (!videoElement) return;
+        if (typeof videoManager.applyStreamPlaybackState === 'function') {
+            const playbackState = videoManager.getStreamPlaybackState(streamId, videoElement);
+            videoManager.applyStreamPlaybackState(streamId, {
+                ...playbackState,
+                muted: true
+            }, videoElement);
+            return;
+        }
+
         videoElement.muted = true;
     });
 }
@@ -606,6 +619,11 @@ function restoreAllVideoPlayback(states = {}) {
         if (!videoElement) return;
         const state = states[streamId];
         if (!state) return;
+        if (typeof videoManager.applyStreamPlaybackState === 'function') {
+            videoManager.applyStreamPlaybackState(streamId, state, videoElement);
+            return;
+        }
+
         videoElement.volume = state.volume;
         videoElement.muted = state.muted;
     });

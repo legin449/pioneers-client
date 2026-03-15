@@ -581,6 +581,9 @@ function cleanupSubscribedTrack(trackKey) {
     }
 
     if (entry.kind === Track.Kind.Audio && entry.element) {
+        if (entry.streamId && typeof videoManager.unregisterStreamAudioElement === 'function') {
+            videoManager.unregisterStreamAudioElement(entry.streamId, entry.element);
+        }
         entry.element.remove();
     }
 
@@ -667,6 +670,10 @@ function handleTrackSubscribed(track, publication, participant) {
 
         if (mediaStream && streamId) {
             startAudioActivityMonitor(audioActivityKey, mediaStream, streamId);
+        }
+
+        if (streamId && typeof videoManager.registerStreamAudioElement === 'function') {
+            videoManager.registerStreamAudioElement(streamId, audioElement);
         }
 
         subscribedTrackEntries.set(trackKey, {

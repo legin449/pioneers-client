@@ -1015,6 +1015,29 @@ body.app-video-only .video-panel {
   height: 74px;
 }
 
+.thumbnail-tile .stream-notice-overlay {
+  padding: 8px;
+  background: linear-gradient(180deg, rgba(7, 10, 15, 0.16), rgba(7, 10, 15, 0.42));
+}
+
+.thumbnail-tile .stream-notice-panel {
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: rgba(13, 17, 23, 0.74);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+
+.thumbnail-tile .stream-notice-title {
+  margin-bottom: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.thumbnail-tile .stream-notice-body {
+  display: none;
+}
+
 .thumbnail-tile .resizable-container {
   object-fit: cover;
 }

@@ -697,30 +697,39 @@ function handleTrackSubscribed(track, publication, participant) {
 
     const streamId = getRemoteStreamId(track, publication, participant);
     const mediaStream = getTrackMediaStream(track, publication);
+    const isNewRemoteStream = !videoManager.streams.has(streamId);
+    const source = resolveTrackSource(track, publication);
 
     if (!mediaStream) {
         logLiveKit('track-subscribe-missing-stream', {
             participant: participant?.identity || '',
             trackKey,
-            source: resolveTrackSource(track, publication)
+            source
         });
         return;
     }
 
     videoManager.addStream(mediaStream, streamId);
+    if (
+        isNewRemoteStream &&
+        (source === Track.Source.Camera || source === Track.Source.ScreenShare) &&
+        typeof playAppNotificationSound === 'function'
+    ) {
+        playAppNotificationSound('new-remote-stream');
+    }
     setRemoteAvatarParticipant(streamId, participant?.identity || '');
     bindRemoteAvatarSync(mediaStream);
     logLiveKit('track-subscribed', {
         participant: participant?.identity || '',
         trackKey,
         streamId,
-        source: resolveTrackSource(track, publication)
+        source
     });
 
     subscribedTrackEntries.set(trackKey, {
         kind: Track.Kind.Video,
         streamId,
-        source: resolveTrackSource(track, publication),
+        source,
         participantIdentity: participant?.identity || ''
     });
 }

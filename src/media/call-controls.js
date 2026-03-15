@@ -124,7 +124,7 @@ function setScreenShareNoticeVisible(visible) {
         return;
     }
 
-    videoManager.setStreamNotice('displayVideo', t('call.screenSharePausedNotice'), visible);
+    videoManager.setStreamNotice('displayVideo', t('video.paused'), visible);
 }
 
 function isScreenShareFocused() {

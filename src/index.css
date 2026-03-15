@@ -993,13 +993,16 @@ body.app-video-only .video-panel {
   max-height: 34%;
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.24);
-  padding: 8px;
+  padding: 10px;
+  box-sizing: border-box;
   overflow: hidden;
 }
 
 .thumbnails-row {
   display: flex;
   gap: 8px;
+  padding: 4px;
+  box-sizing: border-box;
   overflow-x: auto;
   overflow-y: hidden;
   width: 100%;
@@ -1028,7 +1031,7 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock {
   width: fit-content;
   max-width: calc(100vw - 24px);
   max-height: fit-content;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid rgba(238, 106, 89, 0.62);
   background: rgba(0, 0, 0, 0.2);
   backdrop-filter: blur(3px);

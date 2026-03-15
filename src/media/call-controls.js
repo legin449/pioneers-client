@@ -7,6 +7,16 @@ import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getScreenShar
 import { logMicrophoneState } from '../ui/app-status.js';
 import { getActiveScreenShareAudioTracks, getScreenShareAudioStream, hasScreenShareAudioTrack, isScreenShareAudioMuted, setScreenShareAudioMutedState, setScreenShareAudioStream, setScreenShareTransmissionPausedState } from './screen-share-runtime.js';
 import { VIDEO_MANAGER_LAYOUT_EVENT_NAME } from '../features/call/videoManager.js';
+import { getCallee } from '../features/auth/auth-state.js';
+import { sendSignalPayload } from '../features/presence/signal-transport.js';
+import {
+    leaveLiveKitCall,
+    publishLiveKitScreenShareStream,
+    startLiveKitScreenShare,
+    startOutgoingLiveKitCall,
+    stopLiveKitScreenShare,
+    syncLiveKitScreenShareAudioMuted
+} from '../features/call/livekit.js';
 import { t } from '../ui/i18n.js';
 
 const APP_NAME = 'pioneers-client';
@@ -74,15 +84,11 @@ async function getDisplayMediaWithLinuxAudioFallback(settings) {
 }
 
 function getCurrentCallee() {
-    return window.AppRuntime?.state?.call?.callee || window.Callee || null;
+    return getCallee();
 }
 
 function sendAppSignal(type, data, to) {
-    if (typeof window !== 'undefined' && typeof window.sendCallSignal === 'function') {
-        return window.sendCallSignal(type, data, to);
-    }
-
-    return false;
+    return sendSignalPayload(type, data, to);
 }
 
 function hasActiveLiveKitSession() {
@@ -91,19 +97,6 @@ function hasActiveLiveKitSession() {
 
 function hasActiveCallRuntime() {
     return Boolean(window.AppRuntime?.state?.call?.activeCall);
-}
-
-function callLiveKitApi(methodName, ...args) {
-    if (typeof window === 'undefined') {
-        return undefined;
-    }
-
-    const method = window[methodName];
-    if (typeof method !== 'function') {
-        return undefined;
-    }
-
-    return method(...args);
 }
 
 function callCallSessionApi(methodName, ...args) {
@@ -191,7 +184,7 @@ function applyScreenShareAudioMuteState() {
     getActiveScreenShareAudioTracks().forEach((track) => {
         track.enabled = shouldEnableAudio;
     });
-    void callLiveKitApi('syncLiveKitScreenShareAudioMuted', isScreenShareAudioMuted());
+    void syncLiveKitScreenShareAudioMuted(isScreenShareAudioMuted());
     updateScreenShareAudioMuteButtonState();
 }
 
@@ -439,10 +432,10 @@ async function startScreenShare(startAttemptId) {
 
                 const nextDisplayStream = await getDisplayMediaWithLinuxAudioFallback(settings);
                 await attachVirtualAudioToScreenShare(nextDisplayStream);
-                await callLiveKitApi('publishLiveKitScreenShareStream', nextDisplayStream);
+                await publishLiveKitScreenShareStream(nextDisplayStream);
                 displayStream = nextDisplayStream;
             } else {
-                displayStream = await callLiveKitApi('startLiveKitScreenShare', settings);
+                displayStream = await startLiveKitScreenShare(settings);
             }
 
             if (displayStream) {
@@ -527,7 +520,7 @@ function stopScreenShare() {
     }
 
     if (hasActiveLiveKitSession()) {
-        void callLiveKitApi('stopLiveKitScreenShare');
+        void stopLiveKitScreenShare();
     }
 
     stopDisplayStreamTracks(displayStream);
@@ -536,7 +529,6 @@ function stopScreenShare() {
         videoManager.removeStream("displayVideo");
     }
 
-    displaySender = null;
     displayStream = null;
     updateStreamButtonState();
     updateScreenShareAudioMuteButtonState();
@@ -1098,7 +1090,7 @@ callButton.addEventListener('click', async () => {
 
     if (isCallSessionActive()) {
         if (hasActiveLiveKitSession()) {
-            await callLiveKitApi('leaveLiveKitCall', 'ended-by-user');
+            await leaveLiveKitCall('ended-by-user');
         } else {
             if (callee) {
                 sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
@@ -1121,7 +1113,7 @@ callButton.addEventListener('click', async () => {
         console.error('Microphone access failed:', error);
     }
     try {
-        await callLiveKitApi('startOutgoingLiveKitCall');
+        await startOutgoingLiveKitCall();
     } catch (error) {
         console.error('Failed to start outgoing LiveKit call:', error);
         updateCallActionButtonState();
@@ -1185,7 +1177,7 @@ if (endCall) {
     endCall.addEventListener("click", async () => {
         const callee = getCurrentCallee();
         if (hasActiveLiveKitSession()) {
-            await callLiveKitApi('leaveLiveKitCall', 'ended-by-user');
+            await leaveLiveKitCall('ended-by-user');
         } else {
             if (callee) {
                 sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
@@ -1210,7 +1202,6 @@ export async function emptyStreams() {
     void stopAudioRouterForScreenShare();
     stopDisplayStreamTracks(displayStream);
     videoManager.removeAllStreams();
-    displaySender = null;
     displayStream = null;
     resetQuickMuteState();
     syncMediaControlStates();
@@ -1226,7 +1217,6 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
         const hadScreenShareTile = videoManager.streams.has("displayVideo");
         displayStream = event?.detail?.stream || null;
         if (!displayStream) {
-            displaySender = null;
             setScreenShareTransmissionPausedState(false);
             setScreenShareNoticeVisible(false);
             if (videoManager.streams.has("displayVideo")) {
@@ -1250,10 +1240,6 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
         void queueScreenShareFocusOptimizationSync();
     });
-}
-
-if (typeof window !== 'undefined') {
-    window.refreshMediaDeviceDropdowns = refreshMediaDeviceDropdowns;
 }
 
 syncMediaControlStates();

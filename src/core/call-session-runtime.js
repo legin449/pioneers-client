@@ -40,21 +40,23 @@ function exitDocumentFullscreen() {
 }
 
 function leaveActiveLiveKitRoom(reason) {
-    if (typeof window === 'undefined') {
+    const hasActiveLiveKitCall = Boolean(window.AppRuntime?.state?.livekit?.room);
+    if (!hasActiveLiveKitCall) {
         return;
     }
 
-    const hasActiveLiveKitCall = typeof window.hasActiveLiveKitCall === 'function'
-        ? window.hasActiveLiveKitCall()
-        : Boolean(window.AppRuntime?.state?.livekit?.room);
+    // Lazy import avoids turning generic call cleanup into a hard dependency cycle with livekit.js.
+    import('../features/call/livekit.js')
+        .then((module) => {
+            if (typeof module.leaveLiveKitCall === 'function') {
+                return module.leaveLiveKitCall(reason, { notifyPeer: false });
+            }
 
-    if (!hasActiveLiveKitCall || typeof window.leaveLiveKitCall !== 'function') {
-        return;
-    }
-
-    Promise.resolve(window.leaveLiveKitCall(reason, { notifyPeer: false })).catch((error) => {
-        console.error('Failed to leave LiveKit room during call reset:', error);
-    });
+            return null;
+        })
+        .catch((error) => {
+            console.error('Failed to leave LiveKit room during call reset:', error);
+        });
 }
 
 export function handleCallSessionSignalingReconnected(context = {}) {
@@ -68,6 +70,7 @@ export function handleCallSessionSignalingReconnected(context = {}) {
 export function resetCallSession(reason = 'unknown', options = {}) {
     const { skipLeave = false } = options;
     if (!skipLeave) {
+        // Most callers want a full teardown; skipLeave is only for paths that already disconnected the room.
         leaveActiveLiveKitRoom(reason);
     }
 
@@ -90,9 +93,4 @@ export function resetCallSession(reason = 'unknown', options = {}) {
     updateCallActionButtonState();
     syncLocalAvatarTile();
     logger(`Call session reset: ${reason}`);
-}
-
-if (typeof window !== 'undefined') {
-    window.resetCallSession = resetCallSession;
-    window.handleCallSessionSignalingReconnected = handleCallSessionSignalingReconnected;
 }

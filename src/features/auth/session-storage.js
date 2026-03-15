@@ -1,11 +1,5 @@
 const AUTH_SESSION_VERSION = 2;
 const AUTH_SESSION_STORAGE_KEY = 'pioneers_auth_session_v2';
-const AUTH_SESSION_LEGACY_KEYS = [
-    'pioneers_auth_session',
-    'pioneers_auth_session:packaged',
-    'pioneers_auth_session:test',
-    'pioneers_auth_session:unknown'
-];
 
 /**
  * @returns {{invoke: (channel: string, ...args: unknown[]) => Promise<unknown>}|null}
@@ -19,7 +13,7 @@ function getAppBridge() {
 }
 
 /**
- * Invokes IPC channel via preload bridge or legacy ipcRenderer fallback.
+ * Invokes IPC channel via preload bridge.
  *
  * @param {string} channel
  * @param {...unknown} args
@@ -68,29 +62,6 @@ function normalizeAuthSession(raw) {
  */
 function clearLocalAuthStorage() {
     localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
-    AUTH_SESSION_LEGACY_KEYS.forEach((key) => localStorage.removeItem(key));
-}
-
-/**
- * @returns {string|null}
- */
-function readRawAuthSessionFromLocalStorage() {
-    const current = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
-    if (current) {
-        return current;
-    }
-
-    for (const key of AUTH_SESSION_LEGACY_KEYS) {
-        const legacy = localStorage.getItem(key);
-        if (!legacy) {
-            continue;
-        }
-
-        localStorage.setItem(AUTH_SESSION_STORAGE_KEY, legacy);
-        return legacy;
-    }
-
-    return null;
 }
 
 /**
@@ -186,7 +157,7 @@ export async function loadAuthSession() {
         }
     }
 
-    const rawLocal = readRawAuthSessionFromLocalStorage();
+    const rawLocal = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
     const parsedLocal = parseAndValidateRawAuthSession(rawLocal);
     if (parsedLocal) {
         return parsedLocal;

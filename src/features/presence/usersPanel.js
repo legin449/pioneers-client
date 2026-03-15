@@ -1,22 +1,20 @@
-import {getApiUrl} from '../../config/server-config.js';
-import { setCallee as setAuthCallee } from '../auth/auth-state.js';
-import {callButton, userList} from '../../ui/dom-elements.js';
+import { getCallee, getCaller, setCallee } from '../auth/auth-state.js';
+import { authFetch } from '../auth/login.js';
+import { inviteUserToActiveLiveKitRoom } from '../call/livekit.js';
+import { callButton, userList } from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
 import { t } from '../../ui/i18n.js';
 import { updateCallActionButtonState } from '../../media/call-controls.js';
+
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
 let userInviteMenu = null;
 let userInviteMenuTarget = null;
 
-function getCurrentCaller() {
-    return window.AppRuntime?.state?.call?.caller || window.Caller || null;
-}
-
 function getCurrentUsernames() {
     const runtimeAuth = window.AppRuntime?.state?.auth?.authState || null;
     const candidates = [
-        getCurrentCaller(),
+        getCaller(),
         runtimeAuth?.username,
         runtimeAuth?.client
     ];
@@ -37,24 +35,11 @@ function isCurrentUser(username) {
 }
 
 function getCurrentCallee() {
-    return window.AppRuntime?.state?.call?.callee || window.Callee || null;
+    return getCallee();
 }
 
 function setCurrentCallee(value) {
-    setAuthCallee(value);
-    if (typeof window !== 'undefined') {
-        window.Callee = value;
-    }
-}
-
-function getCurrentApiKey() {
-    return window.AppRuntime?.state?.auth?.apiKey || window.apiKey || '';
-}
-
-function getAuthFetch() {
-    return typeof window !== 'undefined' && typeof window.authFetch === 'function'
-        ? window.authFetch
-        : null;
+    setCallee(value);
 }
 
 function hasActiveLiveKitRoom() {
@@ -62,11 +47,7 @@ function hasActiveLiveKitRoom() {
 }
 
 function inviteUserToCurrentRoom(username) {
-    if (typeof window === 'undefined' || typeof window.inviteUserToActiveLiveKitRoom !== 'function') {
-        throw new Error('LiveKit room invite API is unavailable');
-    }
-
-    return window.inviteUserToActiveLiveKitRoom(username);
+    return inviteUserToActiveLiveKitRoom(username);
 }
 
 function closeUserInviteMenu() {
@@ -168,6 +149,18 @@ function openUserInviteMenu(username, anchorX, anchorY) {
     menu.style.top = `${nextTop}px`;
 }
 
+function notifyCalleeSelected(username) {
+    if (typeof onCalleeSelected === 'function') {
+        onCalleeSelected(username);
+    }
+}
+
+function selectUser(username) {
+    setCurrentCallee(username);
+    renderUsersList();
+    notifyCalleeSelected(username);
+}
+
 /**
  * Enables call button only when a valid callee is selected.
  *
@@ -195,24 +188,12 @@ if (userSearchInput) {
  */
 export async function GetOnliners() {
     try {
-        let response;
-        const authFetch = getAuthFetch();
-        if (authFetch) {
-            response = await authFetch('/api/v1/getOnline', {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json'
-                }
-            });
-        } else {
-            response = await fetch(getApiUrl('/api/v1/getOnline'), {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + getCurrentApiKey()
-                }
-            });
-        }
+        const response = await authFetch('/api/v1/getOnline', {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
 
         if (!response.ok) {
             throw new Error(`Failed to get online users: ${response.status}`);
@@ -256,90 +237,85 @@ function normalizeUsers(data) {
         .filter((user) => user.username && !isCurrentUser(user.username));
 }
 
-/**
- * Renders users list with filtering and selected user highlighting.
- *
- * @returns {void}
- */
-function renderUsersList() {
-    const callee = getCurrentCallee();
-    const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === callee);
-    if (callee && !selectedUserStillOnline) {
-        setCurrentCallee(null);
-        if (typeof onCalleeSelected === 'function') {
-            onCalleeSelected(null);
-        }
-    }
-
-    userList.innerHTML = '';
-    const query = (userSearchInput?.value || '').trim().toLowerCase();
-    const filtered = onlineUsersCache
+function getFilteredUsers(query) {
+    return onlineUsersCache
         .filter((user) => !isCurrentUser(user.username))
         .filter((user) => user.username.toLowerCase().includes(query))
         .sort((a, b) => {
             if (a.online !== b.online) {
                 return a.online ? -1 : 1;
             }
+
             return a.username.localeCompare(b.username, undefined, { sensitivity: 'base' });
         });
+}
+
+function createUserItem(user, selectedUsername) {
+    const item = document.createElement('li');
+    item.className = 'user-item';
+    item.dataset.username = user.username;
+
+    const left = document.createElement('div');
+    left.className = 'user-item-main';
+
+    const status = document.createElement('span');
+    status.className = `user-status-dot ${user.online ? 'online' : 'offline'}`;
+    status.title = user.online ? t('common.onlineTitle') : t('common.offlineTitle');
+
+    const name = document.createElement('span');
+    name.className = 'user-name';
+    name.textContent = user.username;
+
+    left.appendChild(status);
+    left.appendChild(name);
+
+    const state = document.createElement('span');
+    state.className = 'user-presence';
+    state.textContent = user.online ? t('common.online') : t('common.offline');
+
+    item.appendChild(left);
+    item.appendChild(state);
+
+    if (selectedUsername === user.username) {
+        item.classList.add('selected');
+    }
+
+    item.addEventListener('click', () => {
+        selectUser(user.username);
+        logger(user.username);
+    });
+
+    item.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        selectUser(user.username);
+        openUserInviteMenu(user.username, event.clientX, event.clientY);
+    });
+
+    return item;
+}
+
+/**
+ * Renders users list with filtering and selected user highlighting.
+ *
+ * @returns {void}
+ */
+function renderUsersList() {
+    const selectedUsername = getCurrentCallee();
+    const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === selectedUsername);
+    if (selectedUsername && !selectedUserStillOnline) {
+        setCurrentCallee(null);
+        notifyCalleeSelected(null);
+    }
+
+    userList.innerHTML = '';
+    const query = (userSearchInput?.value || '').trim().toLowerCase();
+    const filtered = getFilteredUsers(query);
 
     filtered.forEach((user) => {
-        const item = document.createElement('li');
-        item.className = 'user-item';
-        item.dataset.username = user.username;
-
-        const left = document.createElement('div');
-        left.className = 'user-item-main';
-
-        const status = document.createElement('span');
-        status.className = `user-status-dot ${user.online ? 'online' : 'offline'}`;
-        status.title = user.online ? t('common.onlineTitle') : t('common.offlineTitle');
-
-        const name = document.createElement('span');
-        name.className = 'user-name';
-        name.textContent = user.username;
-
-        left.appendChild(status);
-        left.appendChild(name);
-
-        const state = document.createElement('span');
-        state.className = 'user-presence';
-        state.textContent = user.online ? t('common.online') : t('common.offline');
-
-        item.appendChild(left);
-        item.appendChild(state);
-
-        if (callee === user.username) {
-            item.classList.add('selected');
-        }
-
-        item.addEventListener('click', () => {
-            setCurrentCallee(user.username);
-            renderUsersList();
-            if (typeof onCalleeSelected === 'function') {
-                onCalleeSelected(user.username);
-            }
-            logger(user.username);
-        });
-
-        item.addEventListener('contextmenu', (event) => {
-            event.preventDefault();
-            setCurrentCallee(user.username);
-            renderUsersList();
-            if (typeof onCalleeSelected === 'function') {
-                onCalleeSelected(user.username);
-            }
-            openUserInviteMenu(user.username, event.clientX, event.clientY);
-        });
-
-        userList.appendChild(item);
+        userList.appendChild(createUserItem(user, selectedUsername));
     });
 
     updateCallButtonAvailability();
 }
 
 updateCallButtonAvailability();
-
-if (typeof window !== 'undefined') {
-    window.GetOnliners = GetOnliners;
-}

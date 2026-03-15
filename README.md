@@ -56,7 +56,7 @@ npm run make
 - `src/config/server-config.js` — API/WS/LiveKit URLs и их persistence.
 - `src/features/auth/*` — auth state, login, refresh, session persistence.
 - `src/features/call/*` — incoming-call UX, LiveKit lifecycle, video manager.
-- `src/features/presence/*` — WebSocket signaling, online users, room invites.
+- `src/features/presence/*` — WebSocket signaling, signaling transport, online users, room invites.
 - `src/features/chat/*` — demo-чат.
 - `src/media/*` — локальные треки, screen share runtime, аватары, media controls.
 - `src/ui/*` — DOM refs, app status, audio notifications, resize, bootstrap, version modal.
@@ -66,11 +66,7 @@ npm run make
 - [README](README.md) — краткий обзор проекта и текущих ограничений.
 - [Архитектура](docs/ARCHITECTURE.md) — слои приложения и runtime-модель.
 - [Протокол](docs/PROTOCOL.md) — HTTP API, auth/session transport и WebSocket signaling.
-- [Целевая LiveKit-архитектура](docs/LIVEKIT_TARGET_ARCHITECTURE.md) — куда пришли и что еще не добито.
-- [Аудит миграции](docs/LIVEKIT_MIGRATION_AUDIT.md) — что уже закрыто и какие остаточные риски остались.
 - [План оставшихся работ](docs/LIVEKIT_MIGRATION_PLAN.md) — не исторические фазы, а текущий backlog.
-- [Technical analysis](docs/reviews/analyze.md) — короткий инженерный summary.
-- [Code review snapshot](docs/reviews/code-review.md) — сверка текущей ветки с оригиналом и остаточные находки.
 
 ## Runtime state
 
@@ -83,7 +79,7 @@ npm run make
 - `ws` — socket и состояние reconnect/heartbeat.
 - `ui` — ссылки на incoming-call элементы.
 
-Для совместимости сохранены только часть alias-глобалов, в основном вокруг media UI и исторических track/stream ссылок: `Caller`, `Callee`, `apiKey`, `quickMuteSnapshot` и несколько legacy media refs.
+Auth/call/signaling состояние больше не размазано по `window.*`-глобалам и читается через `AppRuntime.state` и модульные helper-ы. В media-домене еще остаются исторические runtime-поля уровня stream/track, но старые `*Sender`-поля уже удалены.
 
 ## Ограничения
 

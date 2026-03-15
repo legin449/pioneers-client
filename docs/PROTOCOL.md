@@ -114,8 +114,6 @@ Auth-сессия хранится в нескольких местах:
 
 - `localStorage`:
   - `pioneers_auth_session_v2`
-  - legacy keys для миграции
-  - `pioneers_auth_session_backup`
 - IPC-backed файл:
   - `app.getPath('userData')/auth-session.json`
 
@@ -125,14 +123,14 @@ IPC invoke-каналы:
 - `auth-session:read`
 - `auth-session:clear`
 
-Источником истины считается IPC-файл, если preload bridge доступен. `localStorage` используется как резервный и миграционный слой.
+Источником истины считается IPC-файл, если preload bridge доступен. `localStorage` используется как резервный слой для renderer/runtime.
 
 ## 5. WebSocket signaling
 
 URL строится из `getWsUrl()` и открывается в виде:
 
 ```text
-<ws-url>?token=<apiKey>
+<ws-url>?token=<access-token>
 ```
 
 ### Общий outbound формат
@@ -140,14 +138,14 @@ URL строится из `getWsUrl()` и открывается в виде:
 ```json
 {
   "type": "string",
-  "from": "Caller",
-  "to": "Callee",
+  "from": "caller-username",
+  "to": "callee-username",
   "data": {},
-  "token": "apiKey"
+  "token": "access-token"
 }
 ```
 
-Отправка идет через `sendCallSignal()` из `src/features/presence/websocket.js`.
+Отправка идет через signaling transport в `src/features/presence/signal-transport.js`; `src/features/presence/websocket.js` отвечает за lifecycle сокета и входящие события.
 
 ### Актуальные outbound типы
 

@@ -1,4 +1,6 @@
 import { setCallee } from '../auth/auth-state.js';
+import { acceptIncomingLiveKitCall } from './livekit.js';
+import { sendSignalPayload } from '../presence/signal-transport.js';
 import { buttons, callButton2, setVideoPanelVisible } from '../../ui/dom-elements.js';
 import { ensureLocalCameraTile, syncLocalAvatarTile } from '../../media/avatar.js';
 import { ensureMicTrack, ensureMicStartsMuted } from '../../media/local-tracks.js';
@@ -24,20 +26,7 @@ function hasActiveCallRuntime() {
 }
 
 function sendAppSignal(type, data, to) {
-    if (typeof window !== 'undefined' && typeof window.sendCallSignal === 'function') {
-        return window.sendCallSignal(type, data, to);
-    }
-
-    console.warn(`Skip signaling "${type}": sendCallSignal is unavailable`);
-    return false;
-}
-
-function callLiveKitApi(methodName, ...args) {
-    if (typeof window !== 'undefined' && typeof window[methodName] === 'function') {
-        return window[methodName](...args);
-    }
-
-    throw new Error(`LiveKit API "${methodName}" is unavailable`);
+    return sendSignalPayload(type, data, to);
 }
 
 function clearIncomingOfferTimeout() {
@@ -216,7 +205,7 @@ async function acceptIncomingCall() {
     syncLocalAvatarTile();
 
     try {
-        await callLiveKitApi('acceptIncomingLiveKitCall', pendingCall.data || {});
+        await acceptIncomingLiveKitCall(pendingCall.data || {});
         await ensureMicStartsMuted();
         setVideoPanelVisible(true);
         if (buttons) {

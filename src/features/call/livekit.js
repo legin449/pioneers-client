@@ -1,5 +1,6 @@
 import { Room, RoomEvent, Track } from 'livekit-client';
-import { apiKey, Callee } from '../auth/auth-state.js';
+import { getApiKey, getCallee } from '../auth/auth-state.js';
+import { sendSignalPayload } from '../presence/signal-transport.js';
 import { getLiveKitTokenUrl, getLiveKitUrl } from '../../config/server-config.js';
 import { videoManager } from '../../core/video-manager-runtime.js';
 import { buttons, callButton2, setVideoPanelVisible } from '../../ui/dom-elements.js';
@@ -12,6 +13,7 @@ export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-upd
 
 let activeRoom = null;
 let audioActivityContext = null;
+// Rooms scheduled for disconnect stay in this set so late events do not rebuild UI state.
 const ignoredRooms = new WeakSet();
 const liveKitSessionState = {
     hadRemoteParticipants: false,
@@ -20,6 +22,8 @@ const liveKitSessionState = {
 };
 const subscribedTrackEntries = new Map();
 const audioActivityMonitors = new Map();
+// We keep both raw tracks and LiveKit publications because some operations need the media track
+// while others need publication-level mute/unpublish APIs.
 const publishedLocalTracks = {
     microphone: null,
     camera: null,
@@ -32,6 +36,27 @@ const publishedLocalPublications = {
     screenShare: null,
     screenShareAudio: null
 };
+
+function setPublishedLocalTrackState(trackKey, publication = null, track = undefined) {
+    publishedLocalPublications[trackKey] = publication || null;
+
+    if (track !== undefined) {
+        publishedLocalTracks[trackKey] = track || null;
+        return;
+    }
+
+    publishedLocalTracks[trackKey] = publication?.track?.mediaStreamTrack || null;
+}
+
+function clearPublishedLocalTrackState(trackKey) {
+    setPublishedLocalTrackState(trackKey, null, null);
+}
+
+function resetPublishedLocalTrackState() {
+    Object.keys(publishedLocalTracks).forEach((trackKey) => {
+        clearPublishedLocalTrackState(trackKey);
+    });
+}
 
 function getAudioActivityContext() {
     const AudioCtx = typeof window !== 'undefined'
@@ -143,6 +168,7 @@ function startAudioActivityMonitor(monitorKey, stream, streamId) {
             sum += normalized * normalized;
         }
 
+        // A lightly smoothed RMS level gives avatar speaking feedback without flickering on noise.
         const rms = Math.sqrt(sum / samples.length);
         smoothedLevel = Math.max(rms, smoothedLevel * 0.86);
 
@@ -213,7 +239,7 @@ function getCurrentUsername() {
 }
 
 function getCurrentCallee() {
-    return window.AppRuntime?.state?.call?.callee || window.Callee || Callee || '';
+    return getCallee() || '';
 }
 
 function sanitizeRoomNamePart(value) {
@@ -379,12 +405,7 @@ function getRuntimeState() {
 }
 
 function sendAppSignal(type, data, to) {
-    if (typeof window !== 'undefined' && typeof window.sendCallSignal === 'function') {
-        return window.sendCallSignal(type, data, to);
-    }
-
-    console.warn(`Skip signaling "${type}": sendCallSignal is unavailable`);
-    return false;
+    return sendSignalPayload(type, data, to);
 }
 
 function logLiveKit(action, details = {}) {
@@ -462,6 +483,7 @@ function scheduleLeaveWhenAlone(room, reason = 'room-empty') {
     }
 
     clearAloneRoomTimeout();
+    // Leaving is delayed briefly so short participant reconnect blips do not instantly tear down the call.
     liveKitSessionState.aloneTimeoutId = setTimeout(() => {
         liveKitSessionState.aloneTimeoutId = null;
 
@@ -839,6 +861,67 @@ function buildPreviewStreamFromPublication(publication) {
     return previewStream;
 }
 
+function applyScreenSharePreviewStream(previewStream) {
+    if (!previewStream) {
+        if (videoManager.streams.has(LOCAL_SCREEN_SHARE_STREAM_ID)) {
+            videoManager.removeStream(LOCAL_SCREEN_SHARE_STREAM_ID);
+        }
+        emitScreenSharePreviewUpdated(null);
+        return null;
+    }
+
+    videoManager.addStream(previewStream, LOCAL_SCREEN_SHARE_STREAM_ID, {
+        muted: true
+    });
+    emitScreenSharePreviewUpdated(previewStream);
+    return previewStream;
+}
+
+async function waitForLocalScreenSharePreview(room = activeRoom, timeoutMs = 3000) {
+    const startedAt = Date.now();
+    let previewStream = syncLocalScreenSharePreview(room);
+
+    // Some browsers publish the screen-share track asynchronously after the permission picker closes.
+    while (!previewStream && Date.now() - startedAt < timeoutMs) {
+        await new Promise((resolve) => {
+            setTimeout(resolve, 50);
+        });
+        previewStream = syncLocalScreenSharePreview(room);
+    }
+
+    return previewStream;
+}
+
+function handleLocalTrackLifecycleEvent(action, publication) {
+    const trackKey = getScreenShareTrackKey(publication?.source);
+    if (!trackKey) {
+        return;
+    }
+
+    if (action === 'unpublished') {
+        clearPublishedLocalTrackState(trackKey);
+    } else {
+        setPublishedLocalTrackState(trackKey, publication || null);
+    }
+
+    logLiveKit(`local-track-${action}`, {
+        source: publication?.source || '',
+        trackKey
+    });
+    syncLocalScreenSharePreview(activeRoom);
+}
+
+function createRoomEventHandler(room, handler) {
+    return (...args) => {
+        // Disconnect cleanup can race with late RoomEvent callbacks; ignore them once room is retired.
+        if (shouldIgnoreRoomEvent(room)) {
+            return;
+        }
+
+        handler(...args);
+    };
+}
+
 function cleanupLiveKitUi() {
     clearAloneRoomTimeout();
     liveKitSessionState.hadRemoteParticipants = false;
@@ -866,10 +949,7 @@ function cleanupLiveKitUi() {
         connectionState: 'disconnected',
         participants: []
     });
-    Object.keys(publishedLocalTracks).forEach((trackKey) => {
-        publishedLocalTracks[trackKey] = null;
-        publishedLocalPublications[trackKey] = null;
-    });
+    resetPublishedLocalTrackState();
     stopAudioActivityMonitor('local:microphone');
     stopAudioActivityMonitor('local:screenShareAudio');
     syncCallRuntime(false);
@@ -903,20 +983,8 @@ function syncScreenSharePublicationState(room = activeRoom) {
     const screenSharePublication = localParticipant?.getTrackPublication(Track.Source.ScreenShare) || null;
     const screenShareAudioPublication = localParticipant?.getTrackPublication(Track.Source.ScreenShareAudio) || null;
 
-    publishedLocalPublications.screenShare = screenSharePublication;
-    publishedLocalPublications.screenShareAudio = screenShareAudioPublication;
-
-    if (!screenSharePublication) {
-        publishedLocalTracks.screenShare = null;
-    } else if (screenSharePublication?.track?.mediaStreamTrack) {
-        publishedLocalTracks.screenShare = screenSharePublication.track.mediaStreamTrack;
-    }
-
-    if (!screenShareAudioPublication) {
-        publishedLocalTracks.screenShareAudio = null;
-    } else if (screenShareAudioPublication?.track?.mediaStreamTrack) {
-        publishedLocalTracks.screenShareAudio = screenShareAudioPublication.track.mediaStreamTrack;
-    }
+    setPublishedLocalTrackState('screenShare', screenSharePublication);
+    setPublishedLocalTrackState('screenShareAudio', screenShareAudioPublication);
 
     syncLocalAudioActivity('screenShareAudio', publishedLocalTracks.screenShareAudio);
 }
@@ -947,19 +1015,7 @@ function syncLocalScreenSharePreview(room = activeRoom) {
         return existingPreviewStream;
     }
 
-    if (!previewStream) {
-        if (videoManager.streams.has(LOCAL_SCREEN_SHARE_STREAM_ID)) {
-            videoManager.removeStream(LOCAL_SCREEN_SHARE_STREAM_ID);
-        }
-        emitScreenSharePreviewUpdated(null);
-        return null;
-    }
-
-    videoManager.addStream(previewStream, LOCAL_SCREEN_SHARE_STREAM_ID, {
-        muted: true
-    });
-    emitScreenSharePreviewUpdated(previewStream);
-    return previewStream;
+    return applyScreenSharePreviewStream(previewStream);
 }
 
 async function syncPublicationMuteState(trackKey, track) {
@@ -1005,8 +1061,7 @@ async function syncLocalTrackPublication(trackKey, explicitTrack = undefined) {
         } catch (error) {
             console.error(`Failed to unpublish LiveKit ${trackKey} track:`, error);
         }
-        publishedLocalTracks[trackKey] = null;
-        publishedLocalPublications[trackKey] = null;
+        clearPublishedLocalTrackState(trackKey);
         syncLocalAudioActivity(trackKey, null);
     }
 
@@ -1026,8 +1081,7 @@ async function syncLocalTrackPublication(trackKey, explicitTrack = undefined) {
             track,
             buildTrackPublishOptions(trackKey, track)
         );
-        publishedLocalTracks[trackKey] = track;
-        publishedLocalPublications[trackKey] = publication;
+        setPublishedLocalTrackState(trackKey, publication, track);
         await syncPublicationMuteState(trackKey, track);
         syncLocalAudioActivity(trackKey, track);
         syncLocalScreenSharePreview(activeRoom);
@@ -1089,10 +1143,8 @@ export async function stopLiveKitScreenShare() {
         stopMediaTrack(screenShareAudioTrack);
     }
 
-    publishedLocalTracks.screenShare = null;
-    publishedLocalTracks.screenShareAudio = null;
-    publishedLocalPublications.screenShare = null;
-    publishedLocalPublications.screenShareAudio = null;
+    clearPublishedLocalTrackState('screenShare');
+    clearPublishedLocalTrackState('screenShareAudio');
     syncLocalAudioActivity('screenShareAudio', null);
     syncLocalScreenSharePreview();
 }
@@ -1163,23 +1215,11 @@ export async function startLiveKitScreenShare(settings = {}) {
 
     const directPreviewStream = buildPreviewStreamFromPublication(publication);
     if (directPreviewStream) {
-        publishedLocalPublications.screenShare = publication || null;
-        publishedLocalTracks.screenShare = publication?.track?.mediaStreamTrack || null;
-        videoManager.addStream(directPreviewStream, LOCAL_SCREEN_SHARE_STREAM_ID, {
-            muted: true
-        });
-        emitScreenSharePreviewUpdated(directPreviewStream);
-        return directPreviewStream;
+        setPublishedLocalTrackState('screenShare', publication || null);
+        return applyScreenSharePreviewStream(directPreviewStream);
     }
 
-    const startedAt = Date.now();
-    let previewStream = syncLocalScreenSharePreview(activeRoom);
-    while (!previewStream && Date.now() - startedAt < 3000) {
-        await new Promise((resolve) => {
-            setTimeout(resolve, 50);
-        });
-        previewStream = syncLocalScreenSharePreview(activeRoom);
-    }
+    const previewStream = await waitForLocalScreenSharePreview(activeRoom);
 
     if (!previewStream) {
         throw new Error('LiveKit screen share track was not created');
@@ -1189,153 +1229,74 @@ export async function startLiveKitScreenShare(settings = {}) {
 }
 
 function handleLocalTrackPublished(publication) {
-    const trackKey = getScreenShareTrackKey(publication?.source);
-    if (!trackKey) {
-        return;
-    }
-
-    publishedLocalPublications[trackKey] = publication || null;
-    if (publication?.track?.mediaStreamTrack) {
-        publishedLocalTracks[trackKey] = publication.track.mediaStreamTrack;
-    }
-    logLiveKit('local-track-published', {
-        source: publication?.source || '',
-        trackKey
-    });
-    syncLocalScreenSharePreview(activeRoom);
+    handleLocalTrackLifecycleEvent('published', publication);
 }
 
 function handleLocalTrackSubscribed(publication) {
-    const trackKey = getScreenShareTrackKey(publication?.source);
-    if (!trackKey) {
-        return;
-    }
-
-    publishedLocalPublications[trackKey] = publication || null;
-    if (publication?.track?.mediaStreamTrack) {
-        publishedLocalTracks[trackKey] = publication.track.mediaStreamTrack;
-    }
-    logLiveKit('local-track-subscribed', {
-        source: publication?.source || '',
-        trackKey
-    });
-    syncLocalScreenSharePreview(activeRoom);
+    handleLocalTrackLifecycleEvent('subscribed', publication);
 }
 
 function handleLocalTrackUnpublished(publication) {
-    const trackKey = getScreenShareTrackKey(publication?.source);
-    if (!trackKey) {
-        return;
-    }
-
-    publishedLocalPublications[trackKey] = null;
-    publishedLocalTracks[trackKey] = null;
-    logLiveKit('local-track-unpublished', {
-        source: publication?.source || '',
-        trackKey
-    });
-    syncLocalScreenSharePreview(activeRoom);
+    handleLocalTrackLifecycleEvent('unpublished', publication);
 }
 
 function bindRoomEvents(room) {
-    room.on(RoomEvent.Connected, () => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    room.on(RoomEvent.Connected, createRoomEventHandler(room, () => {
         updateRoomSnapshot(room, 'connected');
         reconcileRoomTracks(room);
         syncRoomOccupancy(room, 'connected');
-    });
-    room.on(RoomEvent.ConnectionStateChanged, (state) => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.ConnectionStateChanged, createRoomEventHandler(room, (state) => {
         updateRoomSnapshot(room, String(state || 'disconnected'));
-    });
-    room.on(RoomEvent.Reconnecting, () => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.Reconnecting, createRoomEventHandler(room, () => {
         updateRoomSnapshot(room, 'reconnecting');
-    });
-    room.on(RoomEvent.Reconnected, () => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.Reconnected, createRoomEventHandler(room, () => {
         updateRoomSnapshot(room, 'reconnected');
         syncRoomOccupancy(room, 'reconnected');
-    });
-    room.on(RoomEvent.ParticipantConnected, (participant) => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.ParticipantConnected, createRoomEventHandler(room, (participant) => {
         updateRoomSnapshot(room, 'connected');
         reconcileParticipantTracks(participant);
         syncRoomOccupancy(room, 'participant-connected');
-    });
-    room.on(RoomEvent.ParticipantDisconnected, (participant) => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.ParticipantDisconnected, createRoomEventHandler(room, (participant) => {
         cleanupParticipantVideoEntries(participant);
         updateRoomSnapshot(room, 'connected');
         syncRoomOccupancy(room, 'participant-disconnected');
-    });
-    room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.TrackSubscribed, createRoomEventHandler(room, (track, publication, participant) => {
         handleTrackSubscribed(track, publication, participant);
-    });
-    room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.TrackUnsubscribed, createRoomEventHandler(room, (track, publication, participant) => {
         handleTrackUnsubscribed(track, publication, participant);
-    });
+    }));
     if (RoomEvent.TrackMuted) {
-        room.on(RoomEvent.TrackMuted, (publication, participant) => {
-            if (shouldIgnoreRoomEvent(room)) {
-                return;
-            }
+        room.on(RoomEvent.TrackMuted, createRoomEventHandler(room, (publication, participant) => {
             handleRemoteTrackMuteStateChanged(publication, participant);
-        });
+        }));
     }
     if (RoomEvent.TrackUnmuted) {
-        room.on(RoomEvent.TrackUnmuted, (publication, participant) => {
-            if (shouldIgnoreRoomEvent(room)) {
-                return;
-            }
+        room.on(RoomEvent.TrackUnmuted, createRoomEventHandler(room, (publication, participant) => {
             handleRemoteTrackMuteStateChanged(publication, participant);
-        });
+        }));
     }
-    room.on(RoomEvent.LocalTrackPublished, (publication) => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    room.on(RoomEvent.LocalTrackPublished, createRoomEventHandler(room, (publication) => {
         handleLocalTrackPublished(publication);
-    });
-    room.on(RoomEvent.LocalTrackSubscribed, (publication) => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.LocalTrackSubscribed, createRoomEventHandler(room, (publication) => {
         handleLocalTrackSubscribed(publication);
-    });
-    room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.LocalTrackUnpublished, createRoomEventHandler(room, (publication) => {
         handleLocalTrackUnpublished(publication);
-    });
-    room.on(RoomEvent.Disconnected, () => {
-        if (shouldIgnoreRoomEvent(room)) {
-            return;
-        }
+    }));
+    room.on(RoomEvent.Disconnected, createRoomEventHandler(room, () => {
         if (activeRoom === room) {
             activeRoom = null;
             cleanupLiveKitUi();
         }
-    });
+    }));
 }
 
 export function hasActiveLiveKitCall() {
@@ -1365,7 +1326,7 @@ export async function GetLiveKitToken(options = {}) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`
+                'Authorization': `Bearer ${getApiKey()}`
             },
             body: JSON.stringify({
                 username,
@@ -1532,19 +1493,12 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
 
     cleanupLiveKitUi();
 
-    if (typeof window !== 'undefined' && typeof window.resetCallSession === 'function') {
-        window.resetCallSession(reason, { skipLeave: true });
+    try {
+        const module = await import('../../core/call-session-runtime.js');
+        if (typeof module.resetCallSession === 'function') {
+            module.resetCallSession(reason, { skipLeave: true });
+        }
+    } catch (_) {
+        // resetCallSession is best-effort cleanup after room disconnect
     }
-}
-
-if (typeof window !== 'undefined') {
-    window.hasActiveLiveKitCall = hasActiveLiveKitCall;
-    window.startOutgoingLiveKitCall = startOutgoingLiveKitCall;
-    window.acceptIncomingLiveKitCall = acceptIncomingLiveKitCall;
-    window.publishLiveKitScreenShareStream = publishLiveKitScreenShareStream;
-    window.inviteUserToActiveLiveKitRoom = inviteUserToActiveLiveKitRoom;
-    window.leaveLiveKitCall = leaveLiveKitCall;
-    window.startLiveKitScreenShare = startLiveKitScreenShare;
-    window.stopLiveKitScreenShare = stopLiveKitScreenShare;
-    window.syncLiveKitScreenShareAudioMuted = syncLiveKitScreenShareAudioMuted;
 }

@@ -55,8 +55,9 @@ function buildWindowWebPreferences() {
     preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
     contextIsolation: true,
     nodeIntegration: false,
+    // Renderer talks directly to self-hosted backends on arbitrary origins.
+    // Keeping webSecurity disabled preserves current deployments that don't expose CORS.
     webSecurity: false,
-    allowRunningInsecureContent: true,
   };
 }
 

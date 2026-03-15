@@ -1,5 +1,5 @@
 import {updateMicButtonState, updateCameraButtonState} from './button-state.js';
-import {attachCameraTrackToPeer, attachMicTrackToPeer, ensureLocalCameraTile, ensureVideoTrackForCameraTile, recreateLocalCameraStream, stopAvatarVideoTrack, syncLocalAvatarTile} from './avatar.js';
+import {syncCameraTrackToLocalTile, syncMicTrackToLocalTile, ensureLocalCameraTile, ensureVideoTrackForCameraTile, recreateLocalCameraStream, stopAvatarVideoTrack, syncLocalAvatarTile} from './avatar.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { syncLiveKitLocalAudioTrack, syncLiveKitLocalVideoTrack } from '../features/call/livekit.js';
 import { videoManager } from '../core/video-manager-runtime.js';
@@ -136,9 +136,9 @@ async function syncLocalCameraOutput() {
     const liveCameraTrack = cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null;
     await syncLocalCameraTrackPipeline(liveCameraTrack);
     recreateLocalCameraStream();
-    attachMicTrackToPeer();
+    syncMicTrackToLocalTile();
     ensureVideoTrackForCameraTile();
-    attachCameraTrackToPeer();
+    syncCameraTrackToLocalTile();
     syncLocalAvatarTile();
 }
 
@@ -240,9 +240,15 @@ export function getPreferredCameraDeviceId() {
  * @returns {void}
  */
 function notifyMediaDeviceDropdownsUpdated() {
-    if (typeof window !== 'undefined' && typeof window.refreshMediaDeviceDropdowns === 'function') {
-        window.refreshMediaDeviceDropdowns().catch(() => {});
-    }
+    import('./call-controls.js')
+        .then((module) => {
+            if (typeof module.refreshMediaDeviceDropdowns === 'function') {
+                return module.refreshMediaDeviceDropdowns();
+            }
+
+            return null;
+        })
+        .catch(() => {});
 }
 
 /**
@@ -262,7 +268,6 @@ function bindMicTrackEnded(track) {
         }
 
         micTrack = null;
-        micSender = null;
         updateMicButtonState();
         notifyMediaDeviceDropdownsUpdated();
         void syncLiveKitLocalAudioTrack(null);
@@ -341,7 +346,7 @@ async function acquireCameraStream() {
 }
 
 /**
- * Ensures microphone track exists and is connected to peer/local stream.
+ * Ensures microphone track exists and is connected to the local tile stream.
  *
  * @param {boolean} [startMuted=true] - Whether to keep the track muted after acquisition.
  * @returns {Promise<MediaStreamTrack>}
@@ -352,7 +357,7 @@ export async function ensureMicTrack(startMuted = true) {
         if (startMuted) {
             micTrack.enabled = false;
         }
-        attachMicTrackToPeer();
+        syncMicTrackToLocalTile();
         updateMicButtonState();
         await syncLiveKitLocalAudioTrack(micTrack);
         logMicrophoneState('ensureMicTrack', { stage: 'reuse-live-track', startMuted });
@@ -368,7 +373,7 @@ export async function ensureMicTrack(startMuted = true) {
     micTrack = stream.getAudioTracks()[0];
     micTrack.enabled = !startMuted;
     mediaDeviceState.preferredMicDeviceId = getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
-    attachMicTrackToPeer();
+    syncMicTrackToLocalTile();
     updateMicButtonState();
     notifyMediaDeviceDropdownsUpdated();
     await syncLiveKitLocalAudioTrack(micTrack);
@@ -390,7 +395,7 @@ export async function ensureMicStartsMuted() {
     }
 
     micTrack.enabled = false;
-    attachMicTrackToPeer();
+    syncMicTrackToLocalTile();
     updateMicButtonState();
     syncLocalAvatarTile();
     await syncLiveKitLocalAudioTrack(micTrack);
@@ -417,10 +422,10 @@ export async function startCameraTrack(forceRestart = false) {
     const liveKitCameraTrack = await syncLocalCameraTrackPipeline(cameraTrack);
     ensureLocalCameraTile();
     recreateLocalCameraStream();
-    attachMicTrackToPeer();
+    syncMicTrackToLocalTile();
     stopAvatarVideoTrack();
     ensureVideoTrackForCameraTile();
-    attachCameraTrackToPeer();
+    syncCameraTrackToLocalTile();
     updateCameraButtonState();
     syncLocalAvatarTile();
     notifyMediaDeviceDropdownsUpdated();
@@ -444,15 +449,13 @@ export async function startCameraTrack(forceRestart = false) {
  * @returns {void}
  */
 export function stopCameraTrack() {
-    cameraSender = null;
-
     if (cameraTrack && cameraTrack.readyState === 'live') {
         cameraTrack.stop();
     }
     cameraTrack = null;
     void disposeLocalCameraTrackPipeline();
     recreateLocalCameraStream();
-    attachMicTrackToPeer();
+    syncMicTrackToLocalTile();
     ensureVideoTrackForCameraTile();
     updateCameraButtonState();
     syncLocalAvatarTile();
@@ -461,7 +464,7 @@ export function stopCameraTrack() {
 }
 
 /**
- * Stops and cleans up all local media resources and senders.
+ * Stops and cleans up all local media resources.
  *
  * @returns {void}
  */
@@ -476,8 +479,6 @@ export function cleanupLocalMedia() {
         micTrack = null;
     }
 
-    cameraSender = null;
-    micSender = null;
     stopAvatarVideoTrack();
     void disposeLocalCameraTrackPipeline();
 
@@ -584,7 +585,7 @@ export async function setPreferredMicDevice(deviceId) {
     micTrack.enabled = wasEnabled;
     mediaDeviceState.preferredMicDeviceId = getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
     bindMicTrackEnded(micTrack);
-    attachMicTrackToPeer();
+    syncMicTrackToLocalTile();
     updateMicButtonState();
     syncLocalAvatarTile();
     notifyMediaDeviceDropdownsUpdated();

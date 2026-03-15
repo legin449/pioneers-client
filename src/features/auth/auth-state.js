@@ -1,31 +1,46 @@
-/**
- * Shared authentication state to avoid circular dependencies.
- */
+function getRuntimeState() {
+    if (typeof window === 'undefined' || !window.AppRuntime?.state) {
+        return null;
+    }
 
-export let Caller = null;
-export let Callee = null;
-export let apiKey = '';
+    return window.AppRuntime.state;
+}
 
-/**
- * Updates Caller value.
- * @param {string|null} value
- */
+export function getCaller() {
+    return getRuntimeState()?.call?.caller || null;
+}
+
+export function getCallee() {
+    return getRuntimeState()?.call?.callee || null;
+}
+
+export function getApiKey() {
+    return getRuntimeState()?.auth?.apiKey || '';
+}
+
 export function setCaller(value) {
-    Caller = value;
+    const runtimeState = getRuntimeState();
+    if (!runtimeState?.call) {
+        return;
+    }
+
+    runtimeState.call.caller = value;
 }
 
-/**
- * Updates Callee value.
- * @param {string|null} value
- */
 export function setCallee(value) {
-    Callee = value;
+    const runtimeState = getRuntimeState();
+    if (!runtimeState?.call) {
+        return;
+    }
+
+    runtimeState.call.callee = value;
 }
 
-/**
- * Updates apiKey value.
- * @param {string} value
- */
 export function setApiKey(value) {
-    apiKey = value;
+    const runtimeState = getRuntimeState();
+    if (!runtimeState?.auth) {
+        return;
+    }
+
+    runtimeState.auth.apiKey = value;
 }

@@ -16,11 +16,8 @@
             activeCall: false
         },
         media: {
-            displaySender: null,
             displayStream: null,
-            cameraSender: null,
             cameraStream: null,
-            micSender: null,
             micStream: null,
             cameraTrack: null,
             micTrack: null,
@@ -68,29 +65,11 @@
     }
 
     function bindStateAliases() {
-        bindAlias('apiKey', () => state.auth.apiKey, (value) => {
-            state.auth.apiKey = value;
-        });
-        bindAlias('Caller', () => state.call.caller, (value) => {
-            state.call.caller = value;
-        });
-        bindAlias('Callee', () => state.call.callee, (value) => {
-            state.call.callee = value;
-        });
-        bindAlias('displaySender', () => state.media.displaySender, (value) => {
-            state.media.displaySender = value;
-        });
         bindAlias('displayStream', () => state.media.displayStream, (value) => {
             state.media.displayStream = value;
         });
-        bindAlias('cameraSender', () => state.media.cameraSender, (value) => {
-            state.media.cameraSender = value;
-        });
         bindAlias('cameraStream', () => state.media.cameraStream, (value) => {
             state.media.cameraStream = value;
-        });
-        bindAlias('micSender', () => state.media.micSender, (value) => {
-            state.media.micSender = value;
         });
         bindAlias('micStream', () => state.media.micStream, (value) => {
             state.media.micStream = value;

@@ -1,4 +1,4 @@
-import {Caller} from '../auth/auth-state.js';
+import {getCaller} from '../auth/auth-state.js';
 import { t } from '../../ui/i18n.js';
 const chatTitle = document.getElementById('chat-title');
 const chatStatus = document.getElementById('chat-status');
@@ -30,7 +30,7 @@ function formatTime(timestamp) {
  */
 function buildDemoHistoryFor(user) {
     const now = Date.now();
-    const me = Caller || 'me';
+    const me = getCaller() || 'me';
 
     return [
         {
@@ -88,7 +88,7 @@ function renderChatMessages(messages) {
         return;
     }
 
-    const me = Caller || 'me';
+    const me = getCaller() || 'me';
     messages.forEach((message) => {
         const isOutgoing = message.from === me;
 
@@ -171,7 +171,7 @@ function appendMessage(user, message) {
     history.push(message);
     chatStore.set(user, history);
 
-    const myUsername = Caller || "me";
+    const myUsername = getCaller() || "me";
     const isIncomingMessage = Boolean(message && message.from && message.from !== myUsername);
     if (isIncomingMessage && typeof playAppNotificationSound === "function") {
         playAppNotificationSound('new-chat-message');
@@ -200,7 +200,7 @@ function sendCurrentMessage() {
 
     const outgoing = {
         id: `${activeChatUser}-out-${Date.now()}`,
-        from: Caller || 'me',
+        from: getCaller() || 'me',
         to: activeChatUser,
         text,
         timestamp: Date.now()
@@ -213,7 +213,7 @@ function sendCurrentMessage() {
         const incoming = {
             id: `${activeChatUser}-in-${Date.now()}`,
             from: activeChatUser,
-            to: Caller || 'me',
+            to: getCaller() || 'me',
             text: t('chat.demoReply', { user: activeChatUser, text }),
             timestamp: Date.now()
         };

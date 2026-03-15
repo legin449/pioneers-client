@@ -9,6 +9,7 @@ import {
     wsStatusIndicator
 } from './dom-elements.js';
 import { getApiBaseUrl } from '../config/server-config.js';
+import { sendSignalPayload } from '../features/presence/signal-transport.js';
 import { t } from './i18n.js';
 /**
  * Logs diagnostic messages to the browser console.
@@ -20,27 +21,25 @@ export function logger(logMessage) {
     if (!app.isPackaged) {
         console.log(logMessage);
     }
-    if (window.socket != null && typeof window.sendCallSignal === 'function') {
-        window.sendCallSignal("log", logMessage);
+    if (window.AppRuntime?.state?.ws?.socket != null) {
+        sendSignalPayload("log", logMessage);
     }
 }
 
 /**
  * Captures current microphone runtime state for diagnostics.
  *
- * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, hasSender: boolean, streamTracks: number}}
+ * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, streamTracks: number}}
  */
 function getMicStateSnapshot() {
     const runtimeState = window.AppRuntime?.state;
     const track = runtimeState?.media?.micTrack || null;
-    const sender = runtimeState?.media?.micSender || null;
     const stream = runtimeState?.media?.micStream || null;
 
     return {
         hasTrack: Boolean(track),
         readyState: track ? track.readyState : null,
         enabled: Boolean(track && track.enabled),
-        hasSender: Boolean(sender),
         streamTracks: stream ? stream.getTracks().length : 0
     };
 }

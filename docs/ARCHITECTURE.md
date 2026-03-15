@@ -90,16 +90,11 @@
 
 ### `src/features/auth/auth-state.js`
 
-Содержит совместимые shared bindings:
-
-- `Caller`
-- `Callee`
-- `apiKey`
+Дает shared-accessors к `AppRuntime.state.auth` и `AppRuntime.state.call`, чтобы избежать circular dependency между auth, websocket и call-модулями.
 
 ### `src/features/auth/session-storage.js`
 
 - хранит сессию в `pioneers_auth_session_v2`;
-- умеет читать legacy keys;
 - при наличии preload bridge использует IPC-backed файл как источник истины;
 - при поврежденной сессии очищает и IPC, и `localStorage`.
 
@@ -131,6 +126,14 @@
   - `call_ended`
   - `update`
 
+Файл: `src/features/presence/signal-transport.js`
+
+Зона ответственности:
+
+- единый outbound transport для app-level signaling payload;
+- чтение текущего `socket` из `AppRuntime.state.ws`;
+- отправка `connect`, `call`, `reject`, `call_ended`, `log`, `ping`, `pong` без зависимости на `window.*`-глобалы.
+
 ## 7. LiveKit слой
 
 Файл: `src/features/call/livekit.js`
@@ -149,7 +152,7 @@
 - публикацию и cleanup screen share;
 - подписку на удаленные треки и синхронизацию их с video manager и avatar fallback.
 
-`AppRuntime.state.call.activeCall` уже определяется через состояние LiveKit room и call-session runtime, а не через peer connection.
+`AppRuntime.state.call.activeCall` определяется через состояние LiveKit room и call-session runtime, а не через peer connection.
 
 ## 8. Media слой
 
@@ -159,7 +162,7 @@
 - `src/media/avatar.js` — local/remote avatar fallback и local tile sync.
 - `src/media/screen-share-runtime.js` — runtime для screen share audio state и временного stream.
 
-В `AppRuntime.state.media` по историческим причинам еще сохранены поля вроде `displaySender`, `cameraSender`, `micSender`, хотя основной transport уже LiveKit.
+В `AppRuntime.state.media` еще хранятся локальные stream/track-ссылки для UI и device lifecycle, хотя основной media transport уже LiveKit.
 
 ## 9. Дополнительные feature-модули
 
@@ -214,7 +217,7 @@
 - `ws`
 - `ui`
 
-Часть старых глобалов все еще доступна как alias, но auth refresh, websocket reconnect и room/call presence уже живут только в `AppRuntime.state`.
+Каноничные данные и связи между модулями идут через `AppRuntime.state`, прямые импорты и точечные lazy-import cleanup paths. Alias-глобалы для auth/call/signaling больше не являются частью активной архитектуры.
 
 ## 12. Актуальные риски
 

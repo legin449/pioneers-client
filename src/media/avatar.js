@@ -1,11 +1,11 @@
-import {Caller, Callee} from '../features/auth/auth-state.js';
+import {getCaller, getCallee} from '../features/auth/auth-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 import { getLocalCameraDisplayTrack } from './camera-background.js';
 
 const remoteAvatarNamesByStreamId = new Map();
 
-function hasLegacyActiveCall() {
+function hasActiveCallRuntime() {
     return Boolean(window.AppRuntime?.state?.call?.activeCall);
 }
 
@@ -18,7 +18,7 @@ function hasActiveLiveKitSession() {
  * @returns {string}
  */
 function getAvatarInitial() {
-    const source = (Caller || "").trim();
+    const source = (getCaller() || "").trim();
     if (!source) return "?";
     return source[0].toUpperCase();
 }
@@ -58,7 +58,7 @@ function getAvatarColor(name) {
 export function syncLocalAvatarTile() {
     const hasCallSession = Boolean(
         hasActiveLiveKitSession() ||
-        hasLegacyActiveCall()
+        hasActiveCallRuntime()
     );
 
     if (hasCallSession) {
@@ -66,7 +66,7 @@ export function syncLocalAvatarTile() {
         ensureVideoTrackForCameraTile();
     }
 
-    const name = (Caller || "").trim();
+    const name = (getCaller() || "").trim();
     const isCameraEnabled = Boolean(cameraTrack && cameraTrack.readyState === 'live');
     const hasLocalCameraTile = Boolean(
         videoManager.streams.has("cameraVideo") ||
@@ -166,7 +166,7 @@ export function recreateLocalCameraStream() {
 function hasCallSessionNow() {
     return Boolean(
         hasActiveLiveKitSession() ||
-        hasLegacyActiveCall()
+        hasActiveCallRuntime()
     );
 }
 
@@ -200,7 +200,7 @@ function isCameraAvatarEligibleStreamId(streamId) {
 }
 
 function getRemoteAvatarNameForStream(streamId) {
-    return remoteAvatarNamesByStreamId.get(streamId) || (Callee || 'peer').trim() || 'peer';
+    return remoteAvatarNamesByStreamId.get(streamId) || (getCallee() || 'peer').trim() || 'peer';
 }
 
 /**
@@ -323,10 +323,9 @@ export function ensureVideoTrackForCameraTile() {
  *
  * @returns {void}
  */
-export function attachMicTrackToPeer() {
+export function syncMicTrackToLocalTile() {
     if (!micTrack || micTrack.readyState !== 'live') {
-        micSender = null;
-        logMicrophoneState('attachMicTrackToPeer', { stage: 'skip-no-live-track' });
+        logMicrophoneState('syncMicTrackToLocalTile', { stage: 'skip-no-live-track' });
         return;
     }
 
@@ -339,8 +338,7 @@ export function attachMicTrackToPeer() {
         cameraStream.addTrack(micTrack);
     }
 
-    micSender = null;
-    logMicrophoneState('attachMicTrackToPeer', { stage: 'sync-local-stream-only' });
+    logMicrophoneState('syncMicTrackToLocalTile', { stage: 'sync-local-stream-only' });
 }
 
 /**
@@ -348,12 +346,11 @@ export function attachMicTrackToPeer() {
  *
  * @returns {void}
  */
-export function attachCameraTrackToPeer() {
+export function syncCameraTrackToLocalTile() {
     const trackToSend = getLocalCameraDisplayTrack(
         cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null
     );
     if (!trackToSend || trackToSend.readyState !== 'live') {
-        cameraSender = null;
         return;
     }
 
@@ -367,8 +364,6 @@ export function attachCameraTrackToPeer() {
         });
         cameraStream.addTrack(trackToSend);
     }
-
-    cameraSender = null;
 }
 
 const remoteAvatarBoundStreams = new WeakSet();

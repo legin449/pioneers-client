@@ -2,7 +2,6 @@ const DEFAULT_SERVER_URL = 'https://s3.zloilegin.ru';
 const SERVER_URL_STORAGE_KEY = 'pioneers_server_url';
 const DEFAULT_LIVEKIT_URL = 'wss://livekit.zloilegin.ru';
 const DEFAULT_LIVEKIT_TOKEN_PATH = '/api/v1/GetToken';
-const LEGACY_DEFAULT_LIVEKIT_TOKEN_URL = 'http://192.168.77.54:8080/api/v1/GetToken';
 const LIVEKIT_URL_STORAGE_KEY = 'pioneers_livekit_url';
 const LIVEKIT_TOKEN_URL_STORAGE_KEY = 'pioneers_livekit_token_url';
 let serverBaseUrl = DEFAULT_SERVER_URL;
@@ -119,7 +118,7 @@ export function getLiveKitTokenUrl() {
  * @returns {boolean}
  */
 function isDefaultLiveKitTokenUrl(url, baseUrl = getApiBaseUrl()) {
-    return url === buildLiveKitTokenUrl(baseUrl) || url === LEGACY_DEFAULT_LIVEKIT_TOKEN_URL;
+    return url === buildLiveKitTokenUrl(baseUrl);
 }
 
 /**

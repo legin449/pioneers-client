@@ -2,7 +2,7 @@ import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, mic
 import { setVideoPanelVisible } from '../ui/dom-elements.js';
 import {beginScreenShareStartPending, finishScreenShareStartPending, isCurrentScreenShareStartAttempt, updateMicButtonState, updateCameraButtonState, updateStreamButtonState, updateScreenShareAudioMuteButtonState, updateQuickMuteAllButtonState} from './button-state.js';
 import {syncLocalAvatarTile, ensureLocalCameraTile} from './avatar.js';
-import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, ensureMicTrack, ensureMicStartsMuted, setPreferredMicDevice, setPreferredCameraDevice, toggleMic, toggleCam, startCameraTrack} from './local-tracks.js';
+import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, ensureMicTrack, ensureMicStartsMuted, setPreferredMicDevice, setPreferredCameraDevice, toggleMic, toggleCam, startCameraTrack, stopCameraTrack} from './local-tracks.js';
 import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getScreenShareQualityProfiles, getSelectedScreenShareQualityProfileId, getSelectedScreenShareQualityProfileLabel, getSelectedScreenShareResolutionId, getSelectedScreenShareFps, getScreenShareSettings, setSelectedScreenShareQualityProfileId, setSelectedScreenShareResolutionId, setSelectedScreenShareFps} from './button-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { getActiveScreenShareAudioTracks, getScreenShareAudioStream, hasScreenShareAudioTrack, isScreenShareAudioMuted, setScreenShareAudioMutedState, setScreenShareAudioStream, setScreenShareTransmissionPausedState } from './screen-share-runtime.js';
@@ -1158,8 +1158,12 @@ if (cameraButton) {
 }
 
 if (quickMuteAllButton) {
-    quickMuteAllButton.addEventListener('click', () => {
-        toggleQuickMuteAll();
+    quickMuteAllButton.addEventListener('click', async () => {
+        try {
+            await toggleQuickMuteAll();
+        } catch (error) {
+            console.error('Quick mute all failed:', error);
+        }
     });
 }
 

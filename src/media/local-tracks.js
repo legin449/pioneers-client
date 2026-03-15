@@ -443,7 +443,7 @@ export async function startCameraTrack(forceRestart = false) {
  *
  * @returns {void}
  */
-function stopCameraTrack() {
+export function stopCameraTrack() {
     cameraSender = null;
 
     if (cameraTrack && cameraTrack.readyState === 'live') {

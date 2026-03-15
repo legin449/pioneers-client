@@ -807,53 +807,11 @@ body.app-video-only .video-panel {
   transition: filter 140ms ease, box-shadow 140ms ease;
 }
 
-.video-tile::before,
-.video-tile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  transition: opacity 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
-}
-
-.video-tile::before {
-  inset: 0;
-  z-index: 0;
-  opacity: 0;
-  border-radius: inherit;
-}
-
-.video-tile::after {
-  inset: 0;
-  z-index: 2;
-  border: 2px solid transparent;
-  opacity: 0;
-  border-radius: inherit;
-  background:
-    linear-gradient(transparent, transparent) padding-box,
-    linear-gradient(
-      140deg,
-      rgba(238, 106, 89, calc(0.78 + 0.12 * var(--speaking-level, 0))) 0%,
-      rgba(249, 172, 103, calc(0.62 + 0.14 * var(--speaking-level, 0))) 28%,
-      rgba(249, 172, 103, calc(0.24 + 0.12 * var(--speaking-level, 0))) 56%,
-      rgba(249, 172, 103, calc(0.08 + 0.08 * var(--speaking-level, 0))) 72%,
-      rgba(249, 172, 103, 0) 100%
-    ) border-box;
-}
-
 .video-tile.is-speaking {
-  filter: saturate(calc(1 + 0.05 * var(--speaking-level, 0)));
-}
-
-.video-tile.is-speaking::before {
-  opacity: 0;
-  box-shadow: none;
-}
-
-.video-tile.is-speaking::after {
-  opacity: 1;
-  box-shadow: none;
+  filter: saturate(calc(1 + 0.03 * var(--speaking-level, 0)));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 0 0 3px rgba(249, 172, 103, calc(0.42 + 0.24 * var(--speaking-level, 0)));
 }
 
 .resizable-container {

@@ -71,7 +71,7 @@ package() {
   fi
 
   install -dm755 "${pkgdir}/opt/${pkgname}"
-  cp -a "${extracted_dir}/." "${pkgdir}/opt/${pkgname}/"
+  cp -r "${extracted_dir}/." "${pkgdir}/opt/${pkgname}/"
 
   install -dm755 "${pkgdir}/usr/bin"
   ln -sf "/opt/${pkgname}/${pkgname}" "${pkgdir}/usr/bin/${pkgname}"

@@ -1,3 +1,20 @@
+import {updateMicButtonState, updateCameraButtonState} from './button-state.js';
+import {attachCameraTrackToPeer, attachMicTrackToPeer, ensureLocalCameraTile, ensureVideoTrackForCameraTile, recreateLocalCameraStream, stopAvatarVideoTrack, syncLocalAvatarTile} from './avatar.js';
+import { logMicrophoneState } from '../ui/app-status.js';
+import { syncLiveKitLocalAudioTrack, syncLiveKitLocalVideoTrack } from '../features/call/livekit.js';
+import { videoManager } from '../core/video-manager-runtime.js';
+import { t } from '../ui/i18n.js';
+import {
+    clearLocalCameraBackground,
+    disposeLocalCameraTrackPipeline,
+    getLocalCameraBackgroundFileName,
+    getLiveKitLocalCameraTrack,
+    hasLocalCameraBackground,
+    setLocalCameraBackgroundImage,
+    supportsLocalCameraBackground,
+    syncLocalCameraTrackPipeline
+} from './camera-background.js';
+
 const DEFAULT_MIC_CONSTRAINTS = {
     echoCancellation: true,
     noiseSuppression: true
@@ -14,12 +31,169 @@ const mediaDeviceState = {
     preferredCameraDeviceId: ''
 };
 
+let cameraBackgroundMenu = null;
+let cameraBackgroundFileInput = null;
+
+function closeCameraBackgroundMenu() {
+    if (!cameraBackgroundMenu) {
+        return;
+    }
+
+    cameraBackgroundMenu.classList.remove('show');
+}
+
+function ensureCameraBackgroundMenu() {
+    if (cameraBackgroundMenu) {
+        return cameraBackgroundMenu;
+    }
+
+    const menu = document.createElement('div');
+    menu.className = 'video-tile-context-menu';
+
+    const meta = document.createElement('div');
+    meta.className = 'video-tile-context-meta';
+    menu.appendChild(meta);
+
+    const chooseButton = document.createElement('button');
+    chooseButton.type = 'button';
+    chooseButton.className = 'video-tile-context-item';
+    chooseButton.dataset.action = 'choose-background';
+    chooseButton.textContent = t('video.chooseBackground');
+    chooseButton.addEventListener('click', () => {
+        closeCameraBackgroundMenu();
+        ensureCameraBackgroundFileInput().click();
+    });
+    menu.appendChild(chooseButton);
+
+    const clearButton = document.createElement('button');
+    clearButton.type = 'button';
+    clearButton.className = 'video-tile-context-item';
+    clearButton.dataset.action = 'clear-background';
+    clearButton.textContent = t('video.clearBackground');
+    clearButton.addEventListener('click', async () => {
+        closeCameraBackgroundMenu();
+        await removeLocalCameraBackground();
+    });
+    menu.appendChild(clearButton);
+
+    document.body.appendChild(menu);
+
+    document.addEventListener('pointerdown', (event) => {
+        if (!menu.classList.contains('show')) {
+            return;
+        }
+
+        if (menu.contains(event.target)) {
+            return;
+        }
+
+        closeCameraBackgroundMenu();
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            closeCameraBackgroundMenu();
+        }
+    });
+
+    window.addEventListener('blur', closeCameraBackgroundMenu);
+    window.addEventListener('resize', closeCameraBackgroundMenu);
+    document.addEventListener('scroll', closeCameraBackgroundMenu, true);
+
+    cameraBackgroundMenu = menu;
+    return menu;
+}
+
+function ensureCameraBackgroundFileInput() {
+    if (cameraBackgroundFileInput) {
+        return cameraBackgroundFileInput;
+    }
+
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.hidden = true;
+    input.addEventListener('change', async () => {
+        const [file] = Array.from(input.files || []);
+        input.value = '';
+        if (!file) {
+            return;
+        }
+
+        try {
+            await applyLocalCameraBackground(file);
+        } catch (error) {
+            console.error('Failed to apply local camera background:', error);
+        }
+    });
+
+    document.body.appendChild(input);
+    cameraBackgroundFileInput = input;
+    return input;
+}
+
+async function syncLocalCameraOutput() {
+    const liveCameraTrack = cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null;
+    await syncLocalCameraTrackPipeline(liveCameraTrack);
+    recreateLocalCameraStream();
+    attachMicTrackToPeer();
+    ensureVideoTrackForCameraTile();
+    attachCameraTrackToPeer();
+    syncLocalAvatarTile();
+}
+
+async function applyLocalCameraBackground(file) {
+    await setLocalCameraBackgroundImage(file);
+    await syncLocalCameraOutput();
+    await syncLiveKitLocalVideoTrack(getLiveKitLocalCameraTrack(cameraTrack));
+}
+
+async function removeLocalCameraBackground() {
+    await clearLocalCameraBackground();
+    await syncLocalCameraOutput();
+    await syncLiveKitLocalVideoTrack(getLiveKitLocalCameraTrack(cameraTrack));
+}
+
+function openLocalCameraContextMenu(x, y) {
+    const menu = ensureCameraBackgroundMenu();
+    const supportsBackground = supportsLocalCameraBackground();
+    const hasBackground = hasLocalCameraBackground();
+    const backgroundName = getLocalCameraBackgroundFileName();
+    const meta = menu.querySelector('.video-tile-context-meta');
+    const chooseButton = menu.querySelector('[data-action="choose-background"]');
+    const clearButton = menu.querySelector('[data-action="clear-background"]');
+
+    if (meta) {
+        meta.textContent = hasBackground && backgroundName
+            ? backgroundName
+            : t('video.backgroundNotSelected');
+    }
+
+    if (chooseButton) {
+        chooseButton.disabled = !supportsBackground;
+    }
+
+    if (clearButton) {
+        clearButton.disabled = !hasBackground;
+    }
+
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    menu.classList.add('show');
+
+    const rect = menu.getBoundingClientRect();
+    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+    menu.style.left = `${Math.min(x, maxLeft)}px`;
+    menu.style.top = `${Math.min(y, maxTop)}px`;
+}
+
 /**
  * Returns active microphone device id from current track settings.
  *
  * @returns {string}
  */
-function getCurrentMicDeviceId() {
+export function getCurrentMicDeviceId() {
     if (!micTrack || micTrack.readyState !== 'live') {
         return '';
     }
@@ -33,7 +207,7 @@ function getCurrentMicDeviceId() {
  *
  * @returns {string}
  */
-function getCurrentCameraDeviceId() {
+export function getCurrentCameraDeviceId() {
     if (!cameraTrack || cameraTrack.readyState !== 'live') {
         return '';
     }
@@ -47,7 +221,7 @@ function getCurrentCameraDeviceId() {
  *
  * @returns {string}
  */
-function getPreferredMicDeviceId() {
+export function getPreferredMicDeviceId() {
     return mediaDeviceState.preferredMicDeviceId;
 }
 
@@ -56,7 +230,7 @@ function getPreferredMicDeviceId() {
  *
  * @returns {string}
  */
-function getPreferredCameraDeviceId() {
+export function getPreferredCameraDeviceId() {
     return mediaDeviceState.preferredCameraDeviceId;
 }
 
@@ -66,11 +240,9 @@ function getPreferredCameraDeviceId() {
  * @returns {void}
  */
 function notifyMediaDeviceDropdownsUpdated() {
-    if (typeof refreshMediaDeviceDropdowns !== 'function') {
-        return;
+    if (typeof window !== 'undefined' && typeof window.refreshMediaDeviceDropdowns === 'function') {
+        window.refreshMediaDeviceDropdowns().catch(() => {});
     }
-
-    refreshMediaDeviceDropdowns().catch(() => {});
 }
 
 /**
@@ -93,6 +265,7 @@ function bindMicTrackEnded(track) {
         micSender = null;
         updateMicButtonState();
         notifyMediaDeviceDropdownsUpdated();
+        void syncLiveKitLocalAudioTrack(null);
         logMicrophoneState('ensureMicTrack', { stage: 'track-ended' });
     });
 }
@@ -173,7 +346,7 @@ async function acquireCameraStream() {
  * @param {boolean} [startMuted=true] - Whether to keep the track muted after acquisition.
  * @returns {Promise<MediaStreamTrack>}
  */
-async function ensureMicTrack(startMuted = true) {
+export async function ensureMicTrack(startMuted = true) {
     logMicrophoneState('ensureMicTrack', { stage: 'start', startMuted });
     if (micTrack && micTrack.readyState === 'live') {
         if (startMuted) {
@@ -181,6 +354,7 @@ async function ensureMicTrack(startMuted = true) {
         }
         attachMicTrackToPeer();
         updateMicButtonState();
+        await syncLiveKitLocalAudioTrack(micTrack);
         logMicrophoneState('ensureMicTrack', { stage: 'reuse-live-track', startMuted });
         return micTrack;
     }
@@ -197,6 +371,7 @@ async function ensureMicTrack(startMuted = true) {
     attachMicTrackToPeer();
     updateMicButtonState();
     notifyMediaDeviceDropdownsUpdated();
+    await syncLiveKitLocalAudioTrack(micTrack);
     logMicrophoneState('ensureMicTrack', { stage: 'acquired-track', startMuted });
 
     bindMicTrackEnded(micTrack);
@@ -205,11 +380,29 @@ async function ensureMicTrack(startMuted = true) {
 }
 
 /**
- * Starts local camera track and binds it to local tile and peer connection.
+ * Forces current microphone track into muted state and syncs it to LiveKit/UI.
  *
  * @returns {Promise<void>}
  */
-async function startCameraTrack(forceRestart = false) {
+export async function ensureMicStartsMuted() {
+    if (!micTrack || micTrack.readyState !== 'live') {
+        return;
+    }
+
+    micTrack.enabled = false;
+    attachMicTrackToPeer();
+    updateMicButtonState();
+    syncLocalAvatarTile();
+    await syncLiveKitLocalAudioTrack(micTrack);
+    logMicrophoneState('ensureMicStartsMuted', { stage: 'done' });
+}
+
+/**
+ * Starts local camera track and binds it to the local tile and LiveKit sync.
+ *
+ * @returns {Promise<void>}
+ */
+export async function startCameraTrack(forceRestart = false) {
     if (!forceRestart && cameraTrack && cameraTrack.readyState === 'live') {
         updateCameraButtonState();
         return;
@@ -221,6 +414,7 @@ async function startCameraTrack(forceRestart = false) {
     const [track] = stream.getVideoTracks();
     cameraTrack = track;
     mediaDeviceState.preferredCameraDeviceId = getCurrentCameraDeviceId() || mediaDeviceState.preferredCameraDeviceId;
+    const liveKitCameraTrack = await syncLocalCameraTrackPipeline(cameraTrack);
     ensureLocalCameraTile();
     recreateLocalCameraStream();
     attachMicTrackToPeer();
@@ -230,6 +424,7 @@ async function startCameraTrack(forceRestart = false) {
     updateCameraButtonState();
     syncLocalAvatarTile();
     notifyMediaDeviceDropdownsUpdated();
+    await syncLiveKitLocalVideoTrack(liveKitCameraTrack);
 
     if (previousTrack && previousTrack !== track && previousTrack.readyState === 'live') {
         previousTrack.stop();
@@ -248,22 +443,21 @@ async function startCameraTrack(forceRestart = false) {
  *
  * @returns {void}
  */
-function stopCameraTrack() {
-    if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
-        pc.removeTrack(cameraSender);
-    }
+export function stopCameraTrack() {
     cameraSender = null;
 
     if (cameraTrack && cameraTrack.readyState === 'live') {
         cameraTrack.stop();
     }
     cameraTrack = null;
+    void disposeLocalCameraTrackPipeline();
     recreateLocalCameraStream();
     attachMicTrackToPeer();
     ensureVideoTrackForCameraTile();
     updateCameraButtonState();
     syncLocalAvatarTile();
     notifyMediaDeviceDropdownsUpdated();
+    void syncLiveKitLocalVideoTrack(null);
 }
 
 /**
@@ -271,7 +465,7 @@ function stopCameraTrack() {
  *
  * @returns {void}
  */
-function cleanupLocalMedia() {
+export function cleanupLocalMedia() {
     logMicrophoneState('cleanupLocalMedia', { stage: 'start' });
     if (cameraTrack) {
         cameraTrack.stop();
@@ -282,12 +476,10 @@ function cleanupLocalMedia() {
         micTrack = null;
     }
 
-    if (cameraSender && pc && pc.getSenders().includes(cameraSender)) {
-        pc.removeTrack(cameraSender);
-    }
     cameraSender = null;
     micSender = null;
     stopAvatarVideoTrack();
+    void disposeLocalCameraTrackPipeline();
 
     if (cameraStream) {
         cameraStream.getTracks().forEach((track) => cameraStream.removeTrack(track));
@@ -301,6 +493,8 @@ function cleanupLocalMedia() {
     updateCameraButtonState();
     syncLocalAvatarTile();
     notifyMediaDeviceDropdownsUpdated();
+    void syncLiveKitLocalAudioTrack(null);
+    void syncLiveKitLocalVideoTrack(null);
     logMicrophoneState('cleanupLocalMedia', { stage: 'done' });
 }
 
@@ -309,7 +503,7 @@ function cleanupLocalMedia() {
  *
  * @returns {Promise<void>}
  */
-async function toggleCam() {
+export async function toggleCam() {
     ensureLocalCameraTile();
     if (cameraTrack && cameraTrack.readyState === 'live') {
         stopCameraTrack();
@@ -327,7 +521,7 @@ async function toggleCam() {
  *
  * @returns {Promise<void>}
  */
-async function toggleMic() {
+export async function toggleMic() {
     logMicrophoneState('toggleMic', { stage: 'start' });
     try {
         if (!micTrack || micTrack.readyState !== 'live') {
@@ -338,6 +532,7 @@ async function toggleMic() {
         updateMicButtonState();
         syncLocalAvatarTile();
         notifyMediaDeviceDropdownsUpdated();
+        await syncLiveKitLocalAudioTrack(micTrack);
         logMicrophoneState('toggleMic', { stage: 'done' });
     } catch (error) {
         console.error("Error accessing microphone: ", error);
@@ -350,7 +545,7 @@ async function toggleMic() {
  *
  * @returns {Promise<{audioInputs: MediaDeviceInfo[], videoInputs: MediaDeviceInfo[]}>}
  */
-async function listInputDevices() {
+export async function listInputDevices() {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
         return {
             audioInputs: [],
@@ -371,7 +566,7 @@ async function listInputDevices() {
  * @param {string} deviceId
  * @returns {Promise<void>}
  */
-async function setPreferredMicDevice(deviceId) {
+export async function setPreferredMicDevice(deviceId) {
     mediaDeviceState.preferredMicDeviceId = deviceId || '';
 
     if (!micTrack || micTrack.readyState !== 'live') {
@@ -393,6 +588,7 @@ async function setPreferredMicDevice(deviceId) {
     updateMicButtonState();
     syncLocalAvatarTile();
     notifyMediaDeviceDropdownsUpdated();
+    await syncLiveKitLocalAudioTrack(micTrack);
 
     if (previousTrack && previousTrack !== track && previousTrack.readyState === 'live') {
         previousTrack.stop();
@@ -408,7 +604,7 @@ async function setPreferredMicDevice(deviceId) {
  * @param {string} deviceId
  * @returns {Promise<void>}
  */
-async function setPreferredCameraDevice(deviceId) {
+export async function setPreferredCameraDevice(deviceId) {
     mediaDeviceState.preferredCameraDeviceId = deviceId || '';
 
     if (!cameraTrack || cameraTrack.readyState !== 'live') {
@@ -417,3 +613,7 @@ async function setPreferredCameraDevice(deviceId) {
 
     await startCameraTrack(true);
 }
+
+videoManager.registerStreamContextMenuHandler('cameraVideo', ({ clientX, clientY }) => {
+    openLocalCameraContextMenu(clientX, clientY);
+});

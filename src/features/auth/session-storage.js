@@ -6,24 +6,6 @@ const AUTH_SESSION_LEGACY_KEYS = [
     'pioneers_auth_session:test',
     'pioneers_auth_session:unknown'
 ];
-let ipcRendererInstance = null;
-
-/**
- * @returns {import('electron').IpcRenderer|null}
- */
-function getIpcRenderer() {
-    if (ipcRendererInstance) {
-        return ipcRendererInstance;
-    }
-
-    try {
-        const { ipcRenderer } = require('electron');
-        ipcRendererInstance = ipcRenderer;
-        return ipcRendererInstance;
-    } catch (_) {
-        return null;
-    }
-}
 
 /**
  * @returns {{invoke: (channel: string, ...args: unknown[]) => Promise<unknown>}|null}
@@ -45,16 +27,11 @@ function getAppBridge() {
  */
 async function invokeIpc(channel, ...args) {
     const bridge = getAppBridge();
-    if (bridge) {
-        return bridge.invoke(channel, ...args);
-    }
-
-    const ipcRenderer = getIpcRenderer();
-    if (!ipcRenderer) {
+    if (!bridge) {
         throw new Error('IPC transport is unavailable');
     }
 
-    return ipcRenderer.invoke(channel, ...args);
+    return bridge.invoke(channel, ...args);
 }
 
 /**
@@ -137,7 +114,7 @@ function parseAndValidateRawAuthSession(raw) {
  * @param {{username: string, password: string, token?: string, serverUrl: string, client?: string}} session
  * @returns {Promise<void>}
  */
-async function saveAuthSession(session) {
+export async function saveAuthSession(session) {
     const payload = {
         version: AUTH_SESSION_VERSION,
         username: String(session.username || '').trim(),
@@ -156,7 +133,7 @@ async function saveAuthSession(session) {
     const rawPayload = JSON.stringify(payload);
     localStorage.setItem(AUTH_SESSION_STORAGE_KEY, rawPayload);
 
-    if (!getAppBridge() && !getIpcRenderer()) {
+    if (!getAppBridge()) {
         return;
     }
 
@@ -170,10 +147,10 @@ async function saveAuthSession(session) {
 /**
  * @returns {Promise<void>}
  */
-async function clearAuthSession() {
+export async function clearAuthSession() {
     clearLocalAuthStorage();
 
-    if (!getAppBridge() && !getIpcRenderer()) {
+    if (!getAppBridge()) {
         return;
     }
 
@@ -187,8 +164,8 @@ async function clearAuthSession() {
 /**
  * @returns {Promise<{username: string, password: string, token: string, serverUrl: string, client: string}|null>}
  */
-async function loadAuthSession() {
-    if (getAppBridge() || getIpcRenderer()) {
+export async function loadAuthSession() {
+    if (getAppBridge()) {
         try {
             const raw = await invokeIpc('auth-session:read');
             const parsed = parseAndValidateRawAuthSession(raw);

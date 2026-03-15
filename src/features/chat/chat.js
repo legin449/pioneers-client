@@ -1,3 +1,5 @@
+import {Caller} from '../auth/auth-state.js';
+import { t } from '../../ui/i18n.js';
 const chatTitle = document.getElementById('chat-title');
 const chatStatus = document.getElementById('chat-status');
 const chatMessages = document.getElementById('chat-messages');
@@ -35,21 +37,21 @@ function buildDemoHistoryFor(user) {
             id: `${user}-demo-1`,
             from: user,
             to: me,
-            text: `Привет, это демо-чат с ${user}.`,
+            text: t('chat.demoHello', { user }),
             timestamp: now - 1000 * 60 * 12
         },
         {
             id: `${user}-demo-2`,
             from: me,
             to: user,
-            text: 'Ок, история пока загружается из заглушки.',
+            text: t('chat.demoLoading'),
             timestamp: now - 1000 * 60 * 9
         },
         {
             id: `${user}-demo-3`,
             from: user,
             to: me,
-            text: 'Когда будет GET на сервере, подключим реальный источник.',
+            text: t('chat.demoRealSource'),
             timestamp: now - 1000 * 60 * 3
         }
     ];
@@ -81,7 +83,7 @@ function renderChatMessages(messages) {
     if (!messages || messages.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'chat-empty';
-        empty.textContent = 'Нет сообщений. Напишите первым.';
+        empty.textContent = t('chat.empty');
         chatMessages.appendChild(empty);
         return;
     }
@@ -120,9 +122,9 @@ function setChatInputState(enabled) {
     chatSend.disabled = !enabled;
 
     if (enabled) {
-        chatInput.placeholder = `Сообщение для ${activeChatUser}`;
+        chatInput.placeholder = t('chat.messageForUser', { user: activeChatUser });
     } else {
-        chatInput.placeholder = 'Выберите собеседника';
+        chatInput.placeholder = t('chat.selectInterlocutor');
     }
 }
 
@@ -136,15 +138,15 @@ async function openChatWithUser(username) {
     activeChatUser = username || null;
 
     if (!activeChatUser) {
-        chatTitle.textContent = 'Выберите собеседника';
-        chatStatus.textContent = 'История чата загрузится здесь';
+        chatTitle.textContent = t('chat.selectFriend');
+        chatStatus.textContent = t('chat.historyPlaceholder');
         setChatInputState(false);
         renderChatMessages([]);
         return;
     }
 
     chatTitle.textContent = activeChatUser;
-    chatStatus.textContent = 'Загрузка истории...';
+    chatStatus.textContent = t('chat.loadingHistory');
     setChatInputState(true);
 
     if (!chatStore.has(activeChatUser)) {
@@ -153,7 +155,7 @@ async function openChatWithUser(username) {
     }
 
     const history = chatStore.get(activeChatUser) || [];
-    chatStatus.textContent = `Демо-история: ${history.length} сообщений`;
+    chatStatus.textContent = t('chat.demoHistoryCount', { count: history.length });
     renderChatMessages(history);
 }
 
@@ -177,7 +179,7 @@ function appendMessage(user, message) {
 
     if (activeChatUser === user) {
         renderChatMessages(history);
-        chatStatus.textContent = `Демо-история: ${history.length} сообщений`;
+        chatStatus.textContent = t('chat.demoHistoryCount', { count: history.length });
     }
 }
 
@@ -212,7 +214,7 @@ function sendCurrentMessage() {
             id: `${activeChatUser}-in-${Date.now()}`,
             from: activeChatUser,
             to: Caller || 'me',
-            text: `Демо-ответ от ${activeChatUser}: "${text}"`,
+            text: t('chat.demoReply', { user: activeChatUser, text }),
             timestamp: Date.now()
         };
         appendMessage(activeChatUser, incoming);

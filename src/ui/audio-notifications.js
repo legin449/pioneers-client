@@ -69,7 +69,7 @@ function playOutgoingCallBurst(context) {
     });
 }
 
-function startOutgoingCallMelody() {
+export function startOutgoingCallMelody() {
     if (!appAudioNotificationsState.enabled || appAudioNotificationsState.outgoingCallMelodyActive) {
         return;
     }
@@ -98,7 +98,7 @@ function startOutgoingCallMelody() {
     playLoop();
 }
 
-function stopOutgoingCallMelody() {
+export function stopOutgoingCallMelody() {
     appAudioNotificationsState.outgoingCallMelodyActive = false;
     if (!appAudioNotificationsState.outgoingCallLoopTimeoutId) {
         appAudioNotificationsState.outgoingCallActiveOscillators.forEach((oscillator) => {

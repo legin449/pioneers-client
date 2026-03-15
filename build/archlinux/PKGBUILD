@@ -1,0 +1,98 @@
+pkgname="${PKG_NAME}"
+pkgver="${PKGVER}"
+pkgrel="${PKGREL}"
+pkgdesc='Desktop client with auth, signaling and LiveKit calls'
+arch=('x86_64')
+url='https://git.himozzza.ru/zloilegin/pioneers-client'
+license=('MIT')
+_project_root="$(realpath "${startdir}/../..")"
+_zip_default="${startdir}/app.zip"
+PKGDEST="${_project_root}/dist"
+depends=(
+  'alsa-lib'
+  'at-spi2-core'
+  'gtk3'
+  'libnotify'
+  'libxss'
+  'libxtst'
+  'nss'
+  'xdg-utils'
+)
+options=('!strip' '!debug')
+source=()
+sha256sums=()
+
+_resolve_project_root() {
+  if [[ -f "${startdir}/package.json" && -d "${startdir}/src" ]]; then
+    echo "${startdir}"
+    return 0
+  fi
+
+  if [[ -f "${startdir}/../../package.json" && -d "${startdir}/../../src" ]]; then
+    realpath "${startdir}/../.."
+    return 0
+  fi
+
+  echo "Cannot locate project root from ${startdir}" >&2
+  return 1
+}
+
+prepare() {
+  local app_zip
+  app_zip="${APP_ZIP:-${_zip_default}}"
+
+  if [[ ! -f "${app_zip}" ]]; then
+    echo "Zip artifact not found: ${app_zip}" >&2
+    echo "Place the built zip as ${startdir}/app.zip or pass APP_ZIP=/absolute/path/to/file.zip" >&2
+    return 1
+  fi
+
+  mkdir -p "${PKGDEST}"
+  cp -f "${app_zip}" "${srcdir}/app.zip"
+}
+
+build() {
+  return 0
+}
+
+package() {
+  local project_root
+  local extracted_dir
+
+  project_root="$(_resolve_project_root)"
+  extracted_dir="${srcdir}/${pkgname}-linux-x64"
+
+  rm -rf "${extracted_dir}"
+  bsdtar -xf "${srcdir}/app.zip" -C "${srcdir}"
+
+  if [[ ! -d "${extracted_dir}" ]]; then
+    echo "Expected extracted directory not found: ${extracted_dir}" >&2
+    return 1
+  fi
+
+  install -dm755 "${pkgdir}/opt/${pkgname}"
+  cp -a "${extracted_dir}/." "${pkgdir}/opt/${pkgname}/"
+
+  install -dm755 "${pkgdir}/usr/bin"
+  ln -sf "/opt/${pkgname}/${pkgname}" "${pkgdir}/usr/bin/${pkgname}"
+  install -dm755 "${pkgdir}/usr/share/applications"
+  cat > "${pkgdir}/usr/share/applications/${pkgname}.desktop" <<DESKTOP
+[Desktop Entry]
+Name=Pioneers Client${SUFFIX}
+Comment=Desktop client for LiveKit communication
+Exec=${pkgname}
+Icon=${pkgname}
+Terminal=false
+Type=Application
+Categories=Network;Chat;
+DESKTOP
+  if [[ -f "${project_root}/build/icons/512x512.png" ]]; then
+    install -Dm644 "${project_root}/build/icons/512x512.png" "${pkgdir}/usr/share/pixmaps/${pkgname}.png"
+  fi
+
+  if [[ -f "${project_root}/LICENSE" ]]; then
+    install -Dm644 "${project_root}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  elif [[ -f "${project_root}/LICENSE.md" ]]; then
+    install -Dm644 "${project_root}/LICENSE.md" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  fi
+}

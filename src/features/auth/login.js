@@ -1,18 +1,66 @@
-const appState = window.AppRuntime?.state;
-if (appState) {
-    if (typeof authState === 'undefined' || !authState || typeof authState !== 'object') {
-        authState = {
-            username: '',
-            password: '',
-            client: ''
-        };
-    }
-}
+import {loginButton, logoutButton, loginField, passwordField, serverUrlField, loginPanel, app} from '../../ui/dom-elements.js';
+import {getApiUrl, normalizeServerBaseUrl, getApiBaseUrl, setServerBaseUrl} from '../../config/server-config.js';
+// socket imported dynamically to avoid circular dependency
+import {saveAuthSession, clearAuthSession, loadAuthSession} from './session-storage.js';
+import {resetCallSession} from '../../core/call-session-runtime.js';
+import {connectWS, clearWsReconnectTimer, setManualWsReconnectVisibility} from '../presence/websocket.js';
+import {Caller, Callee, apiKey, setCaller, setCallee, setApiKey} from './auth-state.js';
+import { t } from '../../ui/i18n.js';
 const AUTH_SESSION_BACKUP_KEY = 'pioneers_auth_session_backup';
+
+const runtimeState = window.AppRuntime?.state || null;
+const fallbackAuthState = {
+    username: '',
+    password: '',
+    client: ''
+};
+let fallbackTokenRefreshPromise = null;
+
+function getAuthStateStore() {
+    if (!runtimeState?.auth) {
+        return fallbackAuthState;
+    }
+
+    if (!runtimeState.auth.authState || typeof runtimeState.auth.authState !== 'object') {
+        runtimeState.auth.authState = { ...fallbackAuthState };
+    }
+
+    return runtimeState.auth.authState;
+}
+
+function getTokenRefreshPromise() {
+    return runtimeState?.auth?.tokenRefreshPromise || fallbackTokenRefreshPromise;
+}
+
+function setTokenRefreshPromise(promise) {
+    if (runtimeState?.auth) {
+        runtimeState.auth.tokenRefreshPromise = promise;
+        return;
+    }
+
+    fallbackTokenRefreshPromise = promise;
+}
+
+function getWsRuntimeState() {
+    return runtimeState?.ws || null;
+}
 
 if (serverUrlField) {
     serverUrlField.value = getApiBaseUrl();
 }
+
+/**
+ * Updates server URL state and persists it in local storage.
+ *
+ * @param {string} raw - Raw URL from input.
+ * @returns {string}
+ */
+
+/**
+ * Returns current API base URL.
+ *
+ * @returns {string}
+ */
 
 /**
  * Synchronizes in-memory auth fields.
@@ -21,6 +69,8 @@ if (serverUrlField) {
  * @returns {void}
  */
 function applyAuthState(payload = {}) {
+    const authState = getAuthStateStore();
+
     if (typeof payload.username === 'string') {
         authState.username = payload.username.trim();
     }
@@ -34,7 +84,7 @@ function applyAuthState(payload = {}) {
     }
 
     if (typeof payload.token === 'string') {
-        apiKey = payload.token.trim();
+        setApiKey(payload.token.trim());
     }
 }
 
@@ -44,6 +94,7 @@ function applyAuthState(payload = {}) {
  * @returns {{username: string, password: string, client: string}}
  */
 function getCurrentAuthCredentials() {
+    const authState = getAuthStateStore();
     const username = (authState.username || loginField?.value || '').trim();
     const password = authState.password || passwordField?.value || '';
     const client = (authState.client || username).trim();
@@ -158,16 +209,17 @@ async function requestTokenByCredentials(username, password) {
  * @returns {Promise<boolean>}
  */
 async function refreshAuthToken(options = {}) {
-    if (tokenRefreshPromise) {
-        return tokenRefreshPromise;
+    const activeRefreshPromise = getTokenRefreshPromise();
+    if (activeRefreshPromise) {
+        return activeRefreshPromise;
     }
 
     const { silent = false } = options;
-    tokenRefreshPromise = (async () => {
+    const nextRefreshPromise = (async () => {
         const { username, password, client } = getCurrentAuthCredentials();
         if (!username || !password) {
             if (!silent) {
-                alert('Не хватает логина или пароля для обновления токена');
+                alert(t('auth.tokenRefreshMissingCreds'));
             }
             return false;
         }
@@ -180,15 +232,16 @@ async function refreshAuthToken(options = {}) {
         } catch (error) {
             console.error('Token refresh failed:', error);
             if (!silent) {
-                alert('Не удалось обновить токен. Выполните вход повторно.');
+                alert(t('auth.tokenRefreshFailed'));
             }
             return false;
         } finally {
-            tokenRefreshPromise = null;
+            setTokenRefreshPromise(null);
         }
     })();
 
-    return tokenRefreshPromise;
+    setTokenRefreshPromise(nextRefreshPromise);
+    return nextRefreshPromise;
 }
 
 /**
@@ -239,7 +292,7 @@ async function authFetch(path, init = {}, options = {}) {
  */
 function applyAuthorizedUiState(username, client) {
     const callerName = (client || username).trim();
-    Caller = callerName;
+    setCaller(callerName);
     welcome.innerText = callerName;
     loginPanel.hidden = true;
     app.hidden = false;
@@ -300,15 +353,12 @@ async function safeConnectWS() {
  */
 async function performLogout(options = {}) {
     const { clearStoredSession = true } = options;
+    const wsRuntimeState = getWsRuntimeState();
 
-    if (typeof wsShouldReconnect !== 'undefined') {
-        wsShouldReconnect = false;
-    }
-    if (typeof wsManualReconnectRequired !== 'undefined') {
-        wsManualReconnectRequired = false;
-    }
-    if (typeof wsReconnectStartedAt !== 'undefined') {
-        wsReconnectStartedAt = null;
+    if (wsRuntimeState) {
+        wsRuntimeState.wsShouldReconnect = false;
+        wsRuntimeState.wsManualReconnectRequired = false;
+        wsRuntimeState.wsReconnectStartedAt = null;
     }
     if (typeof clearWsReconnectTimer === 'function') {
         clearWsReconnectTimer();
@@ -317,9 +367,10 @@ async function performLogout(options = {}) {
         setManualWsReconnectVisibility(false);
     }
 
-    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    const currentSocket = runtimeState?.ws?.socket || window.socket || null;
+    if (currentSocket && (currentSocket.readyState === WebSocket.OPEN || currentSocket.readyState === WebSocket.CONNECTING)) {
         try {
-            socket.close(1000, 'logout');
+            currentSocket.close(1000, 'logout');
         } catch (error) {
             console.warn('Failed to close websocket during logout:', error);
         }
@@ -329,17 +380,34 @@ async function performLogout(options = {}) {
         resetCallSession('logout');
     }
 
-    apiKey = '';
-    Caller = null;
-    Callee = null;
-    authState = { username: '', password: '', client: '' };
+    setApiKey('');
+    setCaller(null);
+    setCallee(null);
+    if (runtimeState?.auth) {
+        runtimeState.auth.authState = { username: '', password: '', client: '' };
+    } else {
+        fallbackAuthState.username = '';
+        fallbackAuthState.password = '';
+        fallbackAuthState.client = '';
+    }
+    setTokenRefreshPromise(null);
 
     loginPanel.hidden = false;
     app.hidden = true;
-    welcome.innerText = 'Guest';
+    welcome.innerText = t('common.guest');
 
     if (clearStoredSession) {
         await clearStoredAuthSession();
+    }
+
+    if (serverUrlField) {
+        serverUrlField.placeholder = t('auth.serverUrlPlaceholder');
+    }
+    if (loginField) {
+        loginField.placeholder = t('auth.usernamePlaceholder');
+    }
+    if (passwordField) {
+        passwordField.placeholder = t('auth.passwordPlaceholder');
     }
 }
 
@@ -356,14 +424,14 @@ async function loginWithForm() {
         }
     } catch (error) {
         console.error(error);
-        alert('Введите корректный Server URL');
+        alert(t('auth.invalidServerUrl'));
         return;
     }
 
     const username = (loginField?.value || '').trim();
     const password = passwordField?.value || '';
     if (!username || !password) {
-        alert('Введите логин и пароль');
+        alert(t('auth.loginPasswordMissing'));
         return;
     }
 
@@ -434,6 +502,12 @@ if (logoutButton) {
     logoutButton.addEventListener('click', () => {
         performLogout();
     });
+}
+
+if (typeof window !== 'undefined') {
+    window.authFetch = authFetch;
+    window.refreshAuthToken = refreshAuthToken;
+    window.performLogout = performLogout;
 }
 
 [serverUrlField, loginField, passwordField].forEach((field) => {

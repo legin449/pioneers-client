@@ -13,8 +13,7 @@
         call: {
             caller: null,
             callee: null,
-            activeCall: false,
-            pendingOffer: null
+            activeCall: false
         },
         media: {
             displaySender: null,
@@ -27,9 +26,11 @@
             micTrack: null,
             quickMuteSnapshot: null
         },
-        webrtc: {
-            pc: null,
-            turnConfig: null
+        livekit: {
+            room: null,
+            roomName: '',
+            connectionState: 'disconnected',
+            participants: []
         },
         ws: {
             socket: null,
@@ -70,23 +71,11 @@
         bindAlias('apiKey', () => state.auth.apiKey, (value) => {
             state.auth.apiKey = value;
         });
-        bindAlias('authState', () => state.auth.authState, (value) => {
-            state.auth.authState = value;
-        });
-        bindAlias('tokenRefreshPromise', () => state.auth.tokenRefreshPromise, (value) => {
-            state.auth.tokenRefreshPromise = value;
-        });
         bindAlias('Caller', () => state.call.caller, (value) => {
             state.call.caller = value;
         });
         bindAlias('Callee', () => state.call.callee, (value) => {
             state.call.callee = value;
-        });
-        bindAlias('activeCall', () => state.call.activeCall, (value) => {
-            state.call.activeCall = Boolean(value);
-        });
-        bindAlias('pendingOffer', () => state.call.pendingOffer, (value) => {
-            state.call.pendingOffer = value;
         });
         bindAlias('displaySender', () => state.media.displaySender, (value) => {
             state.media.displaySender = value;
@@ -114,60 +103,6 @@
         });
         bindAlias('quickMuteSnapshot', () => state.media.quickMuteSnapshot, (value) => {
             state.media.quickMuteSnapshot = value;
-        });
-        bindAlias('pc', () => state.webrtc.pc, (value) => {
-            state.webrtc.pc = value;
-        });
-        bindAlias('turn_config', () => state.webrtc.turnConfig, (value) => {
-            state.webrtc.turnConfig = value;
-        });
-        bindAlias('socket', () => state.ws.socket, (value) => {
-            state.ws.socket = value;
-        });
-        bindAlias('wsReconnectTimeoutId', () => state.ws.wsReconnectTimeoutId, (value) => {
-            state.ws.wsReconnectTimeoutId = value;
-        });
-        bindAlias('wsReconnectAttempts', () => state.ws.wsReconnectAttempts, (value) => {
-            state.ws.wsReconnectAttempts = value;
-        });
-        bindAlias('wsShouldReconnect', () => state.ws.wsShouldReconnect, (value) => {
-            state.ws.wsShouldReconnect = Boolean(value);
-        });
-        bindAlias('wsReconnectStartedAt', () => state.ws.wsReconnectStartedAt, (value) => {
-            state.ws.wsReconnectStartedAt = value;
-        });
-        bindAlias('wsManualReconnectRequired', () => state.ws.wsManualReconnectRequired, (value) => {
-            state.ws.wsManualReconnectRequired = Boolean(value);
-        });
-        bindAlias('wsReconnectButtonBound', () => state.ws.wsReconnectButtonBound, (value) => {
-            state.ws.wsReconnectButtonBound = Boolean(value);
-        });
-        bindAlias('wsPingCheckIntervalId', () => state.ws.wsPingCheckIntervalId, (value) => {
-            state.ws.wsPingCheckIntervalId = value;
-        });
-        bindAlias('wsConnectingSince', () => state.ws.wsConnectingSince, (value) => {
-            state.ws.wsConnectingSince = value;
-        });
-        bindAlias('wsLastHeartbeatAt', () => state.ws.wsLastHeartbeatAt, (value) => {
-            state.ws.wsLastHeartbeatAt = value;
-        });
-        bindAlias('wsLastPingSentAt', () => state.ws.wsLastPingSentAt, (value) => {
-            state.ws.wsLastPingSentAt = value;
-        });
-        bindAlias('wsDisconnectedDuringCall', () => state.ws.wsDisconnectedDuringCall, (value) => {
-            state.ws.wsDisconnectedDuringCall = Boolean(value);
-        });
-        bindAlias('incomingCallContainer', () => state.ui.incomingCallContainer, (value) => {
-            state.ui.incomingCallContainer = value;
-        });
-        bindAlias('incomingCallerName', () => state.ui.incomingCallerName, (value) => {
-            state.ui.incomingCallerName = value;
-        });
-        bindAlias('acceptCallButton', () => state.ui.acceptCallButton, (value) => {
-            state.ui.acceptCallButton = value;
-        });
-        bindAlias('rejectCallButton', () => state.ui.rejectCallButton, (value) => {
-            state.ui.rejectCallButton = value;
         });
     }
 

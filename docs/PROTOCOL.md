@@ -1,14 +1,32 @@
-# API и Signaling протокол
+# API и signaling-протокол
 
-Актуализировано: 2026-03-09.
+Актуализировано: 2026-03-15.
 
-## 1. HTTP API
-Базовый URL формируется в `src/config/server-config.js`.
+## 1. Конфигурация URL
+
+URL управляются через `src/config/server-config.js`.
+
+Клиент хранит в `localStorage`:
+
+- `pioneers_server_url`
+- `pioneers_livekit_url`
+- `pioneers_livekit_token_url`
+
+Базовые правила:
+
+- backend API URL должен быть `https://...`, либо `http://localhost/...`;
+- WebSocket URL вычисляется автоматически из API base URL как `<ws(s)>://<host>/ws`;
+- LiveKit websocket URL задается отдельно;
+- LiveKit token endpoint задается отдельно и может отличаться от основного API.
+
+## 2. HTTP API
 
 ### `POST /api/v1/login`
-Назначение: авторизация пользователя/получение access token.
+
+Назначение: авторизация пользователя и получение access token.
 
 Request body:
+
 ```json
 {
   "username": "string",
@@ -16,53 +34,109 @@ Request body:
 }
 ```
 
-Response (минимально используемое поле):
+Минимально ожидаемый response:
+
 ```json
 {
   "token": "string"
 }
 ```
 
-Использование в клиенте:
-- Файл: `src/login.js`
-- Токен сохраняется в `apiKey` runtime-переменную.
-- Используется как первичная авторизация и как refresh при истечении токена.
+Используется в `src/features/auth/login.js`.
 
 ### `GET /api/v1/getOnline`
+
 Назначение: получить список онлайн-пользователей.
 
 Request headers:
+
 ```http
 Authorization: Bearer <token>
 ```
 
-Использование в клиенте:
-- Файл: `src/usersPanel.js`
-- Запрос идёт через `authFetch(...)` (если доступен) с авто-refresh/retry на `401`.
-- Ответ нормализуется через `normalizeUsers`.
+Используется в `src/features/presence/usersPanel.js`.
 
-## 2. Auth/session transport
-Auth-сессия хранится в двух каналах:
-- localStorage (`pioneers_auth_session_v2` + backup key)
-- IPC-файл в `app.getPath('userData')/auth-session.json`
+Клиент нормализует несколько форм ответа к виду:
 
-IPC каналы (`invoke`):
+```json
+[
+  { "username": "alice", "online": true }
+]
+```
+
+Допускаются:
+
+- массив строк;
+- массив объектов с `username` или `name`;
+- отсутствие поля `online`, тогда пользователь считается online.
+
+## 3. LiveKit token endpoint
+
+URL endpoint задается в `server-config.js`.
+
+### Request
+
+Клиент отправляет `POST` с bearer token и JSON-телом:
+
+```json
+{
+  "username": "string",
+  "roomName": "string"
+}
+```
+
+`roomName` желателен для согласованного incoming/outgoing flow. Если backend сам пересчитывает имя комнаты, он должен вернуть каноничное значение в ответе.
+
+### Response
+
+Клиент поддерживает две формы ответа:
+
+1. Просто строка-токен:
+
+```json
+"<jwt>"
+```
+
+2. Объект:
+
+```json
+{
+  "token": "<jwt>",
+  "roomName": "resolved-room-name"
+}
+```
+
+Если backend возвращает `roomName`, именно оно становится каноничным именем комнаты на клиенте.
+
+## 4. Auth/session transport
+
+Auth-сессия хранится в нескольких местах:
+
+- `localStorage`:
+  - `pioneers_auth_session_v2`
+  - legacy keys для миграции
+  - `pioneers_auth_session_backup`
+- IPC-backed файл:
+  - `app.getPath('userData')/auth-session.json`
+
+IPC invoke-каналы:
+
 - `auth-session:write`
 - `auth-session:read`
 - `auth-session:clear`
 
-Код:
-- `src/session-storage.js`
-- `src/preload.js`
-- `src/index.js`
+Источником истины считается IPC-файл, если preload bridge доступен. `localStorage` используется как резервный и миграционный слой.
 
-## 3. WebSocket Signaling
-URL формируется `getWsUrl()` в `src/config/server-config.js` и открывается как:
+## 5. WebSocket signaling
+
+URL строится из `getWsUrl()` и открывается в виде:
+
 ```text
 <ws-url>?token=<apiKey>
 ```
 
-### Общий формат outbound сообщения
+### Общий outbound формат
+
 ```json
 {
   "type": "string",
@@ -73,48 +147,84 @@ URL формируется `getWsUrl()` в `src/config/server-config.js` и от
 }
 ```
 
-Отправка выполняется через `sendCallSignal()` (`src/websocket.js`).
+Отправка идет через `sendCallSignal()` из `src/features/presence/websocket.js`.
 
-### Outbound типы
-- `connect` — регистрация текущего пользователя в signaling backend.
-- `offer` — отправка SDP offer.
-- `answer` — отправка SDP answer.
-- `candidate` — отправка ICE candidate.
+### Актуальные outbound типы
+
+- `connect` — регистрация пользователя в signaling backend.
+- `call` — исходящий вызов или invite в уже активную room.
 - `reject` — отклонение входящего звонка.
-- `call_ended` — завершение звонка локальным пользователем.
-- `media_state` — синхронизация состояния локальной камеры (`cameraEnabled`).
-- `log` — runtime-диагностика с клиента (`ui/app-status.js`).
-- `ping` / `pong` — heartbeat сигналы для проверки живости сокета.
+- `call_ended` — завершение активного звонка.
+- `ping`
+- `pong`
 
-### Inbound типы
-- `offer` — входящий вызов/SDP offer.
-- `answer` — ответ на локальный offer.
-- `candidate` — удаленный ICE candidate.
-- `update` с `data === "onliners"` — обновить онлайн-лист.
-- `reject` — удаленный пользователь отклонил звонок.
+`log` исторически поддерживается форматом транспорта, но не является частью основного пользовательского flow.
+
+### `call` payload
+
+Обычный исходящий вызов содержит:
+
+```json
+{
+  "provider": "livekit",
+  "callId": "string",
+  "createdAt": "ISO string",
+  "roomName": "string"
+}
+```
+
+Invite в уже активную room дополнительно использует:
+
+```json
+{
+  "provider": "livekit",
+  "invitation": true,
+  "callId": "string",
+  "createdAt": "ISO string",
+  "roomName": "string",
+  "fromRoom": "string",
+  "caller": "string",
+  "callee": "string"
+}
+```
+
+### Актуальные inbound типы
+
+- `call` — входящий вызов или room invite.
+- `update` с `data === "onliners"` — перезагрузить online users.
+- `reject` — удаленный пользователь отклонил вызов.
 - `call_ended` — удаленный пользователь завершил звонок.
-- `media_state` — состояние камеры удаленного пользователя.
-- `turn_secret` — данные TURN/STUN сервера для `RTCPeerConnection`.
-- `ping` / `pong` / `pingpong` — heartbeat сообщения.
+- `ping`
+- `pong`
+- `pingpong`
 
-## 4. Reconnect поведение
+## 6. Reconnect и отказоустойчивость
+
 ### WebSocket
-Реализовано в `src/websocket.js`:
-- heartbeat проверка состояния сокета (`WS_PING_CHECK_INTERVAL_MS`, `WS_HEARTBEAT_TIMEOUT_MS`);
-- stale-check состояния `CONNECTING` (`WS_CONNECTING_STALE_TIMEOUT_MS`);
-- backoff reconnect (`WS_RECONNECT_BASE_DELAY_MS`, `WS_RECONNECT_MAX_DELAY_MS`);
-- общее окно авто-переподключения (`WS_AUTO_RECONNECT_TIMEOUT_MS`);
-- ручная кнопка reconnect после timeout;
-- при auth-close — попытка refresh токена и reconnect.
 
-### WebRTC
-Реализовано в `src/webrtc.js`:
-- reconnect попытки c ICE restart;
-- delay между попытками (`WEBRTC_RECONNECT_DELAY_MS`);
-- reconnect window timeout (`WEBRTC_RECONNECT_TIMEOUT_MS`);
-- попытка восстановить signaling-состояние после reconnect WebSocket.
+В `src/features/presence/websocket.js` сейчас реализованы:
 
-## 5. Примечания
-- Протокол не версионирован и не типизирован.
-- Часть типов и payload-ов задается de-facto через код клиента/сервера.
-- Для production рекомендуется добавить версию протокола и контрактные тесты.
+- heartbeat check каждые 5 секунд;
+- reconnect при heartbeat timeout в 15 секунд;
+- stale detection для `CONNECTING` дольше 10 секунд;
+- exponential backoff от 1 до 10 секунд;
+- автоматический reconnect window до 30 секунд;
+- manual reconnect button после timeout;
+- попытка silent token refresh при auth-related close.
+
+### LiveKit
+
+Клиент держит active room централизованно в `src/features/call/livekit.js`.
+
+При завершении или cleanup выполняются:
+
+- disconnect room;
+- очистка published/subscribed track state;
+- сброс `AppRuntime.state.livekit`;
+- cleanup video tiles и локальных media state через call-session runtime.
+
+## 7. Примечания
+
+- Signaling-протокол не версионирован.
+- Контракт LiveKit token endpoint стоит формализовать на backend-уровне.
+- `media_state` больше не участвует в основном сценарии: наличие камеры и screen share определяется по фактическим track-ам.

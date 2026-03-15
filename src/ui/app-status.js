@@ -1,10 +1,22 @@
+import {
+    app,
+    peerStatus,
+    peerStatusText,
+    peerStatusIndicator,
+    serverBadge,
+    serverBadgeText,
+    wsStatusText,
+    wsStatusIndicator
+} from './dom-elements.js';
+import { getApiBaseUrl } from '../config/server-config.js';
+import { t } from './i18n.js';
 /**
  * Logs diagnostic messages to the browser console.
  *
  * @param {unknown} logMessage - Message payload to log.
  * @returns {void}
  */
-function logger(logMessage) {
+export function logger(logMessage) {
     if (!app.isPackaged) {
         console.log(logMessage);
     }
@@ -16,22 +28,20 @@ function logger(logMessage) {
 /**
  * Captures current microphone runtime state for diagnostics.
  *
- * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, hasSender: boolean, streamTracks: number, peerState: string|null}}
+ * @returns {{hasTrack: boolean, readyState: string|null, enabled: boolean, hasSender: boolean, streamTracks: number}}
  */
 function getMicStateSnapshot() {
     const runtimeState = window.AppRuntime?.state;
     const track = runtimeState?.media?.micTrack || null;
     const sender = runtimeState?.media?.micSender || null;
     const stream = runtimeState?.media?.micStream || null;
-    const peer = runtimeState?.webrtc?.pc || null;
 
     return {
         hasTrack: Boolean(track),
         readyState: track ? track.readyState : null,
         enabled: Boolean(track && track.enabled),
         hasSender: Boolean(sender),
-        streamTracks: stream ? stream.getTracks().length : 0,
-        peerState: peer ? peer.connectionState : null
+        streamTracks: stream ? stream.getTracks().length : 0
     };
 }
 
@@ -42,7 +52,7 @@ function getMicStateSnapshot() {
  * @param {Record<string, unknown>} [details={}] - Extra context payload.
  * @returns {void}
  */
-function logMicrophoneState(functionName, details = {}) {
+export function logMicrophoneState(functionName, details = {}) {
     logger({
         scope: 'microphone',
         functionName,
@@ -52,28 +62,31 @@ function logMicrophoneState(functionName, details = {}) {
 }
 
 /**
- * Updates peer connection badge and label in the UI.
+ * Updates LiveKit badge and label in the UI.
  *
- * @param {RTCPeerConnectionState|string|undefined} state - Current connection state.
+ * @param {string|undefined} state - Current LiveKit room connection state.
  * @returns {void}
  */
-function updatePeerConnectionStatus(state) {
+export function updateLiveKitStatus(state) {
     if (!peerStatus || !peerStatusText || !peerStatusIndicator) {
         return;
     }
 
     const normalizedState = state || 'disconnected';
-    const isConnected = normalizedState === 'connected';
+    const isConnected = normalizedState === 'connected' || normalizedState === 'reconnected';
     const statusLabels = {
-        new: 'Ожидание подключения',
-        connecting: 'Подключение...',
-        connected: 'Подключено',
-        disconnected: 'Не подключено',
-        failed: 'Ошибка подключения',
-        closed: 'Соединение закрыто'
+        connecting: t('status.connecting'),
+        connected: t('status.connected'),
+        reconnecting: t('status.reconnecting'),
+        reconnected: t('status.connected'),
+        disconnected: t('status.disconnected'),
+        failed: t('status.failed')
     };
+
     peerStatusIndicator.classList.toggle('connected', isConnected);
-    peerStatusText.textContent = `WebRTC: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
+    peerStatusText.textContent = t('status.livekit', {
+        status: statusLabels[normalizedState] || `${t('common.state')}: ${normalizedState}`
+    });
 }
 
 /**
@@ -82,7 +95,7 @@ function updatePeerConnectionStatus(state) {
  * @param {'connecting'|'connected'|'disconnected'|'failed'|'reconnect-timeout'|string|undefined} state - Current websocket state.
  * @returns {void}
  */
-function updateWebSocketStatus(state) {
+export function updateWebSocketStatus(state) {
     if (!wsStatusText || !wsStatusIndicator) {
         return;
     }
@@ -90,27 +103,48 @@ function updateWebSocketStatus(state) {
     const normalizedState = state || 'disconnected';
     const isConnected = normalizedState === 'connected';
     const statusLabels = {
-        connecting: 'Подключение...',
-        connected: 'Подключено',
-        disconnected: 'Не подключено',
-        failed: 'Ошибка подключения',
-        'reconnect-timeout': 'Автопереподключение не удалось'
+        connecting: t('status.connecting'),
+        connected: t('status.connected'),
+        disconnected: t('status.disconnected'),
+        failed: t('status.failed'),
+        'reconnect-timeout': t('status.reconnectTimeout')
     };
 
     wsStatusIndicator.classList.toggle('connected', isConnected);
-    wsStatusText.textContent = `WebSocket: ${statusLabels[normalizedState] || `Состояние: ${normalizedState}`}`;
+    wsStatusText.textContent = t('status.websocket', {
+        status: statusLabels[normalizedState] || `${t('common.state')}: ${normalizedState}`
+    });
+}
+
+/**
+ * Updates current server URL badge in the UI.
+ *
+ * @param {string|undefined} serverUrl
+ * @returns {void}
+ */
+export function updateServerBadge(serverUrl) {
+    if (!serverBadge || !serverBadgeText) {
+        return;
+    }
+
+    const normalizedServerUrl = String(serverUrl || getApiBaseUrl() || '').trim();
+    serverBadgeText.textContent = normalizedServerUrl;
+    serverBadge.title = normalizedServerUrl;
 }
 
 window.logger = logger;
 window.logMicrophoneState = logMicrophoneState;
-window.updatePeerConnectionStatus = updatePeerConnectionStatus;
+window.updateLiveKitStatus = updateLiveKitStatus;
 window.updateWebSocketStatus = updateWebSocketStatus;
+window.updateServerBadge = updateServerBadge;
 
 const runtime = window.AppRuntime;
 if (runtime && typeof runtime.on === 'function') {
-    runtime.on('status:peer', updatePeerConnectionStatus);
+    runtime.on('config:server-url', updateServerBadge);
+    runtime.on('status:livekit', updateLiveKitStatus);
     runtime.on('status:ws', updateWebSocketStatus);
 }
 
-updatePeerConnectionStatus('disconnected');
+updateServerBadge(getApiBaseUrl());
+updateLiveKitStatus('disconnected');
 updateWebSocketStatus('disconnected');

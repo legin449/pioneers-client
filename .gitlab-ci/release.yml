@@ -1,18 +1,16 @@
 release:
   stage: release
-  image: registry.gitlab.com/gitlab-org/cli:latest
+  image:
+    name: registry.gitlab.com/gitlab-org/cli:latest
+    pull_policy: if-not-present
   rules:
     - if: '$CI_COMMIT_TAG'
   needs:
     - job: init_vars
       artifacts: true
-    - job: build_archlinux
+    - job: build_zip
       artifacts: true
-    - job: build_appimage
-      artifacts: true
-    - job: build_win
-      artifacts: true
-    - job: build_macos
+    - job: packing_archlinux
       artifacts: true
   before_script:
     - glab auth login --hostname "$CI_SERVER_HOST" --token "$GITLAB_TOKEN"
@@ -20,10 +18,7 @@ release:
     - echo "Публикация релиза для тега ${CI_COMMIT_TAG}"
     - |
       glab release create "${CI_COMMIT_TAG}" \
-        "./pkg/${APPIMAGE_NAME}" \
         "./pkg/${ARCHLINUX_NAME}" \
-        "./pkg/${WIN_NAME}" \
-        "./pkg/${MAC_NAME}" \
         --ref "${CI_COMMIT_SHA}" \
         --name "Релиз ${CI_COMMIT_TAG}" \
         --notes "Релиз тега ${CI_COMMIT_TAG}"

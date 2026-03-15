@@ -1,37 +1,41 @@
-const callButton = document.getElementById('call');
-const streamButton = document.getElementById('streamButton');
-const cameraButton = document.getElementById('camera');
-const cameraDeviceTrigger = document.getElementById('cameraDeviceTrigger');
-const cameraDeviceDropdown = document.getElementById('cameraDeviceDropdown');
-const endCall = document.getElementById('endCall');
-const micButton = document.getElementById('mic');
-const micDeviceTrigger = document.getElementById('micDeviceTrigger');
-const micDeviceDropdown = document.getElementById('micDeviceDropdown');
-const quickMuteAllButton = document.getElementById('quickMuteAll');
-const streamPresetTrigger = document.getElementById('streamPresetTrigger');
-const streamPresetDropdown = document.getElementById('streamPresetDropdown');
-const streamFpsTrigger = document.getElementById('streamFpsTrigger');
-const streamFpsDropdown = document.getElementById('streamFpsDropdown');
-const screenShareAudioMuteButton = document.getElementById('screenShareAudioMuteButton');
-const loginPanel = document.getElementById('login-panel');
-const loginField = document.getElementById('username');
-const passwordField = document.getElementById('password');
-const serverUrlField = document.getElementById('server-url');
-const loginButton = document.getElementById('login');
-const app = document.getElementById('App');
-const welcome = document.getElementById('welcome');
-const buttons = document.getElementById('buttons');
-const callButton2 = document.getElementById('call-button');
-const userList = document.getElementById('user-list');
-const videoPanelContainer = document.querySelector('.video-panel-container');
-const contentContainer = document.querySelector('.content');
-const peerStatus = document.getElementById('peer-status');
-const peerStatusIndicator = document.getElementById('peer-status-indicator');
-const peerStatusText = document.getElementById('peer-status-text');
-const wsStatusIndicator = document.getElementById('ws-status-indicator');
-const wsStatusText = document.getElementById('ws-status-text');
-const wsReconnectButton = document.getElementById('ws-reconnect-button');
-const logoutButton = document.getElementById('logout-button');
+export const callButton = document.getElementById('call');
+export const streamButton = document.getElementById('streamButton');
+export const cameraButton = document.getElementById('camera');
+export const cameraDeviceTrigger = document.getElementById('cameraDeviceTrigger');
+export const cameraDeviceDropdown = document.getElementById('cameraDeviceDropdown');
+export const endCall = document.getElementById('endCall');
+export const micButton = document.getElementById('mic');
+export const micDeviceTrigger = document.getElementById('micDeviceTrigger');
+export const micDeviceDropdown = document.getElementById('micDeviceDropdown');
+export const quickMuteAllButton = document.getElementById('quickMuteAll');
+export const streamProfileTrigger = document.getElementById('streamProfileTrigger');
+export const streamProfileDropdown = document.getElementById('streamProfileDropdown');
+export const streamPresetTrigger = document.getElementById('streamPresetTrigger');
+export const streamPresetDropdown = document.getElementById('streamPresetDropdown');
+export const streamFpsTrigger = document.getElementById('streamFpsTrigger');
+export const streamFpsDropdown = document.getElementById('streamFpsDropdown');
+export const screenShareAudioMuteButton = document.getElementById('screenShareAudioMuteButton');
+export const loginPanel = document.getElementById('login-panel');
+export const loginField = document.getElementById('username');
+export const passwordField = document.getElementById('password');
+export const serverUrlField = document.getElementById('server-url');
+export const loginButton = document.getElementById('login');
+export const app = document.getElementById('App');
+export const welcome = document.getElementById('welcome');
+export const buttons = document.getElementById('buttons');
+export const callButton2 = document.getElementById('call-button');
+export const userList = document.getElementById('user-list');
+export const videoPanelContainer = document.querySelector('.video-panel-container');
+export const contentContainer = document.querySelector('.content');
+export const peerStatus = document.getElementById('peer-status');
+export const serverBadge = document.getElementById('server-badge');
+export const serverBadgeText = document.getElementById('server-badge-text');
+export const peerStatusIndicator = document.getElementById('peer-status-indicator');
+export const peerStatusText = document.getElementById('peer-status-text');
+export const wsStatusIndicator = document.getElementById('ws-status-indicator');
+export const wsStatusText = document.getElementById('ws-status-text');
+export const wsReconnectButton = document.getElementById('ws-reconnect-button');
+export const logoutButton = document.getElementById('logout-button');
 
 /**
  * Toggles visibility of the video panel container.
@@ -39,7 +43,7 @@ const logoutButton = document.getElementById('logout-button');
  * @param {boolean} visible
  * @returns {void}
  */
-function setVideoPanelVisible(visible) {
+export function setVideoPanelVisible(visible) {
     if (!videoPanelContainer) {
         return;
     }

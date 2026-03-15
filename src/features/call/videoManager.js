@@ -1,11 +1,15 @@
+import { t } from '../../ui/i18n.js';
+
 function isSelfPreviewStream(streamId) {
     return streamId === 'cameraVideo' || streamId === 'displayVideo';
 }
 
+export const VIDEO_MANAGER_LAYOUT_EVENT_NAME = 'video-manager:layout-changed';
+
 /**
  * Manages video stream tiles and layout modes in the call panel.
  */
-class VideoStreamManager {
+export class VideoStreamManager {
     /**
      * @param {string} containerId - DOM id of video container element.
      */
@@ -14,13 +18,19 @@ class VideoStreamManager {
         this.streams = new Map();
         this.videoElements = new Map();
         this.tileElements = new Map();
+        this.speakingStates = new Map();
+        this.renderSuspendedStates = new Map();
+        this.streamAudioElements = new Map();
+        this.streamPlaybackStates = new Map();
         this.layoutMode = 'grid';
         this.mainVideoId = null;
         this.volumeContextMenu = null;
         this.videoContextMenuHandlers = new Map();
+        this.streamContextMenuHandlers = new Map();
         this.fullscreenThumbnailsPosition = null;
         this.thumbnailsDockDrag = null;
         this.suppressThumbnailClick = false;
+        this.lastLayoutSnapshotKey = '';
 
         this.videoClickHandler = this.handleVideoClick.bind(this);
         this.resizeHandler = this.handleResize.bind(this);
@@ -66,8 +76,37 @@ class VideoStreamManager {
      */
     addStream(stream, streamId, options = {}) {
         if (this.videoElements.has(streamId)) {
-            console.warn(`Stream with id ${streamId} already exists.`);
-            return null;
+            const existingVideoElement = this.videoElements.get(streamId) || null;
+            const existingTile = this.tileElements.get(streamId) || null;
+            const renderingSuspended = Boolean(this.renderSuspendedStates.get(streamId));
+
+            this.streams.set(streamId, stream);
+
+            if (existingVideoElement) {
+                if (options.muted) existingVideoElement.muted = true;
+                if (options.controls) existingVideoElement.controls = true;
+                if (isSelfPreviewStream(streamId)) {
+                    existingVideoElement.volume = 0;
+                    existingVideoElement.muted = true;
+                }
+                if (renderingSuspended) {
+                    existingVideoElement.pause();
+                    existingVideoElement.srcObject = null;
+                } else {
+                    existingVideoElement.srcObject = stream;
+                    existingVideoElement.play().catch((error) => {
+                        console.warn('Autoplay failed:', error);
+                    });
+                }
+            }
+
+            if (existingTile && this.layoutMode !== 'pip') {
+                this.updateGridLayout();
+            }
+
+            this.syncFullscreenUiState();
+            this.emitLayoutChanged();
+            return existingVideoElement;
         }
 
         const tile = document.createElement('div');
@@ -96,7 +135,6 @@ class VideoStreamManager {
             videoElement.muted = true;
         }
 
-        videoElement.srcObject = stream;
         videoElement.addEventListener('click', this.videoClickHandler);
         const contextHandler = this.handleVideoContextMenu.bind(this);
         videoElement.addEventListener('contextmenu', contextHandler);
@@ -105,7 +143,7 @@ class VideoStreamManager {
         const fullscreenButton = document.createElement('button');
         fullscreenButton.type = 'button';
         fullscreenButton.className = 'video-fs-btn';
-        fullscreenButton.title = 'Fullscreen';
+        fullscreenButton.title = t('video.fullscreen');
         fullscreenButton.textContent = '⛶';
         fullscreenButton.addEventListener('click', async (event) => {
             event.stopPropagation();
@@ -118,7 +156,9 @@ class VideoStreamManager {
         this.streams.set(streamId, stream);
         this.videoElements.set(streamId, videoElement);
         this.tileElements.set(streamId, tile);
+        this.renderSuspendedStates.set(streamId, false);
 
+        videoElement.srcObject = stream;
         videoElement.play().catch((error) => {
             console.warn('Autoplay failed:', error);
         });
@@ -131,6 +171,7 @@ class VideoStreamManager {
         }
 
         this.syncFullscreenUiState();
+        this.emitLayoutChanged();
         return videoElement;
     }
 
@@ -146,10 +187,38 @@ class VideoStreamManager {
         const videoElement = event.currentTarget;
         const tile = videoElement ? videoElement.closest('.video-tile') : null;
         const streamId = tile && tile.dataset ? tile.dataset.streamId : '';
+        const customHandler = this.streamContextMenuHandlers.get(streamId);
+        if (typeof customHandler === 'function') {
+            customHandler({
+                event,
+                streamId,
+                tile,
+                videoElement,
+                clientX: event.clientX,
+                clientY: event.clientY
+            });
+            return;
+        }
         if (isSelfPreviewStream(streamId)) {
             return;
         }
         this.openVolumeMenu(videoElement, event.clientX, event.clientY);
+    }
+
+    registerStreamContextMenuHandler(streamId, handler) {
+        if (!streamId || typeof handler !== 'function') {
+            return;
+        }
+
+        this.streamContextMenuHandlers.set(streamId, handler);
+    }
+
+    unregisterStreamContextMenuHandler(streamId) {
+        if (!streamId) {
+            return;
+        }
+
+        this.streamContextMenuHandlers.delete(streamId);
     }
 
     /**
@@ -162,13 +231,14 @@ class VideoStreamManager {
      */
     openVolumeMenu(videoElement, x, y) {
         this.closeVolumeMenu();
+        const streamId = this.getStreamIdByVideoElement(videoElement);
 
         const menu = document.createElement('div');
         menu.className = 'video-volume-menu';
 
         const title = document.createElement('div');
         title.className = 'video-volume-title';
-        title.textContent = 'Volume';
+        title.textContent = t('video.volume');
 
         const row = document.createElement('div');
         row.className = 'video-volume-row';
@@ -188,23 +258,30 @@ class VideoStreamManager {
         valueLabel.className = 'video-volume-value';
 
         const syncUi = () => {
-            const volumePercent = Math.round((videoElement.volume ?? 1) * 100);
+            const playbackState = this.getStreamPlaybackState(streamId, videoElement);
+            const volumePercent = Math.round(playbackState.volume * 100);
             slider.value = String(volumePercent);
             valueLabel.textContent = `${volumePercent}%`;
-            muteButton.textContent = videoElement.muted ? 'Unmute' : 'Mute';
+            muteButton.textContent = playbackState.muted ? t('video.unmute') : t('video.mute');
         };
 
         muteButton.addEventListener('click', (event) => {
             event.stopPropagation();
-            videoElement.muted = !videoElement.muted;
+            const playbackState = this.getStreamPlaybackState(streamId, videoElement);
+            this.applyStreamPlaybackState(streamId, {
+                ...playbackState,
+                muted: !playbackState.muted
+            }, videoElement);
             syncUi();
         });
 
         slider.addEventListener('input', (event) => {
             event.stopPropagation();
             const value = Number(slider.value) / 100;
-            videoElement.volume = value;
-            videoElement.muted = value === 0;
+            this.applyStreamPlaybackState(streamId, {
+                volume: value,
+                muted: value === 0 ? true : false
+            }, videoElement);
             syncUi();
         });
 
@@ -223,6 +300,169 @@ class VideoStreamManager {
 
         this.volumeContextMenu = menu;
         syncUi();
+    }
+
+    /**
+     * Returns managed stream id for a video element.
+     *
+     * @param {HTMLVideoElement|null|undefined} videoElement
+     * @returns {string}
+     */
+    getStreamIdByVideoElement(videoElement) {
+        const tile = videoElement ? videoElement.closest('.video-tile') : null;
+        return tile?.dataset?.streamId || '';
+    }
+
+    /**
+     * Registers hidden or external audio element associated with a stream tile.
+     *
+     * @param {string} streamId
+     * @param {HTMLMediaElement|null|undefined} mediaElement
+     * @returns {void}
+     */
+    registerStreamAudioElement(streamId, mediaElement) {
+        if (!streamId || !mediaElement) {
+            return;
+        }
+
+        if (!this.streamAudioElements.has(streamId)) {
+            this.streamAudioElements.set(streamId, new Set());
+        }
+
+        const elements = this.streamAudioElements.get(streamId);
+        elements.add(mediaElement);
+
+        const savedState = this.streamPlaybackStates.get(streamId);
+        if (savedState) {
+            this.applyPlaybackStateToElement(mediaElement, savedState);
+            return;
+        }
+
+        this.streamPlaybackStates.set(streamId, this.readPlaybackStateFromElement(mediaElement));
+    }
+
+    /**
+     * Unregisters hidden or external audio element associated with a stream tile.
+     *
+     * @param {string} streamId
+     * @param {HTMLMediaElement|null|undefined} mediaElement
+     * @returns {void}
+     */
+    unregisterStreamAudioElement(streamId, mediaElement) {
+        if (!streamId || !mediaElement) {
+            return;
+        }
+
+        const elements = this.streamAudioElements.get(streamId);
+        if (!elements) {
+            return;
+        }
+
+        elements.delete(mediaElement);
+        if (elements.size === 0) {
+            this.streamAudioElements.delete(streamId);
+            if (!this.videoElements.has(streamId)) {
+                this.streamPlaybackStates.delete(streamId);
+            }
+        }
+    }
+
+    /**
+     * Returns playback state for a stream, preferring attached audio elements over video.
+     *
+     * @param {string} streamId
+     * @param {HTMLMediaElement|null|undefined} fallbackElement
+     * @returns {{muted: boolean, volume: number}}
+     */
+    getStreamPlaybackState(streamId, fallbackElement = null) {
+        const playbackElement = this.getPlaybackElements(streamId, fallbackElement)[0] || null;
+        if (playbackElement) {
+            const state = this.readPlaybackStateFromElement(playbackElement);
+            this.streamPlaybackStates.set(streamId, state);
+            return state;
+        }
+
+        return this.streamPlaybackStates.get(streamId) || {
+            muted: false,
+            volume: 1
+        };
+    }
+
+    /**
+     * Applies playback state to all elements associated with a stream.
+     *
+     * @param {string} streamId
+     * @param {{muted?: boolean, volume?: number}} nextState
+     * @param {HTMLMediaElement|null|undefined} fallbackElement
+     * @returns {void}
+     */
+    applyStreamPlaybackState(streamId, nextState = {}, fallbackElement = null) {
+        const currentState = this.getStreamPlaybackState(streamId, fallbackElement);
+        const normalizedState = {
+            muted: typeof nextState.muted === 'boolean' ? nextState.muted : currentState.muted,
+            volume: Number.isFinite(nextState.volume)
+                ? Math.max(0, Math.min(1, Number(nextState.volume)))
+                : currentState.volume
+        };
+
+        this.streamPlaybackStates.set(streamId, normalizedState);
+        this.getPlaybackElements(streamId, fallbackElement).forEach((element) => {
+            this.applyPlaybackStateToElement(element, normalizedState);
+        });
+    }
+
+    /**
+     * Returns media elements used for stream playback.
+     *
+     * @param {string} streamId
+     * @param {HTMLMediaElement|null|undefined} fallbackElement
+     * @returns {HTMLMediaElement[]}
+     */
+    getPlaybackElements(streamId, fallbackElement = null) {
+        const externalAudioElements = Array.from(this.streamAudioElements.get(streamId) || []).filter((element) => {
+            return Boolean(element && element.isConnected);
+        });
+
+        if (externalAudioElements.length) {
+            this.streamAudioElements.set(streamId, new Set(externalAudioElements));
+            return externalAudioElements;
+        }
+
+        if (fallbackElement) {
+            return [fallbackElement];
+        }
+
+        const videoElement = this.videoElements.get(streamId) || null;
+        return videoElement ? [videoElement] : [];
+    }
+
+    /**
+     * Reads playback state from a media element.
+     *
+     * @param {HTMLMediaElement} mediaElement
+     * @returns {{muted: boolean, volume: number}}
+     */
+    readPlaybackStateFromElement(mediaElement) {
+        return {
+            muted: Boolean(mediaElement?.muted),
+            volume: Number.isFinite(mediaElement?.volume) ? Number(mediaElement.volume) : 1
+        };
+    }
+
+    /**
+     * Applies playback state to a media element.
+     *
+     * @param {HTMLMediaElement} mediaElement
+     * @param {{muted: boolean, volume: number}} state
+     * @returns {void}
+     */
+    applyPlaybackStateToElement(mediaElement, state) {
+        if (!mediaElement) {
+            return;
+        }
+
+        mediaElement.volume = state.volume;
+        mediaElement.muted = state.muted;
     }
 
     /**
@@ -302,6 +542,114 @@ class VideoStreamManager {
     }
 
     /**
+     * Sets informational notice overlay for a stream tile.
+     *
+     * @param {string} streamId
+     * @param {string} message
+     * @param {boolean} visible
+     * @returns {boolean}
+     */
+    setStreamNotice(streamId, message, visible) {
+        const tile = this.tileElements.get(streamId);
+        if (!tile) {
+            return false;
+        }
+
+        let overlay = tile.querySelector('.stream-notice-overlay');
+        if (!overlay && visible) {
+            overlay = document.createElement('div');
+            overlay.className = 'stream-notice-overlay';
+
+            const panel = document.createElement('div');
+            panel.className = 'stream-notice-panel';
+
+            const title = document.createElement('div');
+            title.className = 'stream-notice-title';
+            title.textContent = t('video.paused');
+
+            const body = document.createElement('div');
+            body.className = 'stream-notice-body';
+
+            panel.appendChild(title);
+            panel.appendChild(body);
+            overlay.appendChild(panel);
+            tile.appendChild(overlay);
+        }
+
+        if (!overlay) {
+            return false;
+        }
+
+        const body = overlay.querySelector('.stream-notice-body');
+        if (body) {
+            body.textContent = String(message || '').trim();
+        }
+
+        overlay.classList.toggle('hidden', !visible);
+        tile.classList.toggle('has-stream-notice', Boolean(visible));
+        return true;
+    }
+
+    /**
+     * Suspends or resumes local rendering for a stream tile without touching the underlying stream.
+     *
+     * @param {string} streamId
+     * @param {boolean} suspended
+     * @returns {boolean}
+     */
+    setStreamRenderingSuspended(streamId, suspended) {
+        const videoElement = this.videoElements.get(streamId);
+        const tile = this.tileElements.get(streamId);
+        if (!videoElement || !tile) {
+            return false;
+        }
+
+        const shouldSuspend = Boolean(suspended);
+        this.renderSuspendedStates.set(streamId, shouldSuspend);
+        tile.classList.toggle('is-rendering-suspended', shouldSuspend);
+
+        if (shouldSuspend) {
+            videoElement.pause();
+            videoElement.srcObject = null;
+            return true;
+        }
+
+        const stream = this.streams.get(streamId) || null;
+        videoElement.srcObject = stream;
+        videoElement.play().catch((error) => {
+            console.warn('Autoplay failed:', error);
+        });
+        return true;
+    }
+
+    /**
+     * Updates speaking highlight state for a stream tile.
+     *
+     * @param {string} streamId
+     * @param {boolean} speaking
+     * @param {number} [intensity=0]
+     * @returns {boolean}
+     */
+    setStreamSpeaking(streamId, speaking, intensity = 0) {
+        const tile = this.tileElements.get(streamId);
+        if (!tile) {
+            return false;
+        }
+
+        const normalizedIntensity = Number.isFinite(intensity)
+            ? Math.max(0, Math.min(1, intensity))
+            : 0;
+
+        tile.classList.toggle('is-speaking', Boolean(speaking));
+        tile.style.setProperty('--speaking-level', normalizedIntensity.toFixed(3));
+        this.speakingStates.set(streamId, {
+            speaking: Boolean(speaking),
+            intensity: normalizedIntensity
+        });
+        return true;
+    }
+
+    /**
      * Removes tile element and updates current layout mode if needed.
      *
      * @param {string} tileId - Tile/stream id.
@@ -322,6 +670,7 @@ class VideoStreamManager {
             this.layoutMode = 'grid';
             this.mainVideoId = null;
             this.updateGridLayout();
+            this.emitLayoutChanged();
             return true;
         }
 
@@ -331,6 +680,7 @@ class VideoStreamManager {
             this.updateGridLayout();
         }
 
+        this.emitLayoutChanged();
         return true;
     }
 
@@ -405,6 +755,8 @@ class VideoStreamManager {
             this.thumbnailsDockDrag = null;
             this.suppressThumbnailClick = false;
         }
+
+        this.emitLayoutChanged();
     }
 
     /**
@@ -438,7 +790,7 @@ class VideoStreamManager {
         if (!button.parentElement) {
             button.type = 'button';
             button.className = 'fullscreen-exit-btn';
-            button.textContent = 'Exit fullscreen';
+            button.textContent = t('video.exitFullscreen');
             button.addEventListener('click', async (event) => {
                 event.stopPropagation();
                 if (!document.fullscreenElement) return;
@@ -556,6 +908,59 @@ class VideoStreamManager {
         this.layoutMode = 'grid';
         this.mainVideoId = null;
         this.restoreGridLayout();
+    }
+
+    /**
+     * Returns stream id currently considered focused in UI.
+     *
+     * @returns {string|null}
+     */
+    getFocusedStreamId() {
+        if (this.layoutMode === 'pip') {
+            return this.mainVideoId || null;
+        }
+
+        if (this.tileElements.size === 1) {
+            return Array.from(this.tileElements.keys())[0] || null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns current layout snapshot.
+     *
+     * @returns {{layoutMode: string, mainStreamId: string|null, focusedStreamId: string|null, streamIds: string[]}}
+     */
+    getLayoutSnapshot() {
+        return {
+            layoutMode: this.layoutMode,
+            mainStreamId: this.mainVideoId || null,
+            focusedStreamId: this.getFocusedStreamId(),
+            streamIds: Array.from(this.tileElements.keys())
+        };
+    }
+
+    /**
+     * Emits layout-change event for external listeners.
+     *
+     * @returns {void}
+     */
+    emitLayoutChanged() {
+        if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') {
+            return;
+        }
+
+        const snapshot = this.getLayoutSnapshot();
+        const nextKey = JSON.stringify(snapshot);
+        if (nextKey === this.lastLayoutSnapshotKey) {
+            return;
+        }
+
+        this.lastLayoutSnapshotKey = nextKey;
+        window.dispatchEvent(new CustomEvent(VIDEO_MANAGER_LAYOUT_EVENT_NAME, {
+            detail: snapshot
+        }));
     }
 
     /**
@@ -809,7 +1214,8 @@ class VideoStreamManager {
     }
 
     /**
-     * Removes stream tile, stops stream tracks and cleans manager maps.
+     * Removes stream tile and cleans manager maps.
+     * Media track lifecycle is owned by transport/media modules, not the UI manager.
      *
      * @param {string} streamId - Stream id to remove.
      * @returns {boolean}
@@ -826,18 +1232,17 @@ class VideoStreamManager {
             this.videoContextMenuHandlers.delete(streamId);
         }
 
-        const stream = this.streams.get(streamId);
-        if (stream) {
-            stream.getTracks().forEach((track) => track.stop());
-        }
-
         videoElement.srcObject = null;
         this.videoElements.delete(streamId);
         this.streams.delete(streamId);
+        this.speakingStates.delete(streamId);
+        this.renderSuspendedStates.delete(streamId);
+        tile.style.removeProperty('--speaking-level');
         const removed = this.removeTile(streamId);
         if (this.tileElements.size === 0 && document.fullscreenElement) {
             document.exitFullscreen().catch(() => {});
         }
+        this.emitLayoutChanged();
         return removed;
     }
 
@@ -852,5 +1257,8 @@ class VideoStreamManager {
 
         const streamIds = Array.from(this.videoElements.keys());
         streamIds.forEach((id) => this.removeStream(id));
+        this.streamAudioElements.clear();
+        this.streamPlaybackStates.clear();
+        this.emitLayoutChanged();
     }
 }

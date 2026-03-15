@@ -4,31 +4,30 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Electroneers Pioneers</title>
-    <link rel="stylesheet" href="index.css" />
   </head>
   <body>
     <div id="incoming-call-container" class="incoming-call-container hidden">
       <div class="incoming-call-panel">
         <div class="incoming-call-header">
           <span class="incoming-call-icon">📞</span>
-          <span class="incoming-call-title">Incoming call</span>
+          <span class="incoming-call-title" data-i18n="incoming.title">Incoming call</span>
         </div>
         <div class="incoming-call-content">
           <div class="incoming-caller-info">
             <div class="caller-avatar">👤</div>
             <div class="caller-details">
-              <span class="caller-name" id="incoming-caller-name">Unknown</span>
-              <span class="caller-status">wants to connect</span>
+              <span class="caller-name" id="incoming-caller-name" data-i18n="common.unknown">Unknown</span>
+              <span class="caller-status" data-i18n="incoming.wantsToConnect">wants to connect</span>
             </div>
           </div>
           <div class="incoming-call-actions">
             <button id="accept-call" class="call-action accept">
               <span class="action-icon">✓</span>
-              Accept
+              <span data-i18n="common.accept">Accept</span>
             </button>
             <button id="reject-call" class="call-action reject">
               <span class="action-icon">✗</span>
-              Reject
+              <span data-i18n="common.reject">Reject</span>
             </button>
           </div>
         </div>
@@ -43,16 +42,17 @@
             type="text"
             id="server-url"
             placeholder="Server URL (e.g. https://81.23.153.140:8080)"
+            data-i18n-placeholder="auth.serverUrlPlaceholder"
             required
           />
         </div>
         <div class="form-group">
-          <input type="text" id="username" placeholder="Username" required />
+          <input type="text" id="username" placeholder="Username" data-i18n-placeholder="auth.usernamePlaceholder" required />
         </div>
         <div class="form-group">
-          <input type="password" id="password" placeholder="Password" required />
+          <input type="password" id="password" placeholder="Password" data-i18n-placeholder="auth.passwordPlaceholder" required />
         </div>
-        <button id="login" type="button">Login</button>
+        <button id="login" type="button" data-i18n="auth.login">Login</button>
       </div>
     </div>
 
@@ -67,14 +67,14 @@
         <div class="channels-panel" id="left-panel">
           <div class="panel-header">
             <h3>Electroneers</h3>
-            <div id="welcome" class="sidebar-user">Guest</div>
+            <div id="welcome" class="sidebar-user" data-i18n="common.guest">Guest</div>
           </div>
 
           <div class="friends-header">
-            <h3>Friends</h3>
+            <h3 data-i18n="sidebar.friends">Friends</h3>
             <div id="call-button" class="call-controls">
               <div id="hover-menu">
-                  <button id="call" class="call-btn" title="Start call">
+                  <button id="call" class="call-btn" title="Start call" data-i18n-title="call.startCall">
                     <span class="btn-icon">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M20 15.5C18.8 15.5 17.6 15.3 16.5 14.9C16.2 14.8 15.8 14.9 15.6 15.1L13.2 17.5C10.4 16 8 13.6 6.5 10.8L8.9 8.4C9.1 8.2 9.2 7.8 9.1 7.5C8.7 6.4 8.5 5.2 8.5 4C8.5 3.5 8 3 7.5 3H4C3.5 3 3 3.5 3 4C3 13.4 10.6 21 20 21C20.5 21 21 20.5 21 20V16.5C21 16 20.5 15.5 20 15.5Z" fill="currentColor"/>
@@ -86,25 +86,29 @@
           </div>
 
           <div class="friends-list-wrap">
-            <input type="text" id="user-search" class="friends-search" placeholder="Search users" />
+            <input type="text" id="user-search" class="friends-search" placeholder="Search users" data-i18n-placeholder="sidebar.searchUsers" />
             <ul id="user-list" class="friends-list selectable-list"></ul>
           </div>
           <div id="peer-status" class="peer-status">
             <div class="status-line">
               <span id="peer-status-indicator" class="peer-status-indicator"></span>
-              <span id="peer-status-text">WebRTC: Не подключено</span>
+              <span id="peer-status-text">LiveKit: Disconnected</span>
             </div>
             <div class="status-line">
               <span id="ws-status-indicator" class="peer-status-indicator"></span>
-              <span id="ws-status-text">WebSocket: Не подключено</span>
+              <span id="ws-status-text">WebSocket: Disconnected</span>
             </div>
-            <button id="ws-reconnect-button" class="ws-reconnect-btn" hidden>
-              Переподключить WebSocket
+            <div id="server-badge" class="server-badge" title="https://s3.zloilegin.ru">
+              <span class="server-badge-label" data-i18n="status.server">Server</span>
+              <span id="server-badge-text" class="server-badge-text">https://s3.zloilegin.ru</span>
+            </div>
+            <button id="ws-reconnect-button" class="ws-reconnect-btn" hidden data-i18n="status.reconnectWebSocket">
+              Reconnect WebSocket
             </button>
           </div>
           <div class="sidebar-footer">
-            <button id="app-version-button" class="sidebar-info-btn" type="button">About Version</button>
-            <button id="logout-button" class="sidebar-info-btn sidebar-logout-btn" type="button">Logout</button>
+            <button id="app-version-button" class="sidebar-info-btn" type="button" data-i18n="sidebar.aboutVersion">About Version</button>
+            <button id="logout-button" class="sidebar-info-btn sidebar-logout-btn" type="button" data-i18n="auth.logout">Logout</button>
           </div>
         </div>
 
@@ -114,20 +118,26 @@
               <div id="video-container" class="video-grid container-video"></div>
 
               <div id="buttons" hidden>
-                <div class="stream-settings" aria-label="Screen share settings presets">
+                <div class="stream-settings" aria-label="Screen share settings presets" data-i18n-aria-label="call.screenShareSettings">
                   <div class="media-control-group">
-                    <button class="device-select-trigger preset-select-trigger" id="streamPresetTrigger" title="Screen share resolution" aria-label="Screen share resolution">1080p</button>
+                    <button class="device-select-trigger preset-select-trigger" id="streamProfileTrigger" title="Screen share quality profile" aria-label="Screen share quality profile" data-i18n-title="call.screenShareProfile" data-i18n-aria-label="call.screenShareProfile">Sharp</button>
+                    <div class="device-select-dropdown" id="streamProfileDropdown">
+                      <div class="dropdown-header" data-i18n="call.profileHeader">Profile</div>
+                    </div>
+                  </div>
+                  <div class="media-control-group">
+                    <button class="device-select-trigger preset-select-trigger" id="streamPresetTrigger" title="Screen share resolution" aria-label="Screen share resolution" data-i18n-title="call.screenShareResolution" data-i18n-aria-label="call.screenShareResolution">1080p</button>
                     <div class="device-select-dropdown" id="streamPresetDropdown">
-                      <div class="dropdown-header">Resolution</div>
+                      <div class="dropdown-header" data-i18n="call.resolutionHeader">Resolution</div>
                     </div>
                   </div>
                   <div class="media-control-group">
-                    <button class="device-select-trigger preset-select-trigger" id="streamFpsTrigger" title="Screen share frame rate" aria-label="Screen share frame rate">60 fps</button>
+                    <button class="device-select-trigger preset-select-trigger" id="streamFpsTrigger" title="Screen share frame rate" aria-label="Screen share frame rate" data-i18n-title="call.screenShareFrameRate" data-i18n-aria-label="call.screenShareFrameRate">60 fps</button>
                     <div class="device-select-dropdown" id="streamFpsDropdown">
-                      <div class="dropdown-header">FPS</div>
+                      <div class="dropdown-header" data-i18n="call.fpsHeader">FPS</div>
                     </div>
                   </div>
-                  <button id="screenShareAudioMuteButton" class="video-control-btn stream-audio-mute-btn is-active" title="Unmute screen share audio" aria-label="Mute or unmute screen share audio">
+                  <button id="screenShareAudioMuteButton" class="video-control-btn stream-audio-mute-btn is-active" title="Unmute screen share audio" aria-label="Mute or unmute screen share audio" data-i18n-title="call.unmuteScreenShareAudio" data-i18n-aria-label="call.muteOrUnmuteScreenShareAudio">
                     <span class="btn-icon">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M3 10V14H7L12 19V5L7 10H3Z" fill="currentColor"/>
@@ -138,7 +148,7 @@
                   </button>
                 </div>
                 
-                <button id="streamButton" class="video-control-btn" title="Share Screen">
+                <button id="streamButton" class="video-control-btn" title="Share Screen" data-i18n-title="call.shareScreen">
                   <span class="btn-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M20 3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H20C21.1 21 22 20.1 22 19V5C22 3.9 21.1 3 20 3ZM20 19H4V5H20V19Z" fill="currentColor"/>
@@ -148,22 +158,22 @@
                 </button>
                 
                 <div class="media-control-group">
-                  <button id="camera" class="video-control-btn" title="Toggle Camera">
+                  <button id="camera" class="video-control-btn" title="Toggle Camera" data-i18n-title="call.toggleCamera">
                     <span class="btn-icon">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M17 10.5V7C17 6.45 16.55 6 16 6H4C3.45 6 3 6.45 3 7V17C3 17.55 3.45 18 4 18H16C16.55 18 17 17.55 17 17V13.5L21 17V7L17 10.5Z" fill="currentColor"/>
                       </svg>
                     </span>
                   </button>
-                  <button class="device-select-trigger" id="cameraDeviceTrigger" title="Select camera device" aria-label="Select camera device"></button>
+                  <button class="device-select-trigger" id="cameraDeviceTrigger" title="Select camera device" aria-label="Select camera device" data-i18n-title="call.selectCameraDevice" data-i18n-aria-label="call.selectCameraDevice"></button>
                   <div class="device-select-dropdown" id="cameraDeviceDropdown">
-                    <div class="dropdown-header">Camera Devices</div>
-                    <div class="device-option" data-device-id="">Default Camera</div>
+                    <div class="dropdown-header" data-i18n="call.cameraDevicesHeader">Camera Devices</div>
+                    <div class="device-option" data-device-id="" data-i18n="call.defaultCamera">Default Camera</div>
                   </div>
                 </div>
 
                 <div class="media-control-group">
-                  <button id="mic" class="video-control-btn" title="Toggle Microphone">
+                  <button id="mic" class="video-control-btn" title="Toggle Microphone" data-i18n-title="call.toggleMicrophone">
                     <span class="btn-icon">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M12 15C13.66 15 15 13.66 15 12V6C15 4.34 13.66 3 12 3C10.34 3 9 4.34 9 6V12C9 13.66 10.34 15 12 15Z" fill="currentColor"/>
@@ -171,14 +181,14 @@
                       </svg>
                     </span>
                   </button>
-                  <button class="device-select-trigger" id="micDeviceTrigger" title="Select microphone device" aria-label="Select microphone device"></button>
+                  <button class="device-select-trigger" id="micDeviceTrigger" title="Select microphone device" aria-label="Select microphone device" data-i18n-title="call.selectMicrophoneDevice" data-i18n-aria-label="call.selectMicrophoneDevice"></button>
                   <div class="device-select-dropdown" id="micDeviceDropdown">
-                    <div class="dropdown-header">Microphone Devices</div>
-                    <div class="device-option" data-device-id="">Default Microphone</div>
+                    <div class="dropdown-header" data-i18n="call.microphoneDevicesHeader">Microphone Devices</div>
+                    <div class="device-option" data-device-id="" data-i18n="call.defaultMicrophone">Default Microphone</div>
                   </div>
                 </div>
 
-                <button id="quickMuteAll" class="video-control-btn" title="Quick mute all streams">
+                <button id="quickMuteAll" class="video-control-btn" title="Quick mute all streams" data-i18n-title="call.quickMuteAll">
                   <span class="btn-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M14.5 5.5C14.5 4.12 13.38 3 12 3C10.62 3 9.5 4.12 9.5 5.5V12C9.5 13.38 10.62 14.5 12 14.5C13.38 14.5 14.5 13.38 14.5 12V5.5Z" fill="currentColor"/>
@@ -188,7 +198,7 @@
                   </span>
                 </button>
                 
-                <button id="endCall" class="video-control-btn end-call" title="End Call">
+                <button id="endCall" class="video-control-btn end-call" title="End Call" data-i18n-title="call.endCall">
                   <span class="btn-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 4C16.41 4 20 7.59 20 12C20 13.85 19.37 15.55 18.31 16.9L7.1 5.69C8.45 4.63 10.15 4 12 4ZM12 20C7.59 20 4 16.41 4 12C4 10.15 4.63 8.45 5.69 7.1L16.9 18.31C15.55 19.37 13.85 20 12 20Z" fill="currentColor"/>
@@ -200,17 +210,17 @@
           </div>
 
           <div class="chat-header">
-            <div id="chat-title">Select a friend</div>
-            <div id="chat-status" class="chat-status">Chat history will be shown here</div>
+            <div id="chat-title" data-i18n="chat.selectFriend">Select a friend</div>
+            <div id="chat-status" class="chat-status" data-i18n="chat.historyPlaceholder">Chat history will be shown here</div>
           </div>
 
           <div class="chat-messages" id="chat-messages"></div>
 
           <div id="messenger" class="chat-input">
             <div class="messenger">
-              <input id="chat-input" type="text" placeholder="Type a message" disabled />
+              <input id="chat-input" type="text" placeholder="Type a message" data-i18n-placeholder="chat.typeMessage" disabled />
               <button id="chat-send" class="send-btn" disabled>
-                <span>Send</span>
+                <span data-i18n="common.send">Send</span>
                 <span class="btn-icon">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M2.01 21L23 12L2.01 3L2 10L17 12L2 14L2.01 21Z" fill="currentColor"/>
@@ -225,32 +235,11 @@
 
     <div id="app-version-modal" class="app-version-modal hidden" role="dialog" aria-modal="true" aria-labelledby="app-version-title">
       <div class="app-version-panel">
-        <button id="app-version-close" class="app-version-close" type="button" aria-label="Close version modal">×</button>
-        <h3 id="app-version-title">Application Version</h3>
+        <button id="app-version-close" class="app-version-close" type="button" aria-label="Close version modal" data-i18n-aria-label="version.closeModal">×</button>
+        <h3 id="app-version-title" data-i18n="version.title">Application Version</h3>
         <p class="app-version-value">APPVERSIONPLACEHOLDER</p>
         <p class="app-author-value">APPAUTHORPLACEHOLDER</p>
       </div>
     </div>
-
-    <script src="core/app-runtime.js"></script>
-    <script src="videoManager.js"></script>
-    <script src="incoming.js"></script>
-    <script src="ui/dom-elements.js"></script>
-    <script src="config/server-config.js"></script>
-    <script src="session-storage.js"></script>
-    <script type="module" src="ui/bootstrap.js"></script>
-    <script src="ui/app-status.js"></script>
-    <script src="ui/audio-notifications.js"></script>
-    <script src="ui/video-panel-resize.js"></script>
-    <script src="login.js"></script>
-    <script src="webrtc.js"></script>
-    <script src="websocket.js"></script>
-    <script src="media/avatar.js"></script>
-    <script src="media/button-state.js"></script>
-    <script src="media/screen-share-utils.js"></script>
-    <script src="media/local-tracks.js"></script>
-    <script src="media/call-controls.js"></script>
-    <script src="chat.js"></script>
-    <script src="usersPanel.js"></script>
   </body>
 </html>

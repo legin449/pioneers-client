@@ -107,7 +107,7 @@ build_windows:
     ## создать каталог для артефакта
     - mkdir -p ./pkg
 
-    ## сборка zip windows
+    ## сборка exe windows
     - npm ci --prefer-offline --no-audit
     - npm pkg set version="${PKGVER}-r${PKGREL}"
     - npm pkg set productName="${PKG_NAME}"
@@ -125,6 +125,48 @@ build_windows:
 
     ## отдаём имя zip в .env
     - echo "WIN_NAME=${WIN_NAME}" >> build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+    paths:
+      - ./pkg
+      - ./build.env
+    expire_in: 1 hour
+
+
+build_macos:
+  stage: build_macos
+  image:
+    name: registry.himozzza.ru/docker/archlinux-build:main-46371c53
+    pull_policy: if-not-present
+  tags:
+    - kubernetes-executor-dind
+  rules:
+    - when: on_success
+  needs:
+    - job: init_vars
+      artifacts: true
+  script:
+    ## создать каталог для артефакта
+    - mkdir -p ./pkg
+
+    ## сборка dmg macos
+    - npm ci --prefer-offline --no-audit
+    - npm pkg set version="${PKGVER}-r${PKGREL}"
+    - npm pkg set productName="${PKG_NAME}"
+    - npm run macos
+
+    ## получаем полный путь к dmg в каталоге out
+    - DMG_FILEPATH=$(find out/make -type f -name '*.dmg' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+
+    ## имя файла из пути zip
+    - DMG_NAME=$(basename "$DMG_FILEPATH")
+
+    ## перемещаем артефакт в каталог pkg
+    - mv "$DMG_FILEPATH" "./pkg/$DMG_NAME"
+
+    ## отдаём имя zip в .env
+    - echo "DMG_NAME=${DMG_NAME}" >> build.env
   artifacts:
     reports:
       dotenv: build.env

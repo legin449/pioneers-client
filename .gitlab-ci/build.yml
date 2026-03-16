@@ -140,7 +140,7 @@ build_macos:
     name: registry.himozzza.ru/docker/archlinux-build:main-467b1847
     pull_policy: if-not-present
   tags:
-    - kubernetes-executor-dind
+    - mac-mini-runner
   rules:
     - when: on_success
   needs:

@@ -1777,3 +1777,98 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
     left: auto;
   }
 }
+
+/* File attachment button */
+.attach-btn {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #40444b;
+  color: #b9bbbe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.attach-btn:hover:not(:disabled) {
+  background: #4f545c;
+  color: var(--color-light);
+}
+
+.attach-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Chat message file attachments */
+.chat-message-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-message-file {
+  margin-top: 6px;
+}
+
+.chat-message-image {
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.chat-message-image:hover {
+  transform: scale(1.02);
+}
+
+.chat-message-video {
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 8px;
+}
+
+.chat-message-audio {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.chat-message-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  color: var(--color-primary);
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: background 0.2s ease;
+}
+
+.chat-message-file-link:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Image modal */
+.image-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+}
+
+.image-modal img {
+  max-width: 90vw;
+  max-height: 90vh;
+  border-radius: 8px;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+}

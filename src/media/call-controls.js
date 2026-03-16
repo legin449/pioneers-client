@@ -1093,6 +1093,7 @@ callButton.addEventListener('click', async () => {
             await leaveLiveKitCall('ended-by-user');
         } else {
             if (callee) {
+                sendAppSignal('leave_room', { reason: 'ended-by-user' }, callee);
                 sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
             }
             callCallSessionApi('resetCallSession', 'ended-by-user');
@@ -1181,6 +1182,7 @@ if (endCall) {
         } else {
             if (callee) {
                 sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
+                sendAppSignal('leave_room', { reason: 'ended-by-user' }, callee);
             }
             callCallSessionApi('resetCallSession', 'ended-by-user');
         }

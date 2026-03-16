@@ -532,6 +532,9 @@ async function handleWebSocketAppMessage(message) {
     case 'message_deleted':
         handleMessageDeleted(message.data);
         break;
+    case 'leave_room':
+        await handlePeerCallTermination('ended-by-peer', message.from);
+        break;
     case 'system_message':
         handleSystemMessage(message.data);
         break;

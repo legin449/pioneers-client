@@ -436,8 +436,11 @@ function renderChatMessages(messages, scrollToBottom = true) {
         return;
     }
 
+    // Sort messages by timestamp to ensure chronological order
+    const sortedMessages = [...messages].sort((a, b) => a.timestamp - b.timestamp);
+
     const me = getCaller() || 'me';
-    messages.forEach((message) => {
+    sortedMessages.forEach((message) => {
         const isOutgoing = message.from === me;
 
         const item = document.createElement('div');
@@ -1423,5 +1426,5 @@ function stopRecordingPreview() {
     recordedChunks = [];
     mediaRecorder = null;
 }
-import { requestChatHistory } from '../presence/signal-transport.js';
+ import { requestChatHistory, sendChatMessage } from '../presence/signal-transport.js';
 import { getCaller } from '../auth/auth-state.js';

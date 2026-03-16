@@ -1471,6 +1471,10 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
     activeRoom = null;
 
     const callee = getCurrentCallee();
+    // Send leave_room signal to server for proper call tracking
+    if (callee) {
+        sendAppSignal('leave_room', { reason }, callee);
+    }
     if (notifyPeer && callee) {
         sendAppSignal('call_ended', { reason }, callee);
     }

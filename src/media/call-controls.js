@@ -1094,7 +1094,6 @@ callButton.addEventListener('click', async () => {
         } else {
             if (callee) {
                 sendAppSignal('leave_room', { reason: 'ended-by-user' }, callee);
-                sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
             }
             callCallSessionApi('resetCallSession', 'ended-by-user');
         }
@@ -1105,6 +1104,9 @@ callButton.addEventListener('click', async () => {
     if (!callee || !String(callee).trim()) {
         return;
     }
+
+    // Open chat with callee when starting a call (dynamic import to avoid circular dependency)
+    import('../features/chat/chat.js').then(module => module.openChatWithUser(callee)).catch(() => {});
 
     ensureLocalCameraTile();
     syncLocalAvatarTile();
@@ -1181,7 +1183,6 @@ if (endCall) {
             await leaveLiveKitCall('ended-by-user');
         } else {
             if (callee) {
-                sendAppSignal('call_ended', { reason: 'ended-by-user' }, callee);
                 sendAppSignal('leave_room', { reason: 'ended-by-user' }, callee);
             }
             callCallSessionApi('resetCallSession', 'ended-by-user');

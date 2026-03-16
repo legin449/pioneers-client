@@ -5,7 +5,7 @@ import { callButton, userList } from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
 import { t } from '../../ui/i18n.js';
 import { updateCallActionButtonState } from '../../media/call-controls.js';
-import { onCalleeSelected } from '../chat/chat.js';
+import { onCalleeSelected, getUnreadCount, getLastInteraction } from '../chat/chat.js';
 
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
@@ -243,6 +243,13 @@ function getFilteredUsers(query) {
         .filter((user) => !isCurrentUser(user.username))
         .filter((user) => user.username.toLowerCase().includes(query))
         .sort((a, b) => {
+            // Sort by last interaction (most recent first)
+            const aLastInteraction = getLastInteraction(a.username);
+            const bLastInteraction = getLastInteraction(b.username);
+            if (aLastInteraction !== bLastInteraction) {
+                return bLastInteraction - aLastInteraction;
+            }
+
             if (a.online !== b.online) {
                 return a.online ? -1 : 1;
             }
@@ -269,6 +276,15 @@ function createUserItem(user, selectedUsername) {
 
     left.appendChild(status);
     left.appendChild(name);
+    
+    // Add unread badge
+    const unreadCount = getUnreadCount(user.username);
+    if (unreadCount > 0) {
+        const badge = document.createElement('span');
+        badge.className = 'unread-badge';
+        badge.textContent = unreadCount > 99 ? '99+' : unreadCount;
+        left.appendChild(badge);
+    }
 
     const state = document.createElement('span');
     state.className = 'user-presence';
@@ -318,5 +334,7 @@ function renderUsersList() {
 
     updateCallButtonAvailability();
 }
+
+export { renderUsersList };
 
 updateCallButtonAvailability();

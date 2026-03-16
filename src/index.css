@@ -2527,3 +2527,181 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
     padding: 0;
     margin: 8px 0;
 }
+
+/* Image overlay for full-size view */
+.image-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.image-overlay-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.9);
+    cursor: pointer;
+}
+
+.image-overlay-container {
+    position: relative;
+    width: 90%;
+    height: 90%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.image-overlay-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 4px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.image-overlay-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.image-overlay-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* Make chat images clickable */
+.chat-message-image {
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.chat-message-image:hover {
+    opacity: 0.9;
+}
+
+/* Video overlay for full-size view */
+.video-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.video-overlay-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.9);
+    cursor: pointer;
+}
+
+.video-overlay-container {
+    position: relative;
+    width: 90%;
+    height: 90%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.video-overlay-video {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 4px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.video-overlay-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+    z-index: 1;
+}
+
+.video-overlay-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* Make chat videos clickable */
+.chat-message-video {
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.chat-message-video:hover {
+    opacity: 0.9;
+}
+
+/* Drag and drop highlight for messenger */
+.drag-over {
+    background: rgba(238, 106, 89, 0.1);
+    border: 2px dashed var(--color-primary);
+    border-radius: 8px;
+}
+
+.drag-over::after {
+    content: attr(data-drop-text);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.2em;
+    color: var(--color-primary);
+    pointer-events: none;
+}
+
+/* Unread messages badge */
+.unread-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    margin-left: 6px;
+    background: var(--color-primary);
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 600;
+    color: white;
+}

@@ -9,6 +9,8 @@ import { updateCallActionButtonState } from '../../media/call-controls.js';
 const INCOMING_RING_LOOP_MS = 1700;
 const INCOMING_OFFER_TIMEOUT_MS = 30000;
 
+let incomingUiInitialized = false;
+
 const incomingState = {
     ringContext: null,
     ringLoopTimeoutId: null,
@@ -117,7 +119,6 @@ function getIncomingCallElements() {
     };
 }
 
-let incomingUiInitialized = false;
 
 export function initIncomingCallUI() {
     if (incomingUiInitialized) {

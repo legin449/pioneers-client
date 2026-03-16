@@ -1,5 +1,21 @@
 import {t} from '../../ui/i18n.js';
 
+// Lazy import to avoid circular dependency
+let renderUsersListFn = null;
+async function getRenderUsersList() {
+    if (!renderUsersListFn) {
+        const module = await import('../presence/usersPanel.js');
+        renderUsersListFn = module.renderUsersList;
+    }
+    return renderUsersListFn;
+}
+
+function renderUsersList() {
+    getRenderUsersList().then(fn => fn()).catch(() => {});
+}
+import { requestChatHistory, sendChatMessage, uploadFile, getFileUrl, editMessage, deleteMessage, requestUnreadMessages } from '../presence/signal-transport.js';
+import { getCaller } from '../auth/auth-state.js';
+
 const chatTitle = document.getElementById('chat-title');
 const chatStatus = document.getElementById('chat-status');
 const chatMessages = document.getElementById('chat-messages');
@@ -11,6 +27,8 @@ const chatStore = new Map();
 const chatMeta = new Map();
 let activeChatUser = null;
 let isLoadingHistory = false;
+const unreadCounts = new Map();
+const lastInteraction = new Map();
 
 let editingMessageId = null;
 let messageContextMenu = null;
@@ -141,8 +159,9 @@ function renderFileAttachment(file) {
         img.src = getFileUrl(file.filename);
         img.alt = file.originalName;
         img.loading = 'lazy';
-        img.addEventListener('contextmenu', (e) => showImageContextMenu(e, file));
-        container.appendChild(img);
+       img.addEventListener('contextmenu', (e) => showImageContextMenu(e, file));
+       img.addEventListener('click', () => showImageOverlay(img.src, file.originalName));
+       container.appendChild(img);
     } else if (file.mimeType === 'video/webm' || file.originalName.endsWith('.webm')) {
         // Video circle (like Telegram)
         const videoContainer = document.createElement('div');
@@ -184,12 +203,13 @@ function renderFileAttachment(file) {
         videoContainer.appendChild(overlay);
         container.appendChild(videoContainer);
     } else if (isVideoType(file.mimeType)) {
-        const video = document.createElement('video');
-        video.className = 'chat-message-video';
-        video.src = getFileUrl(file.filename);
-        video.controls = true;
-        container.appendChild(video);
-    } else if (file.mimeType === 'audio/webm' || file.mimeType === 'audio/ogg' || file.originalName.endsWith('.webm') || file.originalName.endsWith('.ogg')) {
+       const video = document.createElement('video');
+       video.className = 'chat-message-video';
+       video.src = getFileUrl(file.filename);
+       video.controls = true;
+       container.appendChild(video);
+       video.addEventListener('click', () => showVideoOverlay(video.src, file.originalName));
+   } else if (file.mimeType === 'audio/webm' || file.mimeType === 'audio/ogg' || file.originalName.endsWith('.webm') || file.originalName.endsWith('.ogg')) {
         // Voice message
         const voiceContainer = document.createElement('div');
         voiceContainer.className = 'voice-message';
@@ -720,6 +740,11 @@ async function loadChatHistory(user, limit = 100, offset = 0) {
 async function openChatWithUser(username) {
     activeChatUser = username || null;
 
+    // Clear unread count when opening chat
+    if (activeChatUser) {
+        unreadCounts.delete(activeChatUser);
+    }
+
     if (!activeChatUser) {
         chatTitle.textContent = t('chat.selectFriend');
         chatStatus.textContent = t('chat.historyPlaceholder');
@@ -743,6 +768,7 @@ async function openChatWithUser(username) {
     }
 
     await loadChatHistory(activeChatUser);
+    
 }
 
 /**
@@ -774,14 +800,26 @@ function appendMessage(user, message) {
     history.push(formattedMessage);
     chatStore.set(user, history);
 
+    // Update last interaction time
+    lastInteraction.set(user, formattedMessage.timestamp);
+
     const myUsername = getCaller() || "me";
     const isIncomingMessage = Boolean(message && message.from && message.from !== myUsername);
     if (isIncomingMessage && typeof playAppNotificationSound === "function") {
         playAppNotificationSound('new-chat-message');
     }
 
+    // Increment unread count if message is incoming and chat is not active
+    if (isIncomingMessage && activeChatUser !== user) {
+        const currentCount = unreadCounts.get(user) || 0;
+        unreadCounts.set(user, currentCount + 1);
+        renderUsersList();
+    }
+
     if (activeChatUser === user) {
         renderChatMessages(history);
+        // Scroll to bottom on new message
+        chatMessages.scrollTop = chatMessages.scrollHeight;
         const meta = chatMeta.get(user);
         if (meta) {
             chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
@@ -881,6 +919,10 @@ async function sendCurrentMessage() {
         sendChatMessage(activeChatUser, text, null);
     }
     
+    // Update last interaction time
+    lastInteraction.set(activeChatUser, Date.now());
+    renderUsersList();
+    
     chatInput.value = '';
     autoResizeTextarea();
     updateSendButtonState();
@@ -910,6 +952,8 @@ let pendingFiles = [];
 function showFilesPreview(files) {
     // Remove existing preview
     removeFilesPreview();
+    
+    pendingFiles = files;
     
     if (files.length === 1) {
         showFilePreview(files[0]);
@@ -1057,6 +1101,8 @@ export function handleChatHistoryResponse(data) {
 
             if (activeChatUser === partner) {
                 renderChatMessages(chatStore.get(partner));
+                // Scroll to bottom after loading history
+                chatMessages.scrollTop = chatMessages.scrollHeight;
                 chatStatus.textContent = t('chat.demoHistoryCount', {count: formattedMessages.length});
             }
         } else {
@@ -1097,6 +1143,7 @@ export function handleUnreadMessagesResponse(data) {
             file: msg.file || null
         });
     });
+    renderUsersList();
 }
 
 // Infinite scroll handler
@@ -1146,6 +1193,40 @@ export function requestInitialUnreadMessages() {
 // Initialize attach button
 if (chatAttach) {
     chatAttach.addEventListener('click', openFilePicker);
+}
+
+// Initialize drag-and-drop for file upload
+if (chatMessages) {
+    chatMessages.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        chatMessages.classList.add('drag-over');
+    });
+    
+    chatMessages.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        chatMessages.classList.remove('drag-over');
+    });
+    
+    chatMessages.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        chatMessages.classList.remove('drag-over');
+        
+        if (!activeChatUser) {
+            return;
+        }
+        
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length === 0) {
+            return;
+        }
+        
+        pendingFiles = files;
+        showFilesPreview(files);
+        updateSendButtonState();
+    });
 }
 
 // Initialize recording buttons
@@ -1241,6 +1322,46 @@ export function handleSystemMessage(data) {
     appendMessage(callee, { ...systemMessage, id: `${messageId}-callee` });
 }
 export {onCalleeSelected, openChatWithUser, appendMessage, openFilePicker};
+
+/**
+ * Returns unread messages count for a user.
+ *
+ * @param {string} username - Username.
+ * @returns {number}
+ */
+export function getUnreadCount(username) {
+    return unreadCounts.get(username) || 0;
+}
+
+/**
+ * Returns last interaction timestamp for a user.
+ *
+ * @param {string} username - Username.
+ * @returns {number}
+ */
+export function getLastInteraction(username) {
+    return lastInteraction.get(username) || 0;
+}
+
+/**
+ * Updates last interaction timestamp (called when making a call).
+ *
+ * @param {string} username - Username.
+ * @returns {void}
+ */
+export function updateLastInteraction(username) {
+    lastInteraction.set(username, Date.now());
+}
+
+/**
+ * Clears unread count for a user.
+ *
+ * @param {string} username - Username.
+ * @returns {void}
+ */
+export function clearUnreadCount(username) {
+    unreadCounts.delete(username);
+}
 
 // ========== Video Circle Recording ==========
 
@@ -1427,5 +1548,97 @@ function stopRecordingPreview() {
     recordedChunks = [];
     mediaRecorder = null;
 }
- import { requestChatHistory, sendChatMessage, uploadFile, getFileUrl, editMessage, deleteMessage, requestUnreadMessages } from '../presence/signal-transport.js';
-import { getCaller } from '../auth/auth-state.js';
+
+/**
+ * Shows image overlay with full-size image.
+ *
+ * @param {string} src - Image source URL.
+ * @param {string} alt - Image alt text.
+ * @returns {void}
+ */
+function showImageOverlay(src, alt = '') {
+    hideImageOverlay();
+    
+    const overlay = document.createElement('div');
+    overlay.id = 'image-overlay';
+    overlay.className = 'image-overlay';
+    overlay.innerHTML = `
+        <div class="image-overlay-backdrop"></div>
+        <div class="image-overlay-container">
+            <img src="${src}" alt="${alt}" class="image-overlay-img">
+            <button class="image-overlay-close" title="${t('common.close') || 'Close'}">×</button>
+        </div>
+    `;
+    
+    overlay.querySelector('.image-overlay-backdrop').addEventListener('click', hideImageOverlay);
+    overlay.querySelector('.image-overlay-close').addEventListener('click', hideImageOverlay);
+    
+    const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+            hideImageOverlay();
+            document.removeEventListener('keydown', handleKeyDown);
+        }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    
+    document.body.appendChild(overlay);
+}
+
+/**
+ * Hides image overlay.
+ *
+ * @returns {void}
+ */
+function hideImageOverlay() {
+    const overlay = document.getElementById('image-overlay');
+    if (overlay) {
+        overlay.remove();
+    }
+}
+
+/**
+ * Shows video overlay with full-size video.
+ *
+ * @param {string} src - Video source URL.
+ * @param {string} alt - Video alt text.
+ * @returns {void}
+ */
+function showVideoOverlay(src, alt = '') {
+    hideVideoOverlay();
+    
+    const overlay = document.createElement('div');
+    overlay.id = 'video-overlay';
+    overlay.className = 'video-overlay';
+    overlay.innerHTML = `
+        <div class="video-overlay-backdrop"></div>
+        <div class="video-overlay-container">
+            <video src="${src}" class="video-overlay-video" controls></video>
+            <button class="video-overlay-close" title="${t('common.close') || 'Close'}">×</button>
+        </div>
+    `;
+    
+    overlay.querySelector('.video-overlay-backdrop').addEventListener('click', hideVideoOverlay);
+    overlay.querySelector('.video-overlay-close').addEventListener('click', hideVideoOverlay);
+    
+    const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+            hideVideoOverlay();
+            document.removeEventListener('keydown', handleKeyDown);
+        }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    
+    document.body.appendChild(overlay);
+}
+
+/**
+ * Hides video overlay.
+ *
+ * @returns {void}
+ */
+function hideVideoOverlay() {
+    const overlay = document.getElementById('video-overlay');
+    if (overlay) {
+        overlay.remove();
+    }
+}

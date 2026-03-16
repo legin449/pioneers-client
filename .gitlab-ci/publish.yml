@@ -8,6 +8,8 @@ publish_archlinux:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
+    - if: '$CI_COMMIT_TAG'
+      when: never
     - if: '$CI_COMMIT_BRANCH =~ /(win|macos)/'
       when: never
     - when: on_success
@@ -34,7 +36,7 @@ publish_archlinux:
 
     ## перемещаем новую сборку в репозиторий
     - |
-      mv "./pkg/$ARCHLINUX_NAME" \
+      cp "./pkg/$ARCHLINUX_NAME" \
       "$PACKAGES_DIR/$ARCHLINUX_NAME"
     
     ## входим в каталог репозитория
@@ -72,24 +74,24 @@ publish_windows:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
+    - if: '$CI_COMMIT_TAG'
+      when: never
     - if: '$CI_COMMIT_BRANCH =~ /(linux|macos)/'
       when: never
     - when: on_success
-  # rules:
-  #   - if: '$CI_COMMIT_TAG'
-  #   - if: '$CI_COMMIT_BRANCH == "main"'
-  #   - when: never
   needs:
     - job: init_vars
       artifacts: true
     - job: build_windows
       artifacts: true
   script:
+    ## публикация windows приложения в package registry
     - echo "Публикация $WIN_NAME в Package Registry"
     - |
       curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
         --upload-file "./pkg/${WIN_NAME}" \
         "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/${CI_PROJECT_NAME}/${PKGVER}-r${PKGREL}/${WIN_NAME}"
+
 
 publish_macos:
   stage: publish_macos
@@ -101,19 +103,18 @@ publish_macos:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
+    - if: '$CI_COMMIT_TAG'
+      when: never
     - if: '$CI_COMMIT_BRANCH =~ /(linux|win)/'
       when: never
     - when: on_success
-  # rules:
-  #   - if: '$CI_COMMIT_TAG'
-  #   - if: '$CI_COMMIT_BRANCH == "main"'
-  #   - when: never
   needs:
     - job: init_vars
       artifacts: true
     - job: build_macos
       artifacts: true
   script:
+    ## публикация dmg пакета в package registry
     - echo "Публикация $DMG_NAME в Package Registry"
     - |
       curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \

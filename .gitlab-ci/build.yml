@@ -119,17 +119,17 @@ build_windows:
     - npm pkg set productName="${PKG_NAME}"
     - npm run windows
 
-    ## получаем полный путь к zip в каталоге out
+    ## получаем полный путь к exe в каталоге out
     - WIN_FILEPATH=$(find out/make -type f -name '*.exe' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
 
-    ## имя файла из пути zip
+    ## имя файла из пути exe
     - WIN_NAME=$(basename "$WIN_FILEPATH")
     - WIN_NAME=${WIN_NAME/ Setup/}
 
     ## перемещаем артефакт в каталог pkg
     - mv "$WIN_FILEPATH" "./pkg/$WIN_NAME"
 
-    ## отдаём имя zip в .env
+    ## отдаём имя exe в .env
     - echo "WIN_NAME=${WIN_NAME}" >> build.env
   artifacts:
     reports:
@@ -167,13 +167,13 @@ build_macos:
     ## получаем полный путь к dmg в каталоге out
     - DMG_FILEPATH=$(find out/make -type f -name '*.dmg' | sort -nr | head -n1 | cut -d' ' -f2-)
 
-    ## имя файла из пути zip
+    ## имя файла из пути dmg
     - DMG_NAME=$(basename "$DMG_FILEPATH")
 
-    ## перемещаем артефакт в каталог pkg
+    ## перемещаем артефакт в каталог dmg
     - mv "$DMG_FILEPATH" "./pkg/$DMG_NAME"
 
-    ## отдаём имя zip в .env
+    ## отдаём имя dmg в .env
     - echo "DMG_NAME=${DMG_NAME}" >> build.env
   artifacts:
     reports:

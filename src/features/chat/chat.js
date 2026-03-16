@@ -1426,5 +1426,5 @@ function stopRecordingPreview() {
     recordedChunks = [];
     mediaRecorder = null;
 }
- import { requestChatHistory, sendChatMessage } from '../presence/signal-transport.js';
+ import { requestChatHistory, sendChatMessage, uploadFile, getFileUrl, editMessage, deleteMessage, requestUnreadMessages } from '../presence/signal-transport.js';
 import { getCaller } from '../auth/auth-state.js';

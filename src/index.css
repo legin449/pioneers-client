@@ -2497,3 +2497,33 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   padding: 2px 6px;
   border-radius: 4px;
 }
+
+/* System messages (call events, etc.) */
+.system-message {
+    width: 100%;
+    max-width: 100%;
+    text-align: center;
+    margin: 8px 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+}
+
+.system-message-text {
+    display: block;
+    background: rgba(238, 106, 89, 0.1);
+    border-left: 3px solid var(--color-primary);
+    border-radius: 0;
+    padding: 8px 16px;
+    font-size: 0.85em;
+    color: #b9bbbe;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.chat-message.system-message {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 8px 0;
+}

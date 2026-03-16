@@ -443,6 +443,21 @@ function renderChatMessages(messages, scrollToBottom = true) {
         const isOutgoing = message.from === me;
 
         const item = document.createElement('div');
+        
+        // Check if this is a system message
+        if (message.isSystem) {
+            console.log('Rendering system message:', message);
+            item.className = 'chat-message system-message';
+            item.dataset.messageId = message.id;
+            
+            const textEl = document.createElement('div');
+            textEl.className = 'system-message-text';
+            textEl.textContent = message.text;
+            item.appendChild(textEl);
+            chatMessages.appendChild(item);
+            return;
+        }
+        
         item.className = `chat-message ${isOutgoing ? 'outgoing' : 'incoming'}`;
         item.dataset.messageId = message.id;
 
@@ -737,6 +752,7 @@ async function openChatWithUser(username) {
  * @returns {void}
  */
 function appendMessage(user, message) {
+    console.log('appendMessage called:', { user, isSystem: message.isSystem, text: message.text });
     const history = chatStore.get(user) || [];
 
     const exists = history.some(m => m.id === message.id);
@@ -1044,7 +1060,8 @@ export function handleChatHistoryResponse(data) {
                 to: msg.receiver,
                 text: msg.text,
                 timestamp: new Date(msg.createdAt).getTime(),
-                file: msg.file || null
+                file: msg.file || null,
+                isSystem: msg.isSystem || false
             }));
             chatStore.set(partner, formattedMessages.reverse());
 
@@ -1181,6 +1198,54 @@ export function handleMessageDeleted(data) {
             break;
         }
     }
+}
+
+/**
+ * Handles system messages from server (call events).
+ *
+ * @param {Object} data - System message data.
+ * @returns {void}
+ */
+export function handleSystemMessage(data) {
+    console.log('Received system message:', data);
+    const { type, caller, callee, duration } = data;
+    
+    let text = '';
+    
+    switch (type) {
+        case 'call_started':
+            text = `📞 ${caller} начал звонок с ${callee}`;
+            break;
+        case 'call_ended':
+            const mins = Math.floor(duration / 60);
+            const secs = duration % 60;
+            const timeStr = mins > 0 ? `${mins} мин ${secs} сек` : `${secs} сек`;
+            text = `📞 Звонок завершён. Длительность: ${timeStr}`;
+            break;
+        case 'user_joined':
+            text = `📞 ${caller} присоединился к звонку`;
+            break;
+        case 'user_left':
+            text = `📞 ${caller} покинул звонок`;
+            break;
+        default:
+            text = `📞 ${caller} → ${callee}`;
+    }
+    
+    // Create system message
+    const systemMessage = {
+        id: `system-${Date.now()}`,
+        from: 'system',
+        to: callee,
+        text: text,
+        timestamp: Date.now(),
+        isSystem: true
+    };
+    
+    // Add to both users' chats - caller's chat with callee and callee's chat with caller
+    console.log('Adding system message to chats:', { caller, callee });
+    appendMessage(caller, { ...systemMessage, id: `system-${Date.now()}-caller` });
+    appendMessage(callee, { ...systemMessage, id: `system-${Date.now()}-callee` });
 }
 
 export {onCalleeSelected, openChatWithUser, appendMessage, openFilePicker};

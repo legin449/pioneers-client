@@ -532,6 +532,9 @@ async function handleWebSocketAppMessage(message) {
     case 'message_deleted':
         handleMessageDeleted(message.data);
         break;
+    case 'system_message':
+        handleSystemMessage(message.data);
+        break;
     default:
         console.warn('Unknown websocket message type:', message.type);
     }
@@ -750,5 +753,17 @@ function handleMessageDeleted(data) {
         })
         .catch((error) => {
             console.error('Failed to handle message deleted:', error);
+        });
+}
+
+function handleSystemMessage(data) {
+    import('../chat/chat.js')
+        .then((chatModule) => {
+            if (typeof chatModule.handleSystemMessage === 'function') {
+                chatModule.handleSystemMessage(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle system message:', error);
         });
 }

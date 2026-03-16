@@ -1,8 +1,8 @@
 # Pioneers Client
 
-Electron-клиент для авторизации, presence, LiveKit-звонков, screen share и локального demo-чата.
+Electron-клиент для авторизации, presence, LiveKit-звонков, screen share и чата с сервером.
 
-Последняя актуализация документации: 2026-03-15.
+Последняя актуализация документации: 2026-03-17.
 
 ## Что есть сейчас
 
@@ -23,7 +23,19 @@ Electron-клиент для авторизации, presence, LiveKit-звон�
   - quick mute all с восстановлением предыдущего состояния.
 - Linux audio-router fallback для screen share audio через native `build/modules/audio_router_rs.node`.
 - Видеопанель с tile/focus/fullscreen UX.
-- Demo-чат с историей в памяти.
+- Чат с сервером:
+  - история сообщений;
+  - отправка и получение файлов (изображения, видео, аудио);
+  - drag-and-drop для файлов;
+  - полноразмерный просмотр изображений и видео (клик по файлу);
+  - системные уведомления о звонках;
+  - сортировка по timestamp;
+  - прокрутка вниз при новых сообщениях и открытии чата.
+- Пользователи:
+  - список онлайн с индикаторами статуса;
+  - сортировка по последним взаимодействиям (звонки, сообщения);
+  - бейджи непрочитанных сообщений;
+  - автовыбор пользователя при начале звонка.
 - Runtime error hooks и служебные UI-статусы.
 
 ## Технологии
@@ -57,7 +69,7 @@ npm run make
 - `src/features/auth/*` — auth state, login, refresh, session persistence.
 - `src/features/call/*` — incoming-call UX, LiveKit lifecycle, video manager.
 - `src/features/presence/*` — WebSocket signaling, signaling transport, online users, room invites.
-- `src/features/chat/*` — demo-чат.
+- `src/features/chat/*` — чат с сервером: сообщения, файлы, системные уведомления.
 - `src/media/*` — локальные треки, screen share runtime, аватары, media controls.
 - `src/ui/*` — DOM refs, app status, audio notifications, resize, bootstrap, version modal.
 
@@ -84,7 +96,6 @@ Auth/call/signaling состояние больше не размазано по
 ## Ограничения
 
 - Signaling-протокол не версионирован.
-- Demo-чат не синхронизируется с сервером.
 - Packaging parity с историческим `electron-builder` еще не восстановлена один в один.
 - LiveKit token endpoint по умолчанию environment-specific и требует настройки вне локального окружения.
 

@@ -9,6 +9,7 @@
     "start": "electron-forge start",
     "package": "electron-forge package",
     "linux": "electron-forge make --platform=linux --arch=x64",
+    "windows": "electron-forge make --platform=win32 --arch=x64",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "lint": "echo \"No linting configured\""
@@ -30,6 +31,7 @@
     "@vercel/webpack-asset-relocator-loader": "^1.7.3",
     "css-loader": "^6.11.0",
     "electron": "41.0.2",
+    "electron-forge": "^5.2.4",
     "node-loader": "^2.1.0",
     "style-loader": "^3.3.4"
   },

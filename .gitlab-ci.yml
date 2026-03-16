@@ -6,6 +6,8 @@ include:
 
 stages:
   - init
-  - build
-  - publish
+  - build_windows
+  - publish_windows
+  - build_linux
+  - publish_linux
   - release

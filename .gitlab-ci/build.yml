@@ -1,7 +1,7 @@
-build_zip:
-  stage: build
+build_zip_linux:
+  stage: build_linux
   image:
-    name: registry.himozzza.ru/docker/archlinux-build:main-9cbfa797
+    name: registry.himozzza.ru/docker/archlinux-build:main-46371c53
     pull_policy: if-not-present
   tags:
     - kubernetes-executor-dind
@@ -16,7 +16,7 @@ build_zip:
 
     ## сборка zip linux
     - npm ci --prefer-offline --no-audit
-    - npm pkg set version="${VERSION}"
+    - npm pkg set version="${PKGVER}.r${PKGREL}"
     - npm pkg set productName="${PKG_NAME}"
     - npm run linux
 
@@ -39,15 +39,16 @@ build_zip:
       - ./build.env
     expire_in: 1 hour
 
+
 packing_archlinux:
-  stage: build
-  image: registry.himozzza.ru/docker/archlinux-build:main-9cbfa797
+  stage: build_linux
+  image: registry.himozzza.ru/docker/archlinux-build:main-46371c53
   rules:
     - when: on_success
   needs:
     - job: init_vars
       artifacts: true
-    - job: build_zip
+    - job: build_zip_linux
       artifacts: true
   before_script:
     ## создать пользователя (для сборки makepkg)
@@ -81,6 +82,49 @@ packing_archlinux:
 
     ## отдаём имя arch в .env
     - echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+    paths:
+      - ./pkg
+      - ./build.env
+    expire_in: 1 hour
+
+
+build_windows:
+  stage: build_windows
+  image:
+    name: registry.himozzza.ru/docker/archlinux-build:main-46371c53
+    pull_policy: if-not-present
+  tags:
+    - kubernetes-executor-dind
+  rules:
+    - when: on_success
+  needs:
+    - job: init_vars
+      artifacts: true
+  script:
+    ## создать каталог для артефакта
+    - mkdir -p ./pkg
+
+    ## сборка zip windows
+    - npm ci --prefer-offline --no-audit
+    - npm pkg set version="${PKGVER}-r${PKGREL}"
+    - npm pkg set productName="${PKG_NAME}"
+    - npm run windows
+
+    ## получаем полный путь к zip в каталоге out
+    - WIN_FILEPATH=$(find out/make -type f -name '*.exe' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+
+    ## имя файла из пути zip
+    - WIN_NAME=$(basename "$WIN_FILEPATH")
+    - WIN_NAME=${WIN_NAME/ Setup/}
+
+    ## перемещаем артефакт в каталог pkg
+    - mv "$WIN_FILEPATH" "./pkg/$WIN_NAME"
+
+    ## отдаём имя zip в .env
+    - echo "WIN_NAME=${WIN_NAME}" >> build.env
   artifacts:
     reports:
       dotenv: build.env

@@ -157,7 +157,7 @@ build_macos:
     - npm run macos
 
     ## получаем полный путь к dmg в каталоге out
-    - DMG_FILEPATH=$(find out/make -type f -name '*.dmg' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+    - DMG_FILEPATH=$(find out/make -type f -name '*.dmg' | sort -nr | head -n1 | cut -d' ' -f2-)
 
     ## имя файла из пути zip
     - DMG_NAME=$(basename "$DMG_FILEPATH")

@@ -4,7 +4,7 @@ import {handleIncomingCall, initIncomingCallUI} from '../call/incoming.js';
 import { leaveLiveKitCall } from '../call/livekit.js';
 import {getWsUrl} from '../../config/server-config.js';
 import { logger, updateWebSocketStatus } from '../../ui/app-status.js';
-import { sendSignalPayload } from './signal-transport.js';
+import { sendSignalPayload, requestUnreadMessages } from './signal-transport.js';
 
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
@@ -515,6 +515,15 @@ async function handleWebSocketAppMessage(message) {
     case 'call_ended':
         await handlePeerCallTermination('ended-by-peer', message.from);
         break;
+    case 'chat_message':
+        await handleIncomingChatMessage(message);
+        break;
+    case 'chat_history':
+        handleChatHistoryResponse(message.data);
+        break;
+    case 'chat_unread':
+        handleUnreadMessagesResponse(message.data);
+        break;
     default:
         console.warn('Unknown websocket message type:', message.type);
     }
@@ -570,6 +579,7 @@ export async function connectWS() {
         setManualWsReconnectVisibility(false);
         publishWebSocketStatus('connected');
         registerWebSocketSession();
+        loadUnreadMessagesOnConnect();
         void notifyCallSessionSignalingReconnected({
             recoveredAfterWebSocketBlink: shouldRecoverCallAfterWsReconnect
         });
@@ -646,3 +656,67 @@ export async function connectWS() {
 }
 
 setSocket(null);
+
+/**
+ * Handles incoming chat message from server.
+ *
+ * @param {Object} message - WebSocket message with chat data.
+ * @returns {Promise<void>}
+ */
+async function handleIncomingChatMessage(message) {
+    try {
+        const chatModule = await import('../chat/chat.js');
+        if (typeof chatModule.handleIncomingChatMessage === 'function') {
+            chatModule.handleIncomingChatMessage(message);
+        }
+    } catch (error) {
+        console.error('Failed to handle incoming chat message:', error);
+    }
+}
+
+/**
+ * Handles chat history response from server.
+ *
+ * @param {Object} data - Chat history data.
+ * @returns {void}
+ */
+function handleChatHistoryResponse(data) {
+    import('../chat/chat.js')
+        .then((chatModule) => {
+            if (typeof chatModule.handleChatHistoryResponse === 'function') {
+                chatModule.handleChatHistoryResponse(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle chat history response:', error);
+        });
+}
+
+/**
+ * Handles unread messages response from server.
+ *
+ * @param {Object} data - Unread messages data.
+ * @returns {void}
+ */
+function handleUnreadMessagesResponse(data) {
+    import('../chat/chat.js')
+        .then((chatModule) => {
+            if (typeof chatModule.handleUnreadMessagesResponse === 'function') {
+                chatModule.handleUnreadMessagesResponse(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle unread messages response:', error);
+        });
+}
+
+/**
+ * Loads unread messages after WebSocket connection is established.
+ *
+ * @returns {void}
+ */
+function loadUnreadMessagesOnConnect() {
+    requestUnreadMessages();
+}
+
+export { handleIncomingChatMessage, handleChatHistoryResponse, handleUnreadMessagesResponse };

@@ -22,3 +22,15 @@ export function sendSignalPayload(type, data, to) {
         return false;
     }
 }
+
+export function sendChatMessage(to, text) {
+    return sendSignalPayload('chat_message', { text }, to);
+}
+
+export function requestChatHistory(partner, limit = 100, offset = 0) {
+    return sendSignalPayload('chat_history_request', { limit, offset }, partner);
+}
+
+export function requestUnreadMessages() {
+    return sendSignalPayload('chat_unread_request', null, null);
+}

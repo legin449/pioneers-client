@@ -1,5 +1,7 @@
 import {getCaller} from '../auth/auth-state.js';
-import { t } from '../../ui/i18n.js';
+import {sendChatMessage, requestChatHistory, requestUnreadMessages} from '../presence/signal-transport.js';
+import {t} from '../../ui/i18n.js';
+
 const chatTitle = document.getElementById('chat-title');
 const chatStatus = document.getElementById('chat-status');
 const chatMessages = document.getElementById('chat-messages');
@@ -7,7 +9,9 @@ const chatInput = document.getElementById('chat-input');
 const chatSend = document.getElementById('chat-send');
 
 const chatStore = new Map();
+const chatMeta = new Map();
 let activeChatUser = null;
+let isLoadingHistory = false;
 
 /**
  * Formats timestamp to HH:mm string for chat message metadata.
@@ -23,61 +27,16 @@ function formatTime(timestamp) {
 }
 
 /**
- * Builds mock chat history for selected user.
- *
- * @param {string} user - Chat participant username.
- * @returns {Array<{id: string, from: string, to: string, text: string, timestamp: number}>}
- */
-function buildDemoHistoryFor(user) {
-    const now = Date.now();
-    const me = getCaller() || 'me';
-
-    return [
-        {
-            id: `${user}-demo-1`,
-            from: user,
-            to: me,
-            text: t('chat.demoHello', { user }),
-            timestamp: now - 1000 * 60 * 12
-        },
-        {
-            id: `${user}-demo-2`,
-            from: me,
-            to: user,
-            text: t('chat.demoLoading'),
-            timestamp: now - 1000 * 60 * 9
-        },
-        {
-            id: `${user}-demo-3`,
-            from: user,
-            to: me,
-            text: t('chat.demoRealSource'),
-            timestamp: now - 1000 * 60 * 3
-        }
-    ];
-}
-
-/**
- * Simulates async history fetch from backend for selected user.
- *
- * @param {string} user - Chat participant username.
- * @returns {Promise<Array<{id: string, from: string, to: string, text: string, timestamp: number}>>}
- */
-function fetchChatHistoryMock(user) {
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            resolve(buildDemoHistoryFor(user));
-        }, 250);
-    });
-}
-
-/**
  * Renders chat message list or empty state into chat container.
  *
  * @param {Array<{id: string, from: string, to: string, text: string, timestamp: number}>} messages - Messages to render.
+ * @param {boolean} scrollToBottom - Whether to scroll to bottom after rendering.
  * @returns {void}
  */
-function renderChatMessages(messages) {
+function renderChatMessages(messages, scrollToBottom = true) {
+    const previousScrollHeight = chatMessages.scrollHeight;
+    const previousScrollTop = chatMessages.scrollTop;
+
     chatMessages.innerHTML = '';
 
     if (!messages || messages.length === 0) {
@@ -94,6 +53,7 @@ function renderChatMessages(messages) {
 
         const item = document.createElement('div');
         item.className = `chat-message ${isOutgoing ? 'outgoing' : 'incoming'}`;
+        item.dataset.messageId = message.id;
 
         const meta = document.createElement('div');
         meta.className = 'chat-message-meta';
@@ -108,7 +68,12 @@ function renderChatMessages(messages) {
         chatMessages.appendChild(item);
     });
 
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    if (scrollToBottom) {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    } else {
+        // Maintain scroll position when prepending older messages
+        chatMessages.scrollTop = chatMessages.scrollHeight - previousScrollHeight + previousScrollTop;
+    }
 }
 
 /**
@@ -122,14 +87,33 @@ function setChatInputState(enabled) {
     chatSend.disabled = !enabled;
 
     if (enabled) {
-        chatInput.placeholder = t('chat.messageForUser', { user: activeChatUser });
+        chatInput.placeholder = t('chat.messageForUser', {user: activeChatUser});
     } else {
         chatInput.placeholder = t('chat.selectInterlocutor');
     }
 }
 
 /**
- * Opens chat with target user and loads cached/mock history.
+ * Loads chat history from server.
+ *
+ * @param {string} user - Chat participant username.
+ * @param {number} limit - Number of messages to load.
+ * @param {number} offset - Offset for pagination.
+ * @returns {Promise<void>}
+ */
+async function loadChatHistory(user, limit = 100, offset = 0) {
+    if (isLoadingHistory) {
+        return;
+    }
+
+    isLoadingHistory = true;
+    chatStatus.textContent = t('chat.loadingHistory');
+
+    requestChatHistory(user, limit, offset);
+}
+
+/**
+ * Opens chat with target user and loads history.
  *
  * @param {string|null} username - Selected chat user.
  * @returns {Promise<void>}
@@ -149,26 +133,46 @@ async function openChatWithUser(username) {
     chatStatus.textContent = t('chat.loadingHistory');
     setChatInputState(true);
 
+    // Reset pagination state for new conversation
+    chatMeta.set(activeChatUser, {
+        offset: 0,
+        hasMore: true,
+        totalCount: 0
+    });
+
+    // Load history from server
     if (!chatStore.has(activeChatUser)) {
-        const history = await fetchChatHistoryMock(activeChatUser);
-        chatStore.set(activeChatUser, history);
+        chatStore.set(activeChatUser, []);
     }
 
-    const history = chatStore.get(activeChatUser) || [];
-    chatStatus.textContent = t('chat.demoHistoryCount', { count: history.length });
-    renderChatMessages(history);
+    await loadChatHistory(activeChatUser);
 }
 
 /**
  * Appends message to local in-memory store and re-renders active dialog.
  *
  * @param {string} user - Conversation key.
- * @param {{id: string, from: string, to: string, text: string, timestamp: number}} message - Message payload.
+ * @param {{id: number, from: string, to: string, text: string, createdAt: string}} message - Message payload.
  * @returns {void}
  */
 function appendMessage(user, message) {
     const history = chatStore.get(user) || [];
-    history.push(message);
+    
+    // Check for duplicate
+    const exists = history.some(m => m.id === message.id);
+    if (exists) {
+        return;
+    }
+
+    const formattedMessage = {
+        id: message.id,
+        from: message.from || message.sender,
+        to: message.to || message.receiver,
+        text: message.text,
+        timestamp: new Date(message.createdAt || message.timestamp).getTime()
+    };
+
+    history.push(formattedMessage);
     chatStore.set(user, history);
 
     const myUsername = getCaller() || "me";
@@ -179,12 +183,65 @@ function appendMessage(user, message) {
 
     if (activeChatUser === user) {
         renderChatMessages(history);
-        chatStatus.textContent = t('chat.demoHistoryCount', { count: history.length });
+        const meta = chatMeta.get(user);
+        if (meta) {
+            chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
+        }
     }
 }
 
 /**
- * Sends current input as outgoing message and emits mock response.
+ * Prepends older messages to the beginning of history (for infinite scroll).
+ *
+ * @param {string} user - Conversation key.
+ * @param {Array} messages - Older messages to prepend.
+ * @returns {void}
+ */
+function prependMessages(user, messages) {
+    const history = chatStore.get(user) || [];
+    
+    const formattedMessages = messages.map(msg => ({
+        id: msg.id,
+        from: msg.sender,
+        to: msg.receiver,
+        text: msg.text,
+        timestamp: new Date(msg.createdAt).getTime()
+    }));
+
+    // Filter out duplicates
+    const existingIds = new Set(history.map(m => m.id));
+    const newMessages = formattedMessages.filter(m => !existingIds.has(m.id));
+
+    chatStore.set(user, [...newMessages, ...history]);
+
+    if (activeChatUser === user) {
+        renderChatMessages(chatStore.get(user), false);
+    }
+}
+
+/**
+ * Loads more messages when scrolling to top.
+ *
+ * @returns {Promise<void>}
+ */
+async function loadMoreMessages() {
+    if (!activeChatUser || isLoadingHistory) {
+        return;
+    }
+
+    const meta = chatMeta.get(activeChatUser);
+    if (!meta || !meta.hasMore) {
+        return;
+    }
+
+    const offset = meta.offset + 100;
+    chatMeta.set(activeChatUser, {...meta, offset});
+
+    await loadChatHistory(activeChatUser, 100, offset);
+}
+
+/**
+ * Sends current input as outgoing message.
  *
  * @returns {void}
  */
@@ -198,28 +255,114 @@ function sendCurrentMessage() {
         return;
     }
 
-    const outgoing = {
-        id: `${activeChatUser}-out-${Date.now()}`,
-        from: getCaller() || 'me',
-        to: activeChatUser,
-        text,
-        timestamp: Date.now()
-    };
-
-    appendMessage(activeChatUser, outgoing);
-    chatInput.value = '';
-
-    setTimeout(() => {
-        const incoming = {
-            id: `${activeChatUser}-in-${Date.now()}`,
-            from: activeChatUser,
-            to: getCaller() || 'me',
-            text: t('chat.demoReply', { user: activeChatUser, text }),
-            timestamp: Date.now()
-        };
-        appendMessage(activeChatUser, incoming);
-    }, 600);
+    const success = sendChatMessage(activeChatUser, text);
+    if (success) {
+        chatInput.value = '';
+    }
 }
+
+/**
+ * Handles incoming chat message from WebSocket.
+ *
+ * @param {Object} message - WebSocket message with chat data.
+ * @returns {void}
+ */
+export function handleIncomingChatMessage(message) {
+    const {from, to, data} = message;
+    const myUsername = getCaller() || 'me';
+    const chatPartner = from === myUsername ? to : from;
+
+    appendMessage(chatPartner, {
+        id: data.id,
+        from: data.sender || from,
+        to: data.receiver || to,
+        text: data.text,
+        createdAt: data.createdAt
+    });
+}
+
+/**
+ * Handles chat history response from server.
+ *
+ * @param {Object} data - Chat history data.
+ * @returns {void}
+ */
+export function handleChatHistoryResponse(data) {
+    const {partner, messages, hasMore, offset, totalCount} = data;
+
+    isLoadingHistory = false;
+
+    // Store metadata
+    chatMeta.set(partner, {
+        offset: offset || 0,
+        hasMore: hasMore || false,
+        totalCount: totalCount || 0
+    });
+
+    if (messages && messages.length > 0) {
+        if (offset === 0) {
+            // Initial load - replace history
+            const formattedMessages = messages.map(msg => ({
+                id: msg.id,
+                from: msg.sender,
+                to: msg.receiver,
+                text: msg.text,
+                timestamp: new Date(msg.createdAt).getTime()
+            }));
+            chatStore.set(partner, formattedMessages.reverse()); // Reverse to show oldest first
+            
+            if (activeChatUser === partner) {
+                renderChatMessages(chatStore.get(partner));
+                chatStatus.textContent = t('chat.demoHistoryCount', {count: formattedMessages.length});
+            }
+        } else {
+            // Pagination load - prepend older messages
+            prependMessages(partner, messages);
+        }
+    } else {
+        // Empty history
+        if (activeChatUser === partner) {
+            chatStore.set(partner, []);
+            renderChatMessages([]);
+            chatStatus.textContent = t('chat.empty');
+        }
+    }
+}
+
+/**
+ * Handles unread messages response from server.
+ *
+ * @param {Object} data - Unread messages data.
+ * @returns {void}
+ */
+export function handleUnreadMessagesResponse(data) {
+    const {messages} = data;
+
+    if (!messages || messages.length === 0) {
+        return;
+    }
+
+    const myUsername = getCaller() || 'me';
+
+    // Group messages by sender
+    messages.forEach(msg => {
+        const chatPartner = msg.sender === myUsername ? msg.receiver : msg.sender;
+        appendMessage(chatPartner, {
+            id: msg.id,
+            from: msg.sender,
+            to: msg.receiver,
+            text: msg.text,
+            createdAt: msg.createdAt
+        });
+    });
+}
+
+// Infinite scroll handler
+chatMessages.addEventListener('scroll', () => {
+    if (chatMessages.scrollTop < 50 && !isLoadingHistory) {
+        loadMoreMessages();
+    }
+});
 
 chatSend.addEventListener('click', sendCurrentMessage);
 chatInput.addEventListener('keydown', (event) => {
@@ -239,5 +382,16 @@ function onCalleeSelected(username) {
     openChatWithUser(username);
 }
 
+/**
+ * Request unread messages on module load.
+ *
+ * @returns {void}
+ */
+export function requestInitialUnreadMessages() {
+    requestUnreadMessages();
+}
+
 setChatInputState(false);
 renderChatMessages([]);
+
+export {onCalleeSelected, openChatWithUser, appendMessage};

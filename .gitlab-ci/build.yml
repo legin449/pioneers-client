@@ -1,11 +1,13 @@
-build_zip:
-  stage: build
+build_zip_linux:
+  stage: build_linux
   image:
-    name: registry.himozzza.ru/docker/archlinux-build:main-9cbfa797
+    name: registry.himozzza.ru/docker/archlinux-build:main-467b1847
     pull_policy: if-not-present
   tags:
     - kubernetes-executor-dind
   rules:
+    - if: '$CI_COMMIT_BRANCH =~ /(win|macos)/'
+      when: never
     - when: on_success
   needs:
     - job: init_vars
@@ -16,7 +18,7 @@ build_zip:
 
     ## сборка zip linux
     - npm ci --prefer-offline --no-audit
-    - npm pkg set version="${VERSION}"
+    - npm pkg set version="${PKGVER}.r${PKGREL}"
     - npm pkg set productName="${PKG_NAME}"
     - npm run linux
 
@@ -39,15 +41,18 @@ build_zip:
       - ./build.env
     expire_in: 1 hour
 
+
 packing_archlinux:
-  stage: build
-  image: registry.himozzza.ru/docker/archlinux-build:main-9cbfa797
+  stage: build_linux
+  image: registry.himozzza.ru/docker/archlinux-build:main-467b1847
   rules:
+    - if: '$CI_COMMIT_BRANCH =~ /(win|macos)/'
+      when: never
     - when: on_success
   needs:
     - job: init_vars
       artifacts: true
-    - job: build_zip
+    - job: build_zip_linux
       artifacts: true
   before_script:
     ## создать пользователя (для сборки makepkg)
@@ -81,6 +86,95 @@ packing_archlinux:
 
     ## отдаём имя arch в .env
     - echo "ARCHLINUX_NAME=${ARCHLINUX_NAME}" >> build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+    paths:
+      - ./pkg
+      - ./build.env
+    expire_in: 1 hour
+
+
+build_windows:
+  stage: build_windows
+  image:
+    name: registry.himozzza.ru/docker/archlinux-build:main-467b1847
+    pull_policy: if-not-present
+  tags:
+    - kubernetes-executor-dind
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /(linux|macos)/'
+      when: never
+    - when: on_success
+  needs:
+    - job: init_vars
+      artifacts: true
+  script:
+    ## создать каталог для артефакта
+    - mkdir -p ./pkg
+
+    ## сборка exe windows
+    - npm ci --prefer-offline --no-audit
+    - npm pkg set version="${PKGVER}-r${PKGREL}"
+    - npm pkg set productName="${PKG_NAME}"
+    - npm run windows
+
+    ## получаем полный путь к exe в каталоге out
+    - WIN_FILEPATH=$(find out/make -type f -name '*.exe' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+
+    ## имя файла из пути exe
+    - WIN_NAME=$(basename "$WIN_FILEPATH")
+    - WIN_NAME=${WIN_NAME/ Setup/}
+
+    ## перемещаем артефакт в каталог pkg
+    - mv "$WIN_FILEPATH" "./pkg/$WIN_NAME"
+
+    ## отдаём имя exe в .env
+    - echo "WIN_NAME=${WIN_NAME}" >> build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+    paths:
+      - ./pkg
+      - ./build.env
+    expire_in: 1 hour
+
+
+build_macos:
+  stage: build_macos
+  image:
+    name: registry.himozzza.ru/docker/archlinux-build:main-467b1847
+    pull_policy: if-not-present
+  tags:
+    - mac-mini-runner
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /(linux|win)/'
+      when: never
+    - when: on_success
+  needs:
+    - job: init_vars
+      artifacts: true
+  script:
+    ## создать каталог для артефакта
+    - mkdir -p ./pkg
+
+    ## сборка dmg macos
+    - npm ci --prefer-offline --no-audit
+    - npm pkg set version="${PKGVER}-r${PKGREL}"
+    - npm pkg set productName="${PKG_NAME}"
+    - npm run macos
+
+    ## получаем полный путь к dmg в каталоге out
+    - DMG_FILEPATH=$(find out/make -type f -name '*.dmg' | sort -nr | head -n1 | cut -d' ' -f2-)
+
+    ## имя файла из пути dmg
+    - DMG_NAME=$(basename "$DMG_FILEPATH")
+
+    ## перемещаем артефакт в каталог dmg
+    - mv "$DMG_FILEPATH" "./pkg/$DMG_NAME"
+
+    ## отдаём имя dmg в .env
+    - echo "DMG_NAME=${DMG_NAME}" >> build.env
   artifacts:
     reports:
       dotenv: build.env

@@ -1,12 +1,22 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Electroneers Pioneers</title>
-  </head>
-  <body>
-    <div id="incoming-call-container" class="incoming-call-container hidden">
+ <head>
+   <meta charset="UTF-8" />
+   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#ee6a59" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="manifest.json" />
+   <title>Electroneers Pioneers</title>
+    <link rel="stylesheet" href="mobile.css" />
+ </head>
+ <body>
+    <button id="mobile-nav-toggle" class="mobile-nav-toggle" aria-label="Open navigation menu">
+      <span id="mobile-nav-icon">☰</span>
+    </button>
+    <div id="mobile-overlay" class="mobile-overlay"></div>
+
+   <div id="incoming-call-container" class="incoming-call-container hidden">
       <div class="incoming-call-panel">
         <div class="incoming-call-header">
           <span class="incoming-call-icon">📞</span>

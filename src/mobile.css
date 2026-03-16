@@ -1,0 +1,392 @@
+/* ============================================
+   Mobile Responsive Styles
+   ============================================ */
+
+/* Mobile Navigation Toggle */
+.mobile-nav-toggle {
+  display: none;
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 10001;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-secondary);
+  color: var(--color-light);
+  font-size: 24px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.mobile-nav-toggle:active {
+  transform: scale(0.95);
+}
+
+/* Mobile overlay for sidebar */
+.mobile-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 999;
+}
+
+/* Mobile Styles */
+@media screen and (max-width: 768px) {
+  /* Hide desktop sidebar, show mobile toggle */
+  .mobile-nav-toggle {
+    display: flex;
+  }
+  
+  /* Sidebar becomes slide-out panel */
+  .sidebar {
+    position: fixed;
+    left: -100%;
+    top: 0;
+    bottom: 0;
+    width: 72px;
+    height: 100%;
+    z-index: 1000;
+    transition: left 0.3s ease;
+    padding-top: 60px;
+  }
+  
+  .sidebar.mobile-open {
+    left: 0;
+  }
+  
+  /* Channels panel becomes slide-out */
+  .channels-panel {
+    position: fixed;
+    left: -100%;
+    top: 0;
+    bottom: 0;
+    width: 280px;
+    max-width: 85vw;
+    z-index: 1000;
+    transition: left 0.3s ease;
+  }
+  
+  .channels-panel.mobile-open {
+    left: 0;
+  }
+  
+  .mobile-overlay.mobile-visible {
+    display: block;
+  }
+  
+  /* Content takes full width */
+  .content {
+    width: 100% !important;
+    padding-top: 56px;
+  }
+  
+  /* Video panel adjustments */
+  .video-panel-container {
+    height: 200px !important;
+    min-height: 150px;
+    max-height: 35vh;
+  }
+  
+  .video-panel {
+    height: 100%;
+  }
+  
+  #video-container {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)) !important;
+    gap: 4px !important;
+    padding: 4px !important;
+  }
+  
+  .video-tile {
+    min-height: 100px !important;
+  }
+  
+  .video-tile.remote-video {
+    order: -1;
+  }
+  
+  /* Hide screen share on mobile by default (can be toggled) */
+  .screen-share-container {
+    display: none;
+  }
+  
+  /* Video controls compact */
+  #buttons {
+    gap: 4px !important;
+    padding: 6px !important;
+  }
+  
+  .video-control-btn {
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  
+  .device-select-trigger {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  
+  /* Chat header compact */
+  .chat-header {
+    padding: 8px 12px !important;
+  }
+  
+  .chat-header h3,
+  #chat-title {
+    font-size: 14px !important;
+  }
+  
+  #chat-status {
+    font-size: 11px !important;
+  }
+  
+  /* Chat messages */
+  .chat-messages {
+    padding: 8px !important;
+  }
+  
+  .chat-message {
+    max-width: 85% !important;
+    padding: 8px 10px !important;
+    font-size: 14px !important;
+  }
+  
+  /* Message input area */
+  .chat-input {
+    padding: 8px !important;
+  }
+  
+  .messenger {
+    min-height: 44px !important;
+  }
+  
+  #chat-input {
+    min-height: 44px !important;
+    font-size: 16px !important;
+    padding: 10px 12px !important;
+  }
+  
+  .attach-btn,
+  .record-btn,
+  .send-btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+  }
+  
+  /* Login adjustments */
+  .login-box {
+    width: calc(100vw - 24px) !important;
+    padding: 20px !important;
+  }
+  
+  .login-box h1 {
+    font-size: 1.4rem !important;
+  }
+  
+  .form-group input {
+    height: 48px !important;
+    font-size: 16px !important;
+  }
+  
+  .login-box button {
+    height: 48px !important;
+    font-size: 16px !important;
+  }
+  
+  /* Incoming call panel */
+  .incoming-call-panel {
+    width: calc(100vw - 32px) !important;
+    max-width: 320px !important;
+  }
+  
+  .call-action {
+    padding: 14px 24px !important;
+  }
+  
+  /* Friends list */
+  .friends-list-wrap {
+    padding: 8px !important;
+  }
+  
+  .friends-search {
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  
+  .friends-list li {
+    padding: 12px 10px !important;
+  }
+  
+  /* Peer status */
+  .peer-status {
+    padding: 8px !important;
+    font-size: 11px !important;
+  }
+  
+  /* Sidebar footer */
+  .sidebar-footer {
+    flex-direction: column !important;
+    gap: 4px !important;
+    padding: 8px !important;
+  }
+  
+  .sidebar-info-btn {
+    width: 100% !important;
+    padding: 12px 8px !important;
+    font-size: 13px !important;
+  }
+  
+  /* Version modal */
+  .app-version-panel {
+    width: calc(100vw - 32px) !important;
+    max-width: 320px !important;
+    padding: 20px !important;
+  }
+  
+  /* Hide video device selectors on mobile (too complex UX) */
+  .stream-settings,
+  #speakerDeviceTrigger,
+  #micDeviceTrigger {
+    display: none !important;
+  }
+  
+  /* Simpler video controls for mobile */
+  #buttons {
+    justify-content: center !important;
+  }
+  
+  /* Touch-friendly scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+  }
+  
+  /* Safe area insets for notched devices */
+  .sidebar,
+  .channels-panel {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  
+  .chat-input {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  
+  /* Active call - fullscreen mobile view */
+  .video-panel-container.fullscreen-mobile {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    height: 100vh !important;
+    max-height: 100vh !important;
+  }
+  
+  .video-panel-container.fullscreen-mobile #buttons {
+    position: absolute;
+    bottom: env(safe-area-inset-bottom, 20px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.7);
+    border-radius: 24px;
+    padding: 8px 12px !important;
+  }
+  
+  /* Landscape orientation */
+  @media screen and (max-width: 768px) and (orientation: landscape) {
+    .video-panel-container {
+      height: 100vh !important;
+      max-height: 100vh !important;
+    }
+    
+    .content {
+      display: none;
+    }
+    
+    #buttons {
+      flex-direction: column;
+      right: 8px;
+      left: auto;
+      top: 50%;
+      transform: translateY(-50%);
+      bottom: auto;
+    }
+  }
+}
+
+/* Extra small screens */
+@media screen and (max-width: 480px) {
+  .login-box {
+    padding: 16px !important;
+  }
+  
+  .video-panel-container {
+    height: 160px !important;
+  }
+  
+  #video-container {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  
+  .chat-message {
+    max-width: 90% !important;
+    font-size: 13px !important;
+  }
+  
+  .friends-header h3 {
+    font-size: 14px !important;
+  }
+}
+
+/* Hover states - disable on touch devices */
+@media (hover: none) {
+  .friends-list li:hover,
+  .server-icon:hover,
+  .video-control-btn:hover,
+  .call-action:hover {
+    background: inherit;
+  }
+  
+  .friends-list li:active,
+  .server-icon:active,
+  .video-control-btn:active,
+  .call-action:active {
+    transform: scale(0.97);
+    opacity: 0.9;
+  }
+}
+
+/* Prevent text selection on UI elements on touch */
+@media (pointer: coarse) {
+  .server-icon,
+  .friends-list li,
+  .video-control-btn,
+  .call-action,
+  .sidebar-info-btn,
+  .call-btn {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Fullscreen video call button */
+#fullscreen-toggle {
+  display: none;
+}
+
+@media screen and (max-width: 768px) {
+  #fullscreen-toggle {
+    display: inline-flex;
+  }
+}

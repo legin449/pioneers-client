@@ -1,7 +1,7 @@
 build_zip_linux:
   stage: build_linux
   image:
-    name: registry.himozzza.ru/docker/archlinux-build:main-46371c53
+    name: registry.himozzza.ru/docker/archlinux-build:main-467b1847
     pull_policy: if-not-present
   tags:
     - kubernetes-executor-dind
@@ -42,7 +42,7 @@ build_zip_linux:
 
 packing_archlinux:
   stage: build_linux
-  image: registry.himozzza.ru/docker/archlinux-build:main-46371c53
+  image: registry.himozzza.ru/docker/archlinux-build:main-467b1847
   rules:
     - when: on_success
   needs:
@@ -94,7 +94,7 @@ packing_archlinux:
 build_windows:
   stage: build_windows
   image:
-    name: registry.himozzza.ru/docker/archlinux-build:main-46371c53
+    name: registry.himozzza.ru/docker/archlinux-build:main-467b1847
     pull_policy: if-not-present
   tags:
     - kubernetes-executor-dind
@@ -137,7 +137,7 @@ build_windows:
 build_macos:
   stage: build_macos
   image:
-    name: registry.himozzza.ru/docker/archlinux-build:main-46371c53
+    name: registry.himozzza.ru/docker/archlinux-build:main-467b1847
     pull_policy: if-not-present
   tags:
     - kubernetes-executor-dind

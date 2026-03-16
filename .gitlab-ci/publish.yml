@@ -3,7 +3,7 @@ publish_archlinux:
   tags:
     - kubernetes-executor-dind
   image:
-    name: registry.himozzza.ru/docker/archlinux-build:main-46371c53
+    name: registry.himozzza.ru/docker/archlinux-build:main-467b1847
     pull_policy: if-not-present
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'

@@ -35,7 +35,11 @@ export function sendChatMessage(to, text, fileId = null) {
 }
 
 export function requestChatHistory(partner, limit = 100, offset = 0) {
-    return sendSignalPayload('chat_history_request', { limit, offset }, partner);
+    const payload = { limit, offset };
+    console.log('Sending chat_history_request:', { to: partner, payload });
+    const result = sendSignalPayload('chat_history_request', payload, partner);
+    console.log('sendSignalPayload result:', result);
+    return result;
 }
 
 export function requestUnreadMessages() {
@@ -57,7 +61,7 @@ export async function uploadFile(file) {
     const formData = new FormData();
     formData.append('file', file);
 
-    console.log('Uploading file:', file.name, 'with token length:', apiKey.length);
+    
 
     const response = await fetch(`${getApiBaseUrl()}/api/v1/upload`, {
         method: 'POST',
@@ -67,11 +71,11 @@ export async function uploadFile(file) {
         body: formData
     });
 
-    console.log('Upload response status:', response.status);
+    
 
     if (!response.ok) {
         const errorText = await response.text();
-        console.error('Upload failed:', errorText);
+        
         throw new Error(`Upload failed: ${errorText}`);
     }
 
@@ -88,4 +92,12 @@ export async function uploadFile(file) {
 export function getFileUrl(filename) {
     const apiKey = getApiKey();
     return `${getApiBaseUrl()}/api/v1/files?filename=${encodeURIComponent(filename)}&token=${apiKey}`;
+}
+
+export function editMessage(messageId, text, to) {
+    return sendSignalPayload('edit_message', { messageId, text }, to);
+}
+
+export function deleteMessage(messageId, to) {
+    return sendSignalPayload('delete_message', { messageId }, to);
 }

@@ -494,6 +494,8 @@ async function handleWebSocketAppMessage(message) {
         return;
     }
 
+    console.log('Received WebSocket message:', message.type, message);
+
     switch (message.type) {
     case 'ping':
         sendWsHeartbeat(socket, 'pong', message.data);
@@ -523,6 +525,12 @@ async function handleWebSocketAppMessage(message) {
         break;
     case 'chat_unread':
         handleUnreadMessagesResponse(message.data);
+        break;
+    case 'message_edited':
+        handleMessageEdited(message.data);
+        break;
+    case 'message_deleted':
+        handleMessageDeleted(message.data);
         break;
     default:
         console.warn('Unknown websocket message type:', message.type);
@@ -720,3 +728,27 @@ function loadUnreadMessagesOnConnect() {
 }
 
 export { handleIncomingChatMessage, handleChatHistoryResponse, handleUnreadMessagesResponse };
+
+function handleMessageEdited(data) {
+    import('../chat/chat.js')
+        .then((chatModule) => {
+            if (typeof chatModule.handleMessageEdited === 'function') {
+                chatModule.handleMessageEdited(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle message edited:', error);
+        });
+}
+
+function handleMessageDeleted(data) {
+    import('../chat/chat.js')
+        .then((chatModule) => {
+            if (typeof chatModule.handleMessageDeleted === 'function') {
+                chatModule.handleMessageDeleted(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle message deleted:', error);
+        });
+}

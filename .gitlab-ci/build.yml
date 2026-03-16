@@ -6,6 +6,8 @@ build_zip_linux:
   tags:
     - kubernetes-executor-dind
   rules:
+    - if: '$CI_COMMIT_BRANCH =~ /(win|macos)/'
+      when: never
     - when: on_success
   needs:
     - job: init_vars
@@ -44,6 +46,8 @@ packing_archlinux:
   stage: build_linux
   image: registry.himozzza.ru/docker/archlinux-build:main-467b1847
   rules:
+    - if: '$CI_COMMIT_BRANCH =~ /(win|macos)/'
+      when: never
     - when: on_success
   needs:
     - job: init_vars
@@ -99,6 +103,8 @@ build_windows:
   tags:
     - kubernetes-executor-dind
   rules:
+    - if: '$CI_COMMIT_BRANCH =~ /(linux|macos)/'
+      when: never
     - when: on_success
   needs:
     - job: init_vars
@@ -142,6 +148,8 @@ build_macos:
   tags:
     - mac-mini-runner
   rules:
+    - if: '$CI_COMMIT_BRANCH =~ /(linux|win)/'
+      when: never
     - when: on_success
   needs:
     - job: init_vars

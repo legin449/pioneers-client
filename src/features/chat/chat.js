@@ -1,5 +1,3 @@
-import {getCaller} from '../auth/auth-state.js';
-import {sendChatMessage, requestChatHistory, requestUnreadMessages, uploadFile, getFileUrl, editMessage, deleteMessage} from '../presence/signal-transport.js';
 import {t} from '../../ui/i18n.js';
 
 const chatTitle = document.getElementById('chat-title');
@@ -766,7 +764,8 @@ function appendMessage(user, message) {
         to: message.to || message.receiver,
         text: message.text,
         timestamp: new Date(message.createdAt || message.timestamp).getTime(),
-        file: message.file || null
+        file: message.file || null,
+        isSystem: message.isSystem || false
     };
 
     history.push(formattedMessage);
@@ -786,14 +785,6 @@ function appendMessage(user, message) {
         }
     }
 }
-
-/**
- * Prepends older messages to the beginning of history (for infinite scroll).
- *
- * @param {string} user - Conversation key.
- * @param {Array} messages - Older messages to prepend.
- * @returns {void}
- */
 function prependMessages(user, messages) {
     const history = chatStore.get(user) || [];
 
@@ -803,7 +794,8 @@ function prependMessages(user, messages) {
         to: msg.receiver,
         text: msg.text,
         timestamp: new Date(msg.createdAt).getTime(),
-        file: msg.file || null
+        file: msg.file || null,
+        isSystem: msg.isSystem || false
     }));
 
     const existingIds = new Set(history.map(m => m.id));
@@ -815,12 +807,6 @@ function prependMessages(user, messages) {
         renderChatMessages(chatStore.get(user), false);
     }
 }
-
-/**
- * Loads more messages when scrolling to top.
- *
- * @returns {Promise<void>}
- */
 async function loadMoreMessages() {
     if (!activeChatUser || isLoadingHistory) {
         return;
@@ -1208,7 +1194,7 @@ export function handleMessageDeleted(data) {
  */
 export function handleSystemMessage(data) {
     console.log('Received system message:', data);
-    const { type, caller, callee, duration } = data;
+    const { id, type, caller, callee, duration } = data;
     
     let text = '';
     
@@ -1232,9 +1218,12 @@ export function handleSystemMessage(data) {
             text = `📞 ${caller} → ${callee}`;
     }
     
+    // Use ID from database
+    const messageId = id || `system-${Date.now()}`;
+    
     // Create system message
     const systemMessage = {
-        id: `system-${Date.now()}`,
+        id: messageId,
         from: 'system',
         to: callee,
         text: text,
@@ -1242,12 +1231,11 @@ export function handleSystemMessage(data) {
         isSystem: true
     };
     
-    // Add to both users' chats - caller's chat with callee and callee's chat with caller
-    console.log('Adding system message to chats:', { caller, callee });
-    appendMessage(caller, { ...systemMessage, id: `system-${Date.now()}-caller` });
-    appendMessage(callee, { ...systemMessage, id: `system-${Date.now()}-callee` });
+    // Add to both users' chats
+    console.log('Adding system message to chats:', { id: messageId, caller, callee });
+    appendMessage(caller, { ...systemMessage, id: `${messageId}-caller` });
+    appendMessage(callee, { ...systemMessage, id: `${messageId}-callee` });
 }
-
 export {onCalleeSelected, openChatWithUser, appendMessage, openFilePicker};
 
 // ========== Video Circle Recording ==========
@@ -1435,3 +1423,5 @@ function stopRecordingPreview() {
     recordedChunks = [];
     mediaRecorder = null;
 }
+import { requestChatHistory } from '../presence/signal-transport.js';
+import { getCaller } from '../auth/auth-state.js';

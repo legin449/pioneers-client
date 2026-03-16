@@ -1,8 +1,15 @@
-const { FusesPlugin } = require('@electron-forge/plugin-fuses');
-const { FuseV1Options, FuseVersion } = require('@electron/fuses');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
 module.exports = {
   packagerConfig: {
+    appBundleId: 'com.pioneers.client',
+    osxSign: false,
+    extendInfo: {
+      NSMicrophoneUsageDescription: 'Нужно для голосовых звонков',
+      NSCameraUsageDescription: 'Нужно для видео звонков',
+    },
     asar: {
       unpack: '**/*.node',
     },
@@ -11,13 +18,31 @@ module.exports = {
     ],
   },
   rebuildConfig: {},
+  hooks: {
+    postPackage: async (_forgeConfig, options) => {
+      if (process.platform !== 'darwin') {
+        return;
+      }
+
+      const outputPaths = Array.isArray(options?.outputPaths) ? options.outputPaths : [];
+      for (const outputPath of outputPaths) {
+        const appEntries = fs.readdirSync(outputPath).filter((name) => name.endsWith('.app'));
+        for (const appEntry of appEntries) {
+          const appPath = path.join(outputPath, appEntry);
+          execFileSync('codesign', ['--force', '--deep', '--sign', '-', appPath], {
+            stdio: 'inherit',
+          });
+        }
+      }
+    },
+  },
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
       config: {},
     },
     {
-      name: '@electron-forge/maker-zip',
+      name: '@electron-forge/maker-dmg',
       platforms: ['darwin'],
     },
     {
@@ -49,14 +74,5 @@ module.exports = {
         },
       },
     },
-    new FusesPlugin({
-      version: FuseVersion.V1,
-      [FuseV1Options.RunAsNode]: false,
-      [FuseV1Options.EnableCookieEncryption]: true,
-      [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
-      [FuseV1Options.EnableNodeCliInspectArguments]: false,
-      [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
-      [FuseV1Options.OnlyLoadAppFromAsar]: true,
-    }),
   ],
 };

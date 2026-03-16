@@ -5,6 +5,7 @@ import { callButton, userList } from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
 import { t } from '../../ui/i18n.js';
 import { updateCallActionButtonState } from '../../media/call-controls.js';
+import { onCalleeSelected } from '../chat/chat.js';
 
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];

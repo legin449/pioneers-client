@@ -717,6 +717,7 @@ body.app-video-only .video-panel {
 .chat-messages {
   min-height: var(--chat-messages-min-height, 92px);
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 14px 16px;
 }
 
@@ -727,10 +728,14 @@ body.app-video-only .video-panel {
 }
 
 .chat-message {
-  max-width: min(76%, 680px);
+  max-width: 45%;
+  min-width: fit-content;
+  width: fit-content;
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   margin-bottom: 8px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 .chat-message.outgoing {
@@ -742,6 +747,31 @@ body.app-video-only .video-panel {
 .chat-message.incoming {
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Media-only messages (video circles, voice) - no bubble */
+.chat-message-media {
+  background: transparent !important;
+  border: none !important;
+  padding: 4px !important;
+  max-width: 280px;
+  width: auto;
+}
+
+/* Outgoing media (my messages) - align right */
+.chat-message.chat-message-media.outgoing {
+  margin-left: auto !important;
+  margin-right: 0 !important;
+}
+
+/* Incoming media (their messages) - align left */
+.chat-message.chat-message-media.incoming {
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+
+.chat-message-media .chat-message-meta {
+  text-align: center;
 }
 
 .chat-message-meta {
@@ -767,16 +797,26 @@ body.app-video-only .video-panel {
 
 #chat-input {
   flex: 1;
-  height: 40px;
+  min-height: 40px;
+  max-height: 120px;
   border: none;
   border-radius: 8px;
-  padding: 0 12px;
+  padding: 10px 12px;
   background: #40444b;
   color: var(--color-light);
+  resize: none;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.4;
+  overflow-y: auto;
 }
 
 #chat-input:focus {
   outline: 1px solid var(--color-primary);
+}
+
+#chat-input::placeholder {
+  color: #8e9297;
 }
 
 .send-btn {
@@ -1776,4 +1816,684 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
     right: 0;
     left: auto;
   }
+}
+
+/* File attachment button */
+.attach-btn {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #40444b;
+  color: #b9bbbe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.attach-btn:hover:not(:disabled) {
+  background: #4f545c;
+  color: var(--color-light);
+}
+
+.attach-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Chat message file attachments */
+.chat-message-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-message-file {
+  margin-top: 6px;
+}
+
+.chat-message-image {
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.chat-message-image:hover {
+  transform: scale(1.02);
+}
+
+.chat-message-video {
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 8px;
+}
+
+.chat-message-audio {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.chat-message-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  color: var(--color-primary);
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: background 0.2s ease;
+}
+
+.chat-message-file-link:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Image modal */
+.image-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+}
+
+.image-modal img {
+  max-width: 90vw;
+  max-height: 90vh;
+  border-radius: 8px;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+}
+
+/* File preview before sending */
+.file-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  max-width: 300px;
+}
+
+.file-preview-image {
+  max-width: 80px;
+  max-height: 80px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.file-preview-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.file-preview-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-light);
+}
+
+.file-preview-size {
+  color: #8e9297;
+  font-size: 0.8rem;
+}
+
+.file-preview-remove {
+  background: transparent;
+  border: none;
+  color: #f44336;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.file-preview-remove:hover {
+  background: rgba(244, 67, 54, 0.2);
+}
+
+/* Context menu for images */
+.image-context-menu {
+  position: fixed;
+  background: var(--panel-dark);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 4px 0;
+  min-width: 160px;
+  z-index: 3000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.context-menu-item {
+  padding: 8px 16px;
+  cursor: pointer;
+  color: var(--color-light);
+  transition: background 0.15s;
+}
+
+.context-menu-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Markdown in chat messages */
+.chat-message-text strong {
+  font-weight: 600;
+  color: var(--color-light);
+}
+
+.chat-message-text em {
+  font-style: italic;
+  color: #b9bbbe;
+}
+
+.chat-message-text del {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.chat-message-text code {
+  background: rgba(0, 0, 0, 0.4);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Consolas', 'Monaco', 'Fira Code', monospace;
+  font-size: 0.88em;
+  color: #e5c07b;
+}
+
+.chat-message-text a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.chat-message-text a:hover {
+  text-decoration: underline;
+}
+
+.chat-message-text br {
+  content: '';
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* Message context menu */
+.message-context-menu {
+  position: fixed;
+  background: var(--panel-dark);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 4px 0;
+  min-width: 120px;
+  z-index: 3000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+/* Cancel edit button */
+.cancel-edit-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--color-light);
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-left: 8px;
+  transition: background 0.2s;
+}
+
+.cancel-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Edited message indicator */
+.chat-message-text .edited-indicator {
+  font-size: 0.75rem;
+  color: #8e9297;
+  margin-left: 8px;
+}
+
+/* Deleted message */
+.chat-message.deleted {
+  opacity: 0.5;
+}
+
+.chat-message.deleted .chat-message-text {
+  text-decoration: line-through;
+}
+
+/* Code blocks in messages */
+.chat-message-text pre {
+  background: #1e1e1e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 8px 0;
+  overflow-x: auto;
+  font-family: 'Consolas', 'Monaco', 'Fira Code', monospace;
+  font-size: 0.88em;
+  line-height: 1.5;
+  color: #d4d4d4;
+}
+
+.chat-message-text pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+/* Video circle message */
+.video-circle-container {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.video-circle {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.video-circle-playing {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 80vw;
+  max-width: 400px;
+  height: 80vw;
+  max-height: 400px;
+  border-radius: 50%;
+  z-index: 2000;
+  background: #000;
+}
+
+.video-circle-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.video-circle-container:hover .video-circle-overlay {
+  opacity: 1;
+}
+
+.video-circle-play-icon {
+  width: 50px;
+  height: 50px;
+  fill: white;
+}
+
+/* Voice message */
+.voice-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  min-width: 180px;
+}
+
+.voice-play-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.voice-play-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: white;
+}
+
+.voice-waveform {
+  flex: 1;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 80px;
+}
+
+.voice-waveform-bar {
+  width: 3px;
+  background: var(--color-primary);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.voice-duration {
+  font-size: 0.8rem;
+  color: #b9bbbe;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+@keyframes voice-bar {
+  0%, 100% { height: 4px; }
+  50% { height: 16px; }
+}
+
+/* Recording controls */
+.recording-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.record-btn {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #40444b;
+  color: #b9bbbe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.record-btn:hover:not(:disabled) {
+  background: #4f545c;
+  color: var(--color-light);
+}
+
+.record-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.record-btn.recording {
+  background: var(--color-primary);
+  color: white;
+  animation: pulse-recording 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-recording {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(238, 106, 89, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(238, 106, 89, 0); }
+}
+
+.record-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.recording-timer {
+  font-size: 0.9rem;
+  color: #f44336;
+  font-weight: 500;
+}
+
+.recording-indicator {
+  width: 10px;
+  height: 10px;
+  background: #f44336;
+  border-radius: 50%;
+  animation: blink 1s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* Video preview during recording */
+.video-preview-container {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 3000;
+}
+
+.video-preview-circle {
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #000;
+}
+
+.video-preview-circle video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.recording-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.recording-actions button {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.recording-actions .cancel {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+}
+
+.recording-actions .send {
+  background: var(--color-primary);
+  color: white;
+}
+
+.recording-actions .send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Recording buttons container */
+.recording-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+/* Multiple files upload status */
+.files-uploading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(238, 106, 89, 0.1);
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.files-uploading-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-primary);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Pending files preview */
+.pending-files-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.pending-file-thumb {
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+}
+
+.pending-file-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pending-file-thumb .file-icon {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-dark);
+  font-size: 1.5rem;
+}
+
+.pending-file-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: white;
+  font-size: 12px;
+}
+
+.pending-file-remove:hover {
+  background: #f44336;
+}
+
+/* Code block with copy button */
+.code-block {
+  position: relative;
+  margin: 8px 0;
+  background: #1e1e1e;
+  border-radius: 8px;
+  padding-top: 30px;
+}
+
+.code-pre {
+  margin: 0;
+  padding: 12px;
+  background: transparent;
+  overflow-x: auto;
+  font-family: 'Consolas', 'Monaco', 'Fira Code', 'Courier New', monospace;
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
+.code-pre code {
+  font-family: inherit;
+  color: #d4d4d4;
+  white-space: pre;
+  display: block;
+}
+
+.code-copy-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: #b9bbbe;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  z-index: 1;
+  min-width: 28px;
+  min-height: 24px;
+}
+
+.code-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+.code-copy-btn.copied {
+  background: rgba(59, 165, 92, 0.3);
+  border-color: rgba(59, 165, 92, 0.5);
+  color: #3ba55c;
+}
+
+/* Inline code */
+.inline-code {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Consolas', 'Monaco', 'Fira Code', monospace;
+  font-size: 0.9em;
+  color: #e9e9e9;
+}
+
+/* Code in messages */
+.chat-message-text .code-block {
+  margin: 8px 0;
+  max-width: 100%;
+}
+
+.chat-message-text .code-pre {
+  margin: 0;
+}
+
+.chat-message-text .inline-code {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
 }

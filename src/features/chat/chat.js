@@ -866,11 +866,12 @@ async function sendCurrentMessage() {
         
         try {
             for (const file of pendingFiles) {
-                const uploadedFile = await uploadFile(file);
-                sendChatMessage(activeChatUser, text, uploadedFile.id);
-            }
-            removeFilesPreview();
-        } catch (error) {
+               const uploadedFile = await uploadFile(file);
+               sendChatMessage(activeChatUser, text, uploadedFile.id);
+           }
+           removeFilesPreview();
+            removeFilePreview();
+       } catch (error) {
             console.error('Failed to upload files:', error);
             chatStatus.textContent = t('chat.uploadFailed') || 'Upload failed';
             return;

@@ -8,9 +8,11 @@ release:
   needs:
     - job: init_vars
       artifacts: true
-    - job: build_zip
-      artifacts: true
     - job: packing_archlinux
+      artifacts: true
+    - job: build_windows
+      artifacts: true
+    - job: build_macos
       artifacts: true
   before_script:
     - glab auth login --hostname "$CI_SERVER_HOST" --token "$GITLAB_TOKEN"
@@ -19,6 +21,8 @@ release:
     - |
       glab release create "${CI_COMMIT_TAG}" \
         "./pkg/${ARCHLINUX_NAME}" \
+        "./pkg/${WIN_NAME}" \
+        "./pkg/${DMG_NAME}" \
         --ref "${CI_COMMIT_SHA}" \
         --name "Релиз ${CI_COMMIT_TAG}" \
         --notes "Релиз тега ${CI_COMMIT_TAG}"

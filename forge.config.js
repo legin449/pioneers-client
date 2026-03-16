@@ -1,8 +1,16 @@
-const { FusesPlugin } = require('@electron-forge/plugin-fuses');
-const { FuseV1Options, FuseVersion } = require('@electron/fuses');
-
 module.exports = {
   packagerConfig: {
+    appBundleId: 'com.pioneers.client',
+    icon: 'build/icons/mac_icon.icns',
+    osxSign: {
+      identity: '-',
+      entitlements: 'build/macos/entitlements.mac.plist',
+      entitlementsInherit: 'build/macos/entitlements.mac.plist',
+    },
+    extendInfo: {
+      NSMicrophoneUsageDescription: 'Нужно для голосовых звонков',
+      NSCameraUsageDescription: 'Нужно для видео звонков',
+    },
     asar: {
       unpack: '**/*.node',
     },
@@ -17,7 +25,7 @@ module.exports = {
       config: {},
     },
     {
-      name: '@electron-forge/maker-zip',
+      name: '@electron-forge/maker-dmg',
       platforms: ['darwin'],
     },
     {
@@ -49,14 +57,5 @@ module.exports = {
         },
       },
     },
-    new FusesPlugin({
-      version: FuseVersion.V1,
-      [FuseV1Options.RunAsNode]: false,
-      [FuseV1Options.EnableCookieEncryption]: true,
-      [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
-      [FuseV1Options.EnableNodeCliInspectArguments]: false,
-      [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
-      [FuseV1Options.OnlyLoadAppFromAsar]: true,
-    }),
   ],
 };

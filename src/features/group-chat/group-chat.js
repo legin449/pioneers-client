@@ -427,7 +427,144 @@ function renderGroupChatsList() {
         
         li.addEventListener('click', () => openGroupChat(id));
         groupList.appendChild(li);
+        
+        // Show members section if this group is active
+        if (activeGroupChat === id && group.members) {
+            const membersSection = document.createElement('div');
+            membersSection.className = 'group-members-section';
+            membersSection.innerHTML = renderGroupMembersSection(group, id);
+            li.after(membersSection);
+            
+            // Attach event listeners for call buttons
+            attachMembersSectionListeners(id);
+        }
     });
+}
+
+/**
+ * Renders the members section for active group.
+ * @param {Object} group - Group data
+ * @param {number} groupChatId - Group chat ID
+ * @returns {string} HTML string
+ */
+function renderGroupMembersSection(group, groupChatId) {
+    const me = getCaller() || 'me';
+    const isOwner = group && group.ownerId === me;
+    
+    // Get participants in active call
+    const callParticipants = groupChatId ? groupCallParticipants.get(groupChatId) : null;
+    const callParticipantsNames = callParticipants ? Array.from(callParticipants) : [];
+    
+    // Check if current user is in the call
+    const isInCall = callParticipants && callParticipants.has(me);
+    
+    // Check if there's an active call (has participants)
+    const hasActiveCall = callParticipantsNames.length > 0;
+    
+    // Build call actions HTML
+    let callActionsHtml = '';
+    if (isInCall) {
+        // User is in the call
+        if (isOwner) {
+            // Owner sees both: leave and end for all
+            callActionsHtml = `
+                <button id="leave-group-call-btn" class="leave-group-call-btn" title="Покинуть звонок">
+                    📞 Покинуть звонок
+                </button>
+                <button id="end-group-call-btn" class="end-group-call-btn" title="Завершить звонок для всех">
+                    📵 Завершить для всех
+                </button>
+            `;
+        } else {
+            callActionsHtml = `
+                <button id="leave-group-call-btn" class="leave-group-call-btn" title="Покинуть звонок">
+                    📞 Покинуть звонок
+                </button>
+            `;
+        }
+    } else if (hasActiveCall) {
+        // User is not in the call, but there's an active call
+        callActionsHtml = `
+            <button id="join-group-call-btn" class="join-group-call-btn" title="Подключиться к звонку">
+                📞 Подключиться (${callParticipantsNames.length})
+            </button>
+        `;
+    } else {
+        // No active call
+        callActionsHtml = `
+            <button id="start-group-call-btn" class="start-group-call-btn" title="Начать групповой звонок">
+                📞 Начать звонок
+            </button>
+        `;
+    }
+    
+    // Build members list HTML
+    const membersHtml = group.members.map(m => {
+        const inCall = callParticipants && callParticipants.has(m.username);
+        const roleIcon = m.role === 'owner' ? '👑' : m.role === 'admin' ? '⚡' : '';
+        const inCallBadge = inCall ? '<span class="in-call-badge" title="В звонке">📞</span>' : '';
+        
+        return `
+            <div class="member-row ${m.role}">
+                <span class="member-avatar-small">👤</span>
+                <span class="member-name-small">${escapeHtml(m.username)}</span>
+                <span class="member-role-small">${roleIcon}</span>
+                ${inCallBadge}
+            </div>
+        `;
+    }).join('');
+    
+    return `
+        <div class="group-call-actions-small">
+            ${callActionsHtml}
+        </div>
+        ${callParticipantsNames.length > 0 ? `
+        <div class="group-call-participants-small">
+            <div class="call-participants-header-small">📞 В звонке: ${callParticipantsNames.join(', ')}</div>
+        </div>
+        ` : ''}
+        <div class="group-members-list-small">
+            ${membersHtml}
+        </div>
+    `;
+}
+
+/**
+ * Attaches event listeners to call buttons in members section.
+ * @param {number} groupChatId - Group chat ID
+ */
+function attachMembersSectionListeners(groupChatId) {
+    const startCallBtn = document.getElementById('start-group-call-btn');
+    if (startCallBtn) {
+        startCallBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            startGroupCall();
+        });
+    }
+    
+    const joinCallBtn = document.getElementById('join-group-call-btn');
+    if (joinCallBtn) {
+        joinCallBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            joinExistingGroupCall();
+        });
+    }
+    
+    const leaveCallBtn = document.getElementById('leave-group-call-btn');
+    if (leaveCallBtn) {
+        leaveCallBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            leaveGroupCall(groupChatId);
+        });
+    }
+    
+    const endCallBtn = document.getElementById('end-group-call-btn');
+    if (endCallBtn) {
+        endCallBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            endGroupCallForAll(groupChatId);
+        });
+    }
 }
 
 /**
@@ -483,29 +620,18 @@ function renderGroupChatMessages(messages, scrollToBottom = true) {
  * @param {number} groupChatId - Group chat ID
  */
 function showGroupMembersPanel(groupChatId) {
-    let panel = document.getElementById('group-members-panel');
-    if (!panel) {
-        panel = document.createElement('div');
-        panel.id = 'group-members-panel';
-        panel.className = 'group-members-panel';
-        document.querySelector('.content').appendChild(panel);
-    }
-    
-    const group = groupChats.get(groupChatId);
-    if (!group) return;
-    
-    panel.classList.remove('hidden');
-    renderGroupMembersList(group.members || []);
+    // Members panel is now shown in the left sidebar as part of group list
+    // Just trigger a re-render
+    renderGroupChatsList();
 }
 
 /**
  * Hides group members panel.
  */
 function hideGroupMembersPanel() {
-    const panel = document.getElementById('group-members-panel');
-    if (panel) {
-        panel.classList.add('hidden');
-    }
+    // Members panel is now shown in the left sidebar as part of group list
+    // Just trigger a re-render
+    renderGroupChatsList();
 }
 
 /**
@@ -1109,9 +1235,9 @@ export async function leaveGroupCall(groupChatId) {
         // Notify server that we left the call
         sendGroupCallLeft(groupChatId);
         
-        // Clear local state
-        activeGroupCalls.delete(groupChatId);
-        groupCallParticipants.delete(groupChatId);
+        // Remove ourselves from participants (keep call data for others)
+        const me = getCaller() || 'me';
+        removeGroupCallParticipant(groupChatId, me);
         
         // Leave LiveKit room
         const livekit = await import('../call/livekit.js');
@@ -1122,6 +1248,14 @@ export async function leaveGroupCall(groupChatId) {
         // Clear video streams and reset UI state
         const { emptyStreams } = await import('../../media/call-controls.js');
         await emptyStreams();
+        
+        // Check if there are still participants
+        const participants = groupCallParticipants.get(groupChatId);
+        if (!participants || participants.size === 0) {
+            // No participants left, clear the call completely
+            activeGroupCalls.delete(groupChatId);
+            groupCallParticipants.delete(groupChatId);
+        }
         
         // Update UI
         renderGroupChatsList();

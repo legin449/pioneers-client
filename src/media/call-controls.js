@@ -15,7 +15,8 @@ import {
     startLiveKitScreenShare,
     startOutgoingLiveKitCall,
     stopLiveKitScreenShare,
-    syncLiveKitScreenShareAudioMuted
+    syncLiveKitScreenShareAudioMuted,
+    getActiveLiveKitRoom
 } from '../features/call/livekit.js';
 import { t } from '../ui/i18n.js';
 
@@ -1178,14 +1179,28 @@ if (quickMuteAllButton) {
 
 if (endCall) {
     endCall.addEventListener("click", async () => {
-        const callee = getCurrentCallee();
-        if (hasActiveLiveKitSession()) {
-            await leaveLiveKitCall('ended-by-user');
-        } else {
-            if (callee) {
-                sendAppSignal('leave_room', { reason: 'ended-by-user' }, callee);
+        // Check if we're in a group call
+        const activeRoom = getActiveLiveKitRoom();
+        const isGroupCall = activeRoom && activeRoom.name && activeRoom.name.startsWith('group-');
+        
+        if (isGroupCall) {
+            // For group calls, use the group call leave logic
+            const groupChatModule = await import('../features/group-chat/group-chat.js');
+            const activeGroupChat = groupChatModule.getActiveGroupChat();
+            if (activeGroupChat) {
+                await groupChatModule.leaveGroupCall(activeGroupChat);
             }
-            callCallSessionApi('resetCallSession', 'ended-by-user');
+        } else {
+            // For 1-on-1 calls, use the regular end call logic
+            const callee = getCurrentCallee();
+            if (hasActiveLiveKitSession()) {
+                await leaveLiveKitCall('ended-by-user');
+            } else {
+                if (callee) {
+                    sendAppSignal('leave_room', { reason: 'ended-by-user' }, callee);
+                }
+                callCallSessionApi('resetCallSession', 'ended-by-user');
+            }
         }
         updateCallActionButtonState();
     });

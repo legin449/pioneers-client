@@ -2946,18 +2946,7 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 
 /* Group members panel */
 .group-members-panel {
-    position: fixed;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: 240px;
-    background: var(--panel-dark);
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    z-index: 100;
-    transition: transform 0.2s ease;
+    display: none !important;
 }
 
 .group-members-panel.hidden {
@@ -2968,11 +2957,11 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
 }
 
 .group-members-header h4 {
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     color: #b9bbbe;
 }
 
@@ -3000,12 +2989,12 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 }
 
 .member-item {
-    padding: 8px 10px;
-    border-radius: 6px;
+    padding: 6px 8px;
+    border-radius: 4px;
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 4px;
+    gap: 6px;
+    margin-bottom: 2px;
 }
 
 .member-item.owner {
@@ -3017,45 +3006,45 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 }
 
 .member-avatar {
-    font-size: 1rem;
+    font-size: 0.9rem;
 }
 
 .member-name {
     flex: 1;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     color: var(--color-light);
 }
 
 .member-role {
-    font-size: 0.8rem;
+    font-size: 0.7rem;
 }
 
 /* Adjust content when members panel is shown */
 .content.with-members-panel {
-    padding-right: 240px;
+    padding-right: 0;
 }
 
 /* Group call actions */
 .group-call-actions {
-    padding: 12px;
+    padding: 8px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .start-group-call-btn {
     width: 100%;
-    padding: 10px 16px;
+    padding: 8px 12px;
     border: none;
-    border-radius: 8px;
+    border-radius: 6px;
     background: linear-gradient(145deg, #9fc96b, #7fa34d);
     color: #1f2b14;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
 }
 
 .start-group-call-btn:hover {
@@ -3065,19 +3054,19 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 
 .end-group-call-btn {
     width: 100%;
-    padding: 10px 16px;
+    padding: 8px 12px;
     border: none;
-    border-radius: 8px;
+    border-radius: 6px;
     background: linear-gradient(145deg, #dc3545, #c82333);
     color: #fff;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
 }
 
 .end-group-call-btn:hover {
@@ -3087,19 +3076,19 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 
 .leave-group-call-btn {
     width: 100%;
-    padding: 10px 16px;
+    padding: 8px 12px;
     border: none;
-    border-radius: 8px;
+    border-radius: 6px;
     background: linear-gradient(145deg, #6c757d, #5a6268);
     color: #fff;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
 }
 
 .leave-group-call-btn:hover {
@@ -3109,19 +3098,19 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 
 .join-group-call-btn {
     width: 100%;
-    padding: 10px 16px;
+    padding: 8px 12px;
     border: none;
-    border-radius: 8px;
+    border-radius: 6px;
     background: linear-gradient(145deg, #17a2b8, #138496);
     color: #fff;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
 }
 
 .join-group-call-btn:hover {
@@ -3212,6 +3201,11 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 
 /* Room participants panel */
 .room-participants {
+    display: none !important;
+}
+
+/* Hidden room-participants styles - kept for reference
+.room-participants-original {
     position: absolute;
     top: 10px;
     right: 10px;
@@ -3356,9 +3350,9 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 
 /* Call participants section */
 .group-call-participants {
-    padding: 8px 12px;
+    padding: 6px 8px;
     background: linear-gradient(145deg, rgba(159, 201, 107, 0.15), rgba(127, 163, 77, 0.1));
-    border-radius: 8px;
+    border-radius: 6px;
     margin: 4px 0;
 }
 
@@ -3395,4 +3389,100 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
     color: var(--color-light);
     opacity: 0.7;
     margin-left: 4px;
+}
+
+/* Group members section in sidebar */
+.group-members-section {
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 0 0 8px 8px;
+    margin-bottom: 4px;
+    animation: slideDown 0.2s ease;
+}
+
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.group-call-actions-small {
+    padding: 8px;
+    margin-bottom: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+}
+
+.group-call-participants-small {
+    padding: 6px 8px;
+    margin-bottom: 8px;
+    background: linear-gradient(145deg, rgba(159, 201, 107, 0.15), rgba(127, 163, 77, 0.1));
+    border-radius: 4px;
+}
+
+.call-participants-header-small {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--color-primary);
+}
+
+.group-members-list-small {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.member-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+}
+
+.member-row:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.member-row.owner {
+    background: rgba(238, 106, 89, 0.1);
+}
+
+.member-row.admin {
+    background: rgba(249, 172, 103, 0.1);
+}
+
+.member-avatar-small {
+    font-size: 0.8rem;
+}
+
+.member-name-small {
+    flex: 1;
+    color: var(--color-light);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.member-role-small {
+    font-size: 0.7rem;
+}
+
+.in-call-badge {
+    font-size: 0.7rem;
+    animation: pulse-call 1.5s ease-in-out infinite;
+}
+
+/* Two buttons side by side for group call actions */
+.group-call-actions-small {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.group-call-actions-small button {
+    flex: 1;
+    min-width: 0;
 }

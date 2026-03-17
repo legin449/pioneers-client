@@ -636,6 +636,10 @@ async function startGroupCall() {
             groupId: activeGroupChat
         });
         
+        // Add ourselves to participants
+        const me = getCaller() || 'me';
+        addGroupCallParticipant(activeGroupChat, me);
+        
         // Sync local avatar (shows avatar when camera is off)
         const avatar = await import('../../media/avatar.js');
         avatar.syncLocalAvatarTile();

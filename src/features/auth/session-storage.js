@@ -5,7 +5,11 @@ const AUTH_SESSION_STORAGE_KEY = 'pioneers_auth_session_v2';
  * @returns {{invoke: (channel: string, ...args: unknown[]) => Promise<unknown>}|null}
  */
 function getAppBridge() {
-    if (typeof window === 'undefined' || !window.appBridge || typeof window.appBridge.invoke !== 'function') {
+    if (
+        typeof window === 'undefined' ||
+        !window.appBridge ||
+        typeof window.appBridge.invoke !== 'function'
+    ) {
         return null;
     }
 
@@ -37,7 +41,10 @@ function normalizeAuthSession(raw) {
         return null;
     }
 
-    const parsed = /** @type {{version?: number, username?: string, password?: string, token?: string, serverUrl?: string, client?: string}} */ (raw);
+    const parsed =
+        /** @type {{version?: number, username?: string, password?: string, token?: string, serverUrl?: string, client?: string}} */ (
+            raw
+        );
     const username = typeof parsed.username === 'string' ? parsed.username.trim() : '';
     const password = typeof parsed.password === 'string' ? parsed.password : '';
     const token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
@@ -53,7 +60,7 @@ function normalizeAuthSession(raw) {
         password,
         token,
         serverUrl,
-        client: client || username
+        client: client || username,
     };
 }
 
@@ -93,7 +100,7 @@ export async function saveAuthSession(session) {
         token: typeof session.token === 'string' ? session.token.trim() : '',
         serverUrl: String(session.serverUrl || '').trim(),
         client: String(session.client || session.username || '').trim(),
-        savedAt: Date.now()
+        savedAt: Date.now(),
     };
 
     const normalized = normalizeAuthSession(payload);
@@ -141,15 +148,18 @@ export async function loadAuthSession() {
             const raw = await invokeIpc('auth-session:read');
             const parsed = parseAndValidateRawAuthSession(raw);
             if (parsed) {
-                localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify({
-                    version: AUTH_SESSION_VERSION,
-                    username: parsed.username,
-                    password: parsed.password,
-                    token: parsed.token,
-                    serverUrl: parsed.serverUrl,
-                    client: parsed.client,
-                    savedAt: Date.now()
-                }));
+                localStorage.setItem(
+                    AUTH_SESSION_STORAGE_KEY,
+                    JSON.stringify({
+                        version: AUTH_SESSION_VERSION,
+                        username: parsed.username,
+                        password: parsed.password,
+                        token: parsed.token,
+                        serverUrl: parsed.serverUrl,
+                        client: parsed.client,
+                        savedAt: Date.now(),
+                    })
+                );
                 return parsed;
             }
         } catch (error) {

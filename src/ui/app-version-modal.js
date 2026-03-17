@@ -4,7 +4,11 @@ import { t } from './i18n.js';
  * @returns {{invoke: (channel: string, ...args: unknown[]) => Promise<unknown>}|null}
  */
 function getAppBridge() {
-    if (typeof window === 'undefined' || !window.appBridge || typeof window.appBridge.invoke !== 'function') {
+    if (
+        typeof window === 'undefined' ||
+        !window.appBridge ||
+        typeof window.appBridge.invoke !== 'function'
+    ) {
         return null;
     }
 
@@ -50,7 +54,11 @@ export function initAppVersionModal() {
     }
 
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && appVersionModal && !appVersionModal.classList.contains('hidden')) {
+        if (
+            event.key === 'Escape' &&
+            appVersionModal &&
+            !appVersionModal.classList.contains('hidden')
+        ) {
             closeAppVersionModal();
         }
     });
@@ -66,25 +74,32 @@ export function initAppVersionModal() {
         return;
     }
 
-    appBridge.invoke('get-app-version').then((version) => {
-        if (appVersionValue) {
-            appVersionValue.textContent = typeof version === 'string' ? version : t('common.unknown');
-        }
-    }).catch(() => {
-        if (appVersionValue) {
-            appVersionValue.textContent = t('common.unknown');
-        }
-    });
+    appBridge
+        .invoke('get-app-version')
+        .then((version) => {
+            if (appVersionValue) {
+                appVersionValue.textContent =
+                    typeof version === 'string' ? version : t('common.unknown');
+            }
+        })
+        .catch(() => {
+            if (appVersionValue) {
+                appVersionValue.textContent = t('common.unknown');
+            }
+        });
 
-    appBridge.invoke('get-app-author').then((authorName) => {
-        if (appAuthorValue) {
-            appAuthorValue.textContent = t('version.developer', {
-                name: typeof authorName === 'string' ? authorName : t('common.unknown')
-            });
-        }
-    }).catch(() => {
-        if (appAuthorValue) {
-            appAuthorValue.textContent = t('version.developer', { name: t('common.unknown') });
-        }
-    });
+    appBridge
+        .invoke('get-app-author')
+        .then((authorName) => {
+            if (appAuthorValue) {
+                appAuthorValue.textContent = t('version.developer', {
+                    name: typeof authorName === 'string' ? authorName : t('common.unknown'),
+                });
+            }
+        })
+        .catch(() => {
+            if (appAuthorValue) {
+                appAuthorValue.textContent = t('version.developer', { name: t('common.unknown') });
+            }
+        });
 }

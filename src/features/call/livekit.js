@@ -5,7 +5,11 @@ import { getLiveKitTokenUrl, getLiveKitUrl } from '../../config/server-config.js
 import { videoManager } from '../../core/video-manager-runtime.js';
 import { buttons, callButton2, setVideoPanelVisible } from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
-import { bindRemoteAvatarSync, clearRemoteAvatarParticipant, setRemoteAvatarParticipant } from '../../media/avatar.js';
+import {
+    bindRemoteAvatarSync,
+    clearRemoteAvatarParticipant,
+    setRemoteAvatarParticipant,
+} from '../../media/avatar.js';
 import { getLiveKitLocalCameraTrack } from '../../media/camera-background.js';
 import {
     initRoomParticipants,
@@ -16,7 +20,7 @@ import {
     removeParticipant,
     clearParticipants,
     updateParticipantCameraState,
-    updateParticipantMuteState
+    updateParticipantMuteState,
 } from './room-participants.js';
 
 const LOCAL_SCREEN_SHARE_STREAM_ID = 'displayVideo';
@@ -29,7 +33,7 @@ const ignoredRooms = new WeakSet();
 const liveKitSessionState = {
     hadRemoteParticipants: false,
     aloneTimeoutId: null,
-    isLeavingRoom: false
+    isLeavingRoom: false,
 };
 const subscribedTrackEntries = new Map();
 const audioActivityMonitors = new Map();
@@ -39,13 +43,13 @@ const publishedLocalTracks = {
     microphone: null,
     camera: null,
     screenShare: null,
-    screenShareAudio: null
+    screenShareAudio: null,
 };
 const publishedLocalPublications = {
     microphone: null,
     camera: null,
     screenShare: null,
-    screenShareAudio: null
+    screenShareAudio: null,
 };
 
 function setPublishedLocalTrackState(trackKey, publication = null, track = undefined) {
@@ -70,9 +74,8 @@ function resetPublishedLocalTrackState() {
 }
 
 function getAudioActivityContext() {
-    const AudioCtx = typeof window !== 'undefined'
-        ? (window.AudioContext || window.webkitAudioContext)
-        : null;
+    const AudioCtx =
+        typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
 
     if (!AudioCtx) {
         return null;
@@ -139,7 +142,9 @@ function startAudioActivityMonitor(monitorKey, stream, streamId) {
         return;
     }
 
-    const audioTracks = stream.getAudioTracks().filter((track) => track && track.readyState === 'live');
+    const audioTracks = stream
+        .getAudioTracks()
+        .filter((track) => track && track.readyState === 'live');
     if (!audioTracks.length) {
         setSpeakingState(streamId, false, 0);
         return;
@@ -189,9 +194,7 @@ function startAudioActivityMonitor(monitorKey, stream, streamId) {
         }
 
         const speaking = smoothedLevel > threshold;
-        const intensity = speaking
-            ? Math.min(1, (smoothedLevel - threshold) / 0.12)
-            : 0;
+        const intensity = speaking ? Math.min(1, (smoothedLevel - threshold) / 0.12) : 0;
 
         setSpeakingState(streamId, speaking, intensity);
         rafId = requestAnimationFrame(tick);
@@ -205,33 +208,40 @@ function startAudioActivityMonitor(monitorKey, stream, streamId) {
         streamId,
         analyser,
         source,
-        rafId
+        rafId,
     });
 
     tick();
 }
 
 function getRemoteScreenShareStreamId(participant) {
-    return getRemoteStreamId({
-        kind: Track.Kind.Video,
-        source: Track.Source.ScreenShare
-    }, null, participant);
+    return getRemoteStreamId(
+        {
+            kind: Track.Kind.Video,
+            source: Track.Source.ScreenShare,
+        },
+        null,
+        participant
+    );
 }
 
 function getSpeakingTargetStreamId(source, participant) {
     if (source === Track.Source.ScreenShareAudio) {
-        return participant ? getRemoteScreenShareStreamId(participant) : LOCAL_SCREEN_SHARE_STREAM_ID;
+        return participant
+            ? getRemoteScreenShareStreamId(participant)
+            : LOCAL_SCREEN_SHARE_STREAM_ID;
     }
 
     return participant ? getRemoteCameraStreamId(participant) : 'cameraVideo';
 }
 
 function syncLocalAudioActivity(trackKey, track) {
-    const streamId = trackKey === 'screenShareAudio'
-        ? LOCAL_SCREEN_SHARE_STREAM_ID
-        : trackKey === 'microphone'
-            ? 'cameraVideo'
-            : '';
+    const streamId =
+        trackKey === 'screenShareAudio'
+            ? LOCAL_SCREEN_SHARE_STREAM_ID
+            : trackKey === 'microphone'
+              ? 'cameraVideo'
+              : '';
 
     if (!streamId) {
         return;
@@ -254,12 +264,14 @@ function getCurrentCallee() {
 }
 
 function sanitizeRoomNamePart(value) {
-    return String(value || '')
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 48) || 'user';
+    return (
+        String(value || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 48) || 'user'
+    );
 }
 
 function buildOutgoingCallMetadata(callee) {
@@ -273,7 +285,7 @@ function buildOutgoingCallMetadata(callee) {
         provider: 'livekit',
         callId,
         createdAt,
-        roomName: `call-${caller}-${peer}-${callId}`
+        roomName: `call-${caller}-${peer}-${callId}`,
     };
 }
 
@@ -290,7 +302,7 @@ function buildRoomInviteMetadata(roomName, callee) {
         roomName,
         fromRoom: roomName,
         caller,
-        callee: peer
+        callee: peer,
     };
 }
 
@@ -351,7 +363,8 @@ function resolveVideoTrackEncoding(trackKey, track) {
     const settings = getMediaTrackSettings(track);
     const width = Number(settings.width) > 0 ? Number(settings.width) : 1280;
     const height = Number(settings.height) > 0 ? Number(settings.height) : 720;
-    const maxFramerate = Number(settings.frameRate) > 0 ? Math.round(Number(settings.frameRate)) : 30;
+    const maxFramerate =
+        Number(settings.frameRate) > 0 ? Math.round(Number(settings.frameRate)) : 30;
 
     if (trackKey === 'screenShare') {
         const pixelsPerSecond = width * height * Math.max(30, maxFramerate);
@@ -390,7 +403,7 @@ function resolveVideoTrackEncoding(trackKey, track) {
 
 function buildTrackPublishOptions(trackKey, track) {
     const options = {
-        source: getTrackSourceForPublication(trackKey)
+        source: getTrackSourceForPublication(trackKey),
     };
 
     if (track?.kind === 'video') {
@@ -424,7 +437,7 @@ function logLiveKit(action, details = {}) {
         logger({
             scope: 'livekit',
             action,
-            details
+            details,
         });
     }
 }
@@ -443,7 +456,7 @@ function syncLiveKitRuntime(partial = {}) {
 
     runtimeState.livekit = {
         ...runtimeState.livekit,
-        ...partial
+        ...partial,
     };
 }
 
@@ -469,7 +482,7 @@ function updateRoomSnapshot(room, connectionState) {
         room,
         roomName: room?.name || '',
         connectionState,
-        participants: getParticipantIdentities(room)
+        participants: getParticipantIdentities(room),
     });
     syncCallRuntime(connectionState === 'connected' || connectionState === 'reconnected');
     publishLiveKitStatus(connectionState);
@@ -497,7 +510,7 @@ function scheduleLeaveWhenAlone(room, reason = 'room-empty') {
         roomName: room?.name,
         reason,
         remoteParticipantCount: getRemoteParticipantCount(room),
-        hadRemoteParticipants: liveKitSessionState.hadRemoteParticipants
+        hadRemoteParticipants: liveKitSessionState.hadRemoteParticipants,
     });
 
     // Don't auto-leave for group calls (room name starts with 'group-')
@@ -505,7 +518,7 @@ function scheduleLeaveWhenAlone(room, reason = 'room-empty') {
     if (roomName.startsWith('group-')) {
         logLiveKit('skip-alone-timeout-for-group-call', {
             roomName,
-            reason
+            reason,
         });
         return;
     }
@@ -525,7 +538,7 @@ function scheduleLeaveWhenAlone(room, reason = 'room-empty') {
 
         logLiveKit('room-became-empty', {
             roomName: room?.name || '',
-            reason
+            reason,
         });
 
         void leaveLiveKitCall(reason, { notifyPeer: false });
@@ -552,7 +565,11 @@ function shouldIgnoreRoomEvent(room) {
 }
 
 function getTrackKey(track, publication, participant) {
-    return publication?.trackSid || track?.sid || `${participant?.identity || 'remote'}-${track?.kind || 'track'}`;
+    return (
+        publication?.trackSid ||
+        track?.sid ||
+        `${participant?.identity || 'remote'}-${track?.kind || 'track'}`
+    );
 }
 
 function getRemoteStreamId(track, publication, participant) {
@@ -602,21 +619,23 @@ function resolveTrackSource(track, publication) {
 }
 
 function getPublicationTrack(track, publication) {
-    return track || publication?.videoTrack || publication?.audioTrack || publication?.track || null;
+    return (
+        track || publication?.videoTrack || publication?.audioTrack || publication?.track || null
+    );
 }
 
 function getTrackMediaStream(track, publication) {
     const resolvedTrack = getPublicationTrack(track, publication);
-    const mediaStreamTrack = resolvedTrack?.mediaStreamTrack || publication?.track?.mediaStreamTrack || null;
+    const mediaStreamTrack =
+        resolvedTrack?.mediaStreamTrack || publication?.track?.mediaStreamTrack || null;
     if (mediaStreamTrack) {
         return new MediaStream([mediaStreamTrack]);
     }
 
     if (resolvedTrack && typeof resolvedTrack.attach === 'function') {
         const attachedElement = resolvedTrack.attach();
-        const attachedStream = attachedElement?.srcObject instanceof MediaStream
-            ? attachedElement.srcObject
-            : null;
+        const attachedStream =
+            attachedElement?.srcObject instanceof MediaStream ? attachedElement.srcObject : null;
 
         if (typeof resolvedTrack.detach === 'function' && attachedElement) {
             resolvedTrack.detach(attachedElement);
@@ -657,10 +676,14 @@ function cleanupSubscribedTrack(trackKey) {
 }
 
 function getRemoteCameraStreamId(participant) {
-    return getRemoteStreamId({
-        kind: Track.Kind.Video,
-        source: Track.Source.Camera
-    }, null, participant);
+    return getRemoteStreamId(
+        {
+            kind: Track.Kind.Video,
+            source: Track.Source.Camera,
+        },
+        null,
+        participant
+    );
 }
 
 function getRemoteCameraPlaceholderTrackKey(participant) {
@@ -674,7 +697,10 @@ function cleanupParticipantCameraEntries(participant) {
     }
 
     Array.from(subscribedTrackEntries.entries()).forEach(([trackKey, entry]) => {
-        if (entry?.participantIdentity !== participantIdentity || entry?.source !== Track.Source.Camera) {
+        if (
+            entry?.participantIdentity !== participantIdentity ||
+            entry?.source !== Track.Source.Camera
+        ) {
             return;
         }
 
@@ -696,7 +722,7 @@ function showRemoteCameraPlaceholder(publication, participant) {
         kind: Track.Kind.Video,
         streamId,
         source: Track.Source.Camera,
-        participantIdentity: participant?.identity || ''
+        participantIdentity: participant?.identity || '',
     });
 }
 
@@ -720,12 +746,12 @@ function handleTrackSubscribed(track, publication, participant) {
     if (!participant || !activeRoom || !activeRoom.remoteParticipants) {
         return;
     }
-    
+
     const participantStillInRoom = activeRoom.remoteParticipants.has(participant.identity);
     if (!participantStillInRoom) {
         logLiveKit('track-subscribe-skipped-participant-gone', {
             participant: participant?.identity || '',
-            trackKind: track?.kind || 'unknown'
+            trackKind: track?.kind || 'unknown',
         });
         return;
     }
@@ -758,7 +784,7 @@ function handleTrackSubscribed(track, publication, participant) {
             source,
             participantIdentity: participant?.identity || '',
             streamId,
-            audioActivityKey
+            audioActivityKey,
         });
         return;
     }
@@ -780,7 +806,7 @@ function handleTrackSubscribed(track, publication, participant) {
         logLiveKit('track-subscribe-missing-stream', {
             participant: participant?.identity || '',
             trackKey,
-            source
+            source,
         });
         return;
     }
@@ -799,14 +825,14 @@ function handleTrackSubscribed(track, publication, participant) {
         participant: participant?.identity || '',
         trackKey,
         streamId,
-        source
+        source,
     });
 
     subscribedTrackEntries.set(trackKey, {
         kind: Track.Kind.Video,
         streamId,
         source,
-        participantIdentity: participant?.identity || ''
+        participantIdentity: participant?.identity || '',
     });
 }
 
@@ -815,7 +841,7 @@ function handleTrackUnsubscribed(track, publication, participant) {
     logLiveKit('track-unsubscribed', {
         participant: participant?.identity || '',
         trackKey: getTrackKey(track, publication, participant),
-        source
+        source,
     });
     cleanupSubscribedTrack(getTrackKey(track, publication, participant));
 
@@ -833,7 +859,12 @@ function reconcileParticipantTracks(participant) {
 
     participant.trackPublications?.forEach((publication) => {
         const source = resolveTrackSource(publication?.track || null, publication);
-        if (source === Track.Source.Camera && publication?.isSubscribed && publication?.track && !publication?.isMuted) {
+        if (
+            source === Track.Source.Camera &&
+            publication?.isSubscribed &&
+            publication?.track &&
+            !publication?.isMuted
+        ) {
             hasLiveCameraTrack = true;
         }
 
@@ -854,7 +885,11 @@ function handleRemoteTrackMuteStateChanged(publication, participant) {
         return;
     }
 
-    if (participant && activeRoom?.localParticipant && participant === activeRoom.localParticipant) {
+    if (
+        participant &&
+        activeRoom?.localParticipant &&
+        participant === activeRoom.localParticipant
+    ) {
         return;
     }
 
@@ -894,7 +929,8 @@ function buildPreviewStreamFromPublication(publication) {
     }
 
     const previewStream = new MediaStream([mediaStreamTrack]);
-    const audioPublication = activeRoom?.localParticipant?.getTrackPublication(Track.Source.ScreenShareAudio) || null;
+    const audioPublication =
+        activeRoom?.localParticipant?.getTrackPublication(Track.Source.ScreenShareAudio) || null;
     const audioTrack = audioPublication?.track?.mediaStreamTrack || null;
     if (audioTrack && audioTrack.readyState === 'live') {
         previewStream.addTrack(audioTrack);
@@ -913,7 +949,7 @@ function applyScreenSharePreviewStream(previewStream) {
     }
 
     videoManager.addStream(previewStream, LOCAL_SCREEN_SHARE_STREAM_ID, {
-        muted: true
+        muted: true,
     });
     emitScreenSharePreviewUpdated(previewStream);
     return previewStream;
@@ -948,7 +984,7 @@ function handleLocalTrackLifecycleEvent(action, publication) {
 
     logLiveKit(`local-track-${action}`, {
         source: publication?.source || '',
-        trackKey
+        trackKey,
     });
     syncLocalScreenSharePreview(activeRoom);
 }
@@ -989,14 +1025,14 @@ function cleanupLiveKitUi() {
         room: null,
         roomName: '',
         connectionState: 'disconnected',
-        participants: []
+        participants: [],
     });
     resetPublishedLocalTrackState();
     stopAudioActivityMonitor('local:microphone');
     stopAudioActivityMonitor('local:screenShareAudio');
     syncCallRuntime(false);
     publishLiveKitStatus('disconnected');
-    
+
     // Hide participants panel and clear state
     hideRoomParticipants();
     clearParticipants();
@@ -1007,9 +1043,11 @@ function emitScreenSharePreviewUpdated(stream = null) {
         return;
     }
 
-    window.dispatchEvent(new CustomEvent(LIVEKIT_SCREEN_SHARE_EVENT_NAME, {
-        detail: { stream }
-    }));
+    window.dispatchEvent(
+        new CustomEvent(LIVEKIT_SCREEN_SHARE_EVENT_NAME, {
+            detail: { stream },
+        })
+    );
 }
 
 function getScreenShareTrackKey(source) {
@@ -1026,8 +1064,10 @@ function getScreenShareTrackKey(source) {
 
 function syncScreenSharePublicationState(room = activeRoom) {
     const localParticipant = room?.localParticipant;
-    const screenSharePublication = localParticipant?.getTrackPublication(Track.Source.ScreenShare) || null;
-    const screenShareAudioPublication = localParticipant?.getTrackPublication(Track.Source.ScreenShareAudio) || null;
+    const screenSharePublication =
+        localParticipant?.getTrackPublication(Track.Source.ScreenShare) || null;
+    const screenShareAudioPublication =
+        localParticipant?.getTrackPublication(Track.Source.ScreenShareAudio) || null;
 
     setPublishedLocalTrackState('screenShare', screenSharePublication);
     setPublishedLocalTrackState('screenShareAudio', screenShareAudioPublication);
@@ -1227,20 +1267,22 @@ function buildLiveKitScreenShareOptions(settings = {}) {
             resolution: {
                 width,
                 height,
-                frameRate: fps
-            }
+                frameRate: fps,
+            },
         },
         publishOptions: {
             degradationPreference: livekitSettings.degradationPreference || 'maintain-framerate',
             screenShareEncoding: {
-                maxFramerate: Number(screenShareEncoding.maxFramerate) > 0
-                    ? Number(screenShareEncoding.maxFramerate)
-                    : fps,
-                maxBitrate: Number(screenShareEncoding.maxBitrate) > 0
-                    ? Number(screenShareEncoding.maxBitrate)
-                    : 20_000_000
-            }
-        }
+                maxFramerate:
+                    Number(screenShareEncoding.maxFramerate) > 0
+                        ? Number(screenShareEncoding.maxFramerate)
+                        : fps,
+                maxBitrate:
+                    Number(screenShareEncoding.maxBitrate) > 0
+                        ? Number(screenShareEncoding.maxBitrate)
+                        : 20_000_000,
+            },
+        },
     };
 }
 
@@ -1251,12 +1293,16 @@ export async function startLiveKitScreenShare(settings = {}) {
 
     const { captureOptions, publishOptions } = buildLiveKitScreenShareOptions(settings);
 
-    const publication = await activeRoom.localParticipant.setScreenShareEnabled(true, captureOptions, publishOptions);
+    const publication = await activeRoom.localParticipant.setScreenShareEnabled(
+        true,
+        captureOptions,
+        publishOptions
+    );
     logLiveKit('screen-share-requested', {
         roomName: activeRoom?.name || '',
         resolution: captureOptions?.resolution || null,
         systemAudio: captureOptions?.systemAudio || '',
-        publishOptions
+        publishOptions,
     });
 
     const directPreviewStream = buildPreviewStreamFromPublication(publication);
@@ -1287,95 +1333,137 @@ function handleLocalTrackUnpublished(publication) {
 }
 
 function bindRoomEvents(room) {
-    room.on(RoomEvent.Connected, createRoomEventHandler(room, () => {
-        updateRoomSnapshot(room, 'connected');
-        reconcileRoomTracks(room);
-        syncRoomOccupancy(room, 'connected');
-        
-        // Initialize room participants panel
-        initRoomParticipants();
-        setLocalParticipant(getCurrentUsername());
-        
-        // Add local participant
-        if (room.localParticipant) {
-            addParticipant(room.localParticipant.identity || getCurrentUsername(), {
-                isCameraOff: true,
-                isMuted: false
-            });
-        }
-        
-        // Add existing remote participants
-        if (room.remoteParticipants) {
-            room.remoteParticipants.forEach((participant) => {
-                addParticipant(participant.identity, { isCameraOff: true });
-            });
-        }
-        
-        showRoomParticipants();
-    }));
-    room.on(RoomEvent.ConnectionStateChanged, createRoomEventHandler(room, (state) => {
-        updateRoomSnapshot(room, String(state || 'disconnected'));
-    }));
-    room.on(RoomEvent.Reconnecting, createRoomEventHandler(room, () => {
-        updateRoomSnapshot(room, 'reconnecting');
-    }));
-    room.on(RoomEvent.Reconnected, createRoomEventHandler(room, () => {
-        updateRoomSnapshot(room, 'reconnected');
-        syncRoomOccupancy(room, 'reconnected');
-    }));
-    room.on(RoomEvent.ParticipantConnected, createRoomEventHandler(room, (participant) => {
-        updateRoomSnapshot(room, 'connected');
-        reconcileParticipantTracks(participant);
-        syncRoomOccupancy(room, 'participant-connected');
-        
-        // Add participant to panel
-        addParticipant(participant.identity, { isCameraOff: true });
-        
-        // Update group call participants if this is a group call
-        updateGroupCallParticipants(room.name, participant.identity, true);
-    }));
-    room.on(RoomEvent.ParticipantDisconnected, createRoomEventHandler(room, (participant) => {
-        cleanupParticipantVideoEntries(participant);
-        updateRoomSnapshot(room, 'connected');
-        syncRoomOccupancy(room, 'participant-disconnected');
-        
-        // Remove participant from panel
-        removeParticipant(participant.identity);
-        
-        // Update group call participants if this is a group call
-        updateGroupCallParticipants(room.name, participant.identity, false);
-    }));
-    room.on(RoomEvent.TrackSubscribed, createRoomEventHandler(room, (track, publication, participant) => {
-        handleTrackSubscribed(track, publication, participant);
-    }));
-    room.on(RoomEvent.TrackUnsubscribed, createRoomEventHandler(room, (track, publication, participant) => {
-        handleTrackUnsubscribed(track, publication, participant);
-    }));
+    room.on(
+        RoomEvent.Connected,
+        createRoomEventHandler(room, () => {
+            updateRoomSnapshot(room, 'connected');
+            reconcileRoomTracks(room);
+            syncRoomOccupancy(room, 'connected');
+
+            // Initialize room participants panel
+            initRoomParticipants();
+            setLocalParticipant(getCurrentUsername());
+
+            // Add local participant
+            if (room.localParticipant) {
+                addParticipant(room.localParticipant.identity || getCurrentUsername(), {
+                    isCameraOff: true,
+                    isMuted: false,
+                });
+            }
+
+            // Add existing remote participants
+            if (room.remoteParticipants) {
+                room.remoteParticipants.forEach((participant) => {
+                    addParticipant(participant.identity, { isCameraOff: true });
+                });
+            }
+
+            showRoomParticipants();
+        })
+    );
+    room.on(
+        RoomEvent.ConnectionStateChanged,
+        createRoomEventHandler(room, (state) => {
+            updateRoomSnapshot(room, String(state || 'disconnected'));
+        })
+    );
+    room.on(
+        RoomEvent.Reconnecting,
+        createRoomEventHandler(room, () => {
+            updateRoomSnapshot(room, 'reconnecting');
+        })
+    );
+    room.on(
+        RoomEvent.Reconnected,
+        createRoomEventHandler(room, () => {
+            updateRoomSnapshot(room, 'reconnected');
+            syncRoomOccupancy(room, 'reconnected');
+        })
+    );
+    room.on(
+        RoomEvent.ParticipantConnected,
+        createRoomEventHandler(room, (participant) => {
+            updateRoomSnapshot(room, 'connected');
+            reconcileParticipantTracks(participant);
+            syncRoomOccupancy(room, 'participant-connected');
+
+            // Add participant to panel
+            addParticipant(participant.identity, { isCameraOff: true });
+
+            // Update group call participants if this is a group call
+            updateGroupCallParticipants(room.name, participant.identity, true);
+        })
+    );
+    room.on(
+        RoomEvent.ParticipantDisconnected,
+        createRoomEventHandler(room, (participant) => {
+            cleanupParticipantVideoEntries(participant);
+            updateRoomSnapshot(room, 'connected');
+            syncRoomOccupancy(room, 'participant-disconnected');
+
+            // Remove participant from panel
+            removeParticipant(participant.identity);
+
+            // Update group call participants if this is a group call
+            updateGroupCallParticipants(room.name, participant.identity, false);
+        })
+    );
+    room.on(
+        RoomEvent.TrackSubscribed,
+        createRoomEventHandler(room, (track, publication, participant) => {
+            handleTrackSubscribed(track, publication, participant);
+        })
+    );
+    room.on(
+        RoomEvent.TrackUnsubscribed,
+        createRoomEventHandler(room, (track, publication, participant) => {
+            handleTrackUnsubscribed(track, publication, participant);
+        })
+    );
     if (RoomEvent.TrackMuted) {
-        room.on(RoomEvent.TrackMuted, createRoomEventHandler(room, (publication, participant) => {
-            handleRemoteTrackMuteStateChanged(publication, participant);
-        }));
+        room.on(
+            RoomEvent.TrackMuted,
+            createRoomEventHandler(room, (publication, participant) => {
+                handleRemoteTrackMuteStateChanged(publication, participant);
+            })
+        );
     }
     if (RoomEvent.TrackUnmuted) {
-        room.on(RoomEvent.TrackUnmuted, createRoomEventHandler(room, (publication, participant) => {
-            handleRemoteTrackMuteStateChanged(publication, participant);
-        }));
+        room.on(
+            RoomEvent.TrackUnmuted,
+            createRoomEventHandler(room, (publication, participant) => {
+                handleRemoteTrackMuteStateChanged(publication, participant);
+            })
+        );
     }
-    room.on(RoomEvent.LocalTrackPublished, createRoomEventHandler(room, (publication) => {
-        handleLocalTrackPublished(publication);
-    }));
-    room.on(RoomEvent.LocalTrackSubscribed, createRoomEventHandler(room, (publication) => {
-        handleLocalTrackSubscribed(publication);
-    }));
-    room.on(RoomEvent.LocalTrackUnpublished, createRoomEventHandler(room, (publication) => {
-        handleLocalTrackUnpublished(publication);
-    }));
-    room.on(RoomEvent.Disconnected, createRoomEventHandler(room, () => {
-        if (activeRoom === room) {
-            activeRoom = null;
-            cleanupLiveKitUi();
-        }
-    }));
+    room.on(
+        RoomEvent.LocalTrackPublished,
+        createRoomEventHandler(room, (publication) => {
+            handleLocalTrackPublished(publication);
+        })
+    );
+    room.on(
+        RoomEvent.LocalTrackSubscribed,
+        createRoomEventHandler(room, (publication) => {
+            handleLocalTrackSubscribed(publication);
+        })
+    );
+    room.on(
+        RoomEvent.LocalTrackUnpublished,
+        createRoomEventHandler(room, (publication) => {
+            handleLocalTrackUnpublished(publication);
+        })
+    );
+    room.on(
+        RoomEvent.Disconnected,
+        createRoomEventHandler(room, () => {
+            if (activeRoom === room) {
+                activeRoom = null;
+                cleanupLiveKitUi();
+            }
+        })
+    );
 }
 
 export function hasActiveLiveKitCall() {
@@ -1389,7 +1477,7 @@ export function getActiveLiveKitRoom() {
 export function getLiveKitConnectionConfig() {
     return {
         url: getLiveKitUrl(),
-        tokenUrl: getLiveKitTokenUrl()
+        tokenUrl: getLiveKitTokenUrl(),
     };
 }
 
@@ -1405,12 +1493,12 @@ export async function GetLiveKitToken(options = {}) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${getApiKey()}`
+                Authorization: `Bearer ${getApiKey()}`,
             },
             body: JSON.stringify({
                 username,
-                room: requestedRoomName || undefined
-            })
+                room: requestedRoomName || undefined,
+            }),
         });
 
         const data = await response.json().catch(() => ({}));
@@ -1422,19 +1510,19 @@ export async function GetLiveKitToken(options = {}) {
             requestedRoomName,
             resolvedRoomName: roomName,
             hasToken: Boolean(token),
-            username
+            username,
         });
     } catch (error) {
         console.error('Failed to fetch LiveKit token:', error);
         logLiveKit('token-fetch-failed', {
             requestedRoomName,
-            error: String(error)
+            error: String(error),
         });
     }
 
     return {
         token,
-        roomName
+        roomName,
     };
 }
 
@@ -1453,13 +1541,13 @@ export async function connectLiveKitRoom(options = {}) {
         room: null,
         roomName: requestedRoomName,
         connectionState: 'connecting',
-        participants: []
+        participants: [],
     });
     syncCallRuntime(false);
     publishLiveKitStatus('connecting');
 
     const tokenResult = await GetLiveKitToken({
-        roomName: requestedRoomName
+        roomName: requestedRoomName,
     });
     if (!tokenResult?.token) {
         cleanupLiveKitUi();
@@ -1476,7 +1564,7 @@ export async function connectLiveKitRoom(options = {}) {
     logLiveKit('room-connected', {
         requestedRoomName,
         connectedRoomName: room.name || '',
-        participantIdentity: room.localParticipant?.identity || ''
+        participantIdentity: room.localParticipant?.identity || '',
     });
     await syncLiveKitLocalMedia();
     setVideoPanelVisible(true);
@@ -1494,23 +1582,27 @@ export async function startOutgoingLiveKitCall(options = {}) {
     const callee = String(options.callee || getCurrentCallee() || '').trim();
     const callMetadata = {
         ...buildOutgoingCallMetadata(callee),
-        ...(options.callMetadata || {})
+        ...(options.callMetadata || {}),
     };
     const room = await connectLiveKitRoom({
-        roomName: callMetadata.roomName
+        roomName: callMetadata.roomName,
     });
     if (callee) {
-        sendAppSignal('call', {
-            ...callMetadata,
-            roomName: room.name || callMetadata.roomName
-        }, callee);
+        sendAppSignal(
+            'call',
+            {
+                ...callMetadata,
+                roomName: room.name || callMetadata.roomName,
+            },
+            callee
+        );
     }
     return room;
 }
 
 export async function acceptIncomingLiveKitCall(callInfo = {}) {
     return connectLiveKitRoom({
-        roomName: callInfo?.roomName || ''
+        roomName: callInfo?.roomName || '',
     });
 }
 
@@ -1535,7 +1627,7 @@ export function inviteUserToActiveLiveKitRoom(username) {
 
     logLiveKit('room-invite-sent', {
         roomName,
-        invitee
+        invitee,
     });
 
     return invitePayload;
@@ -1562,7 +1654,7 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
         roomName: room?.name || '',
         reason,
         notifyPeer,
-        callee
+        callee,
     });
 
     if (room) {
@@ -1598,12 +1690,12 @@ async function updateGroupCallParticipants(roomName, participantIdentity, joined
     if (!groupCallMatch) {
         return; // Not a group call
     }
-    
+
     const groupChatId = parseInt(groupCallMatch[1], 10);
     if (!groupChatId) {
         return;
     }
-    
+
     try {
         const groupChat = await import('../group-chat/group-chat.js');
         if (joined) {

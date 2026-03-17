@@ -6,7 +6,7 @@ import {
     serverBadge,
     serverBadgeText,
     wsStatusText,
-    wsStatusIndicator
+    wsStatusIndicator,
 } from './dom-elements.js';
 import { getApiBaseUrl } from '../config/server-config.js';
 import { sendSignalPayload } from '../features/presence/signal-transport.js';
@@ -22,7 +22,7 @@ export function logger(logMessage) {
         console.log(logMessage);
     }
     if (window.AppRuntime?.state?.ws?.socket != null) {
-        sendSignalPayload("log", logMessage);
+        sendSignalPayload('log', logMessage);
     }
 }
 
@@ -40,7 +40,7 @@ function getMicStateSnapshot() {
         hasTrack: Boolean(track),
         readyState: track ? track.readyState : null,
         enabled: Boolean(track && track.enabled),
-        streamTracks: stream ? stream.getTracks().length : 0
+        streamTracks: stream ? stream.getTracks().length : 0,
     };
 }
 
@@ -56,7 +56,7 @@ export function logMicrophoneState(functionName, details = {}) {
         scope: 'microphone',
         functionName,
         micState: getMicStateSnapshot(),
-        details
+        details,
     });
 }
 
@@ -79,12 +79,12 @@ export function updateLiveKitStatus(state) {
         reconnecting: t('status.reconnecting'),
         reconnected: t('status.connected'),
         disconnected: t('status.disconnected'),
-        failed: t('status.failed')
+        failed: t('status.failed'),
     };
 
     peerStatusIndicator.classList.toggle('connected', isConnected);
     peerStatusText.textContent = t('status.livekit', {
-        status: statusLabels[normalizedState] || `${t('common.state')}: ${normalizedState}`
+        status: statusLabels[normalizedState] || `${t('common.state')}: ${normalizedState}`,
     });
 }
 
@@ -106,12 +106,12 @@ export function updateWebSocketStatus(state) {
         connected: t('status.connected'),
         disconnected: t('status.disconnected'),
         failed: t('status.failed'),
-        'reconnect-timeout': t('status.reconnectTimeout')
+        'reconnect-timeout': t('status.reconnectTimeout'),
     };
 
     wsStatusIndicator.classList.toggle('connected', isConnected);
     wsStatusText.textContent = t('status.websocket', {
-        status: statusLabels[normalizedState] || `${t('common.state')}: ${normalizedState}`
+        status: statusLabels[normalizedState] || `${t('common.state')}: ${normalizedState}`,
     });
 }
 

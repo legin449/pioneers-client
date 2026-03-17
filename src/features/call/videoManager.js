@@ -195,7 +195,7 @@ export class VideoStreamManager {
                 tile,
                 videoElement,
                 clientX: event.clientX,
-                clientY: event.clientY
+                clientY: event.clientY,
             });
             return;
         }
@@ -268,20 +268,28 @@ export class VideoStreamManager {
         muteButton.addEventListener('click', (event) => {
             event.stopPropagation();
             const playbackState = this.getStreamPlaybackState(streamId, videoElement);
-            this.applyStreamPlaybackState(streamId, {
-                ...playbackState,
-                muted: !playbackState.muted
-            }, videoElement);
+            this.applyStreamPlaybackState(
+                streamId,
+                {
+                    ...playbackState,
+                    muted: !playbackState.muted,
+                },
+                videoElement
+            );
             syncUi();
         });
 
         slider.addEventListener('input', (event) => {
             event.stopPropagation();
             const value = Number(slider.value) / 100;
-            this.applyStreamPlaybackState(streamId, {
-                volume: value,
-                muted: value === 0 ? true : false
-            }, videoElement);
+            this.applyStreamPlaybackState(
+                streamId,
+                {
+                    volume: value,
+                    muted: value === 0 ? true : false,
+                },
+                videoElement
+            );
             syncUi();
         });
 
@@ -382,10 +390,12 @@ export class VideoStreamManager {
             return state;
         }
 
-        return this.streamPlaybackStates.get(streamId) || {
-            muted: false,
-            volume: 1
-        };
+        return (
+            this.streamPlaybackStates.get(streamId) || {
+                muted: false,
+                volume: 1,
+            }
+        );
     }
 
     /**
@@ -402,7 +412,7 @@ export class VideoStreamManager {
             muted: typeof nextState.muted === 'boolean' ? nextState.muted : currentState.muted,
             volume: Number.isFinite(nextState.volume)
                 ? Math.max(0, Math.min(1, Number(nextState.volume)))
-                : currentState.volume
+                : currentState.volume,
         };
 
         this.streamPlaybackStates.set(streamId, normalizedState);
@@ -419,7 +429,9 @@ export class VideoStreamManager {
      * @returns {HTMLMediaElement[]}
      */
     getPlaybackElements(streamId, fallbackElement = null) {
-        const externalAudioElements = Array.from(this.streamAudioElements.get(streamId) || []).filter((element) => {
+        const externalAudioElements = Array.from(
+            this.streamAudioElements.get(streamId) || []
+        ).filter((element) => {
             return Boolean(element && element.isConnected);
         });
 
@@ -445,7 +457,7 @@ export class VideoStreamManager {
     readPlaybackStateFromElement(mediaElement) {
         return {
             muted: Boolean(mediaElement?.muted),
-            volume: Number.isFinite(mediaElement?.volume) ? Number(mediaElement.volume) : 1
+            volume: Number.isFinite(mediaElement?.volume) ? Number(mediaElement.volume) : 1,
         };
     }
 
@@ -644,7 +656,7 @@ export class VideoStreamManager {
         tile.style.setProperty('--speaking-level', normalizedIntensity.toFixed(3));
         this.speakingStates.set(streamId, {
             speaking: Boolean(speaking),
-            intensity: normalizedIntensity
+            intensity: normalizedIntensity,
         });
         return true;
     }
@@ -784,9 +796,10 @@ export class VideoStreamManager {
             existingButton.remove();
         }
 
-        const button = existingButton && existingButton.parentElement === host
-            ? existingButton
-            : document.createElement('button');
+        const button =
+            existingButton && existingButton.parentElement === host
+                ? existingButton
+                : document.createElement('button');
         if (!button.parentElement) {
             button.type = 'button';
             button.className = 'fullscreen-exit-btn';
@@ -813,7 +826,9 @@ export class VideoStreamManager {
     handleDocumentPointerMove(event) {
         if (!this.thumbnailsDockDrag || !document.fullscreenElement) return;
 
-        const dock = this.container.querySelector('.thumbnails-container.fullscreen-thumbnails-dock');
+        const dock = this.container.querySelector(
+            '.thumbnails-container.fullscreen-thumbnails-dock'
+        );
         if (!dock) return;
 
         this.thumbnailsDockDrag.endX = event.clientX;
@@ -830,8 +845,14 @@ export class VideoStreamManager {
         const margin = 12;
         const maxX = window.innerWidth - this.thumbnailsDockDrag.width - margin;
         const maxY = window.innerHeight - this.thumbnailsDockDrag.height - margin;
-        const nextX = Math.min(maxX, Math.max(margin, event.clientX - this.thumbnailsDockDrag.offsetX));
-        const nextY = Math.min(maxY, Math.max(margin, event.clientY - this.thumbnailsDockDrag.offsetY));
+        const nextX = Math.min(
+            maxX,
+            Math.max(margin, event.clientX - this.thumbnailsDockDrag.offsetX)
+        );
+        const nextY = Math.min(
+            maxY,
+            Math.max(margin, event.clientY - this.thumbnailsDockDrag.offsetY)
+        );
 
         this.fullscreenThumbnailsPosition = { x: nextX, y: nextY };
         this.applyFullscreenThumbnailsPosition(dock);
@@ -843,14 +864,20 @@ export class VideoStreamManager {
      * @returns {void}
      */
     handleDocumentPointerUp() {
-        const dock = this.container.querySelector('.thumbnails-container.fullscreen-thumbnails-dock');
+        const dock = this.container.querySelector(
+            '.thumbnails-container.fullscreen-thumbnails-dock'
+        );
         if (dock) {
             dock.classList.remove('is-dragging');
         }
 
         if (this.thumbnailsDockDrag && !this.thumbnailsDockDrag.moved) {
-            const distanceX = Math.abs(this.thumbnailsDockDrag.endX - this.thumbnailsDockDrag.startX);
-            const distanceY = Math.abs(this.thumbnailsDockDrag.endY - this.thumbnailsDockDrag.startY);
+            const distanceX = Math.abs(
+                this.thumbnailsDockDrag.endX - this.thumbnailsDockDrag.startX
+            );
+            const distanceY = Math.abs(
+                this.thumbnailsDockDrag.endY - this.thumbnailsDockDrag.startY
+            );
             if (distanceX + distanceY >= 2) {
                 this.thumbnailsDockDrag.moved = true;
             }
@@ -937,7 +964,7 @@ export class VideoStreamManager {
             layoutMode: this.layoutMode,
             mainStreamId: this.mainVideoId || null,
             focusedStreamId: this.getFocusedStreamId(),
-            streamIds: Array.from(this.tileElements.keys())
+            streamIds: Array.from(this.tileElements.keys()),
         };
     }
 
@@ -958,9 +985,11 @@ export class VideoStreamManager {
         }
 
         this.lastLayoutSnapshotKey = nextKey;
-        window.dispatchEvent(new CustomEvent(VIDEO_MANAGER_LAYOUT_EVENT_NAME, {
-            detail: snapshot
-        }));
+        window.dispatchEvent(
+            new CustomEvent(VIDEO_MANAGER_LAYOUT_EVENT_NAME, {
+                detail: snapshot,
+            })
+        );
     }
 
     /**
@@ -1039,7 +1068,7 @@ export class VideoStreamManager {
                 startY: event.clientY,
                 endX: event.clientX,
                 endY: event.clientY,
-                moved: false
+                moved: false,
             };
             event.preventDefault();
             event.stopPropagation();
@@ -1076,7 +1105,9 @@ export class VideoStreamManager {
      * @returns {void}
      */
     keepThumbnailsDockInViewport() {
-        const dock = this.container.querySelector('.thumbnails-container.fullscreen-thumbnails-dock');
+        const dock = this.container.querySelector(
+            '.thumbnails-container.fullscreen-thumbnails-dock'
+        );
         if (!dock || !this.fullscreenThumbnailsPosition) return;
 
         const margin = 12;
@@ -1085,7 +1116,7 @@ export class VideoStreamManager {
         const maxY = window.innerHeight - rect.height - margin;
         this.fullscreenThumbnailsPosition = {
             x: Math.min(maxX, Math.max(margin, this.fullscreenThumbnailsPosition.x)),
-            y: Math.min(maxY, Math.max(margin, this.fullscreenThumbnailsPosition.y))
+            y: Math.min(maxY, Math.max(margin, this.fullscreenThumbnailsPosition.y)),
         };
         this.applyFullscreenThumbnailsPosition(dock);
     }
@@ -1096,7 +1127,9 @@ export class VideoStreamManager {
      * @returns {void}
      */
     snapFullscreenThumbnailsDockToEdge() {
-        const dock = this.container.querySelector('.thumbnails-container.fullscreen-thumbnails-dock');
+        const dock = this.container.querySelector(
+            '.thumbnails-container.fullscreen-thumbnails-dock'
+        );
         if (!dock || !this.fullscreenThumbnailsPosition) return;
 
         const margin = 12;
@@ -1106,7 +1139,7 @@ export class VideoStreamManager {
             left: this.fullscreenThumbnailsPosition.x,
             right: window.innerWidth - (this.fullscreenThumbnailsPosition.x + rect.width),
             top: this.fullscreenThumbnailsPosition.y,
-            bottom: window.innerHeight - (this.fullscreenThumbnailsPosition.y + rect.height)
+            bottom: window.innerHeight - (this.fullscreenThumbnailsPosition.y + rect.height),
         };
 
         if (distances.left <= threshold) {

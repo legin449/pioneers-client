@@ -10,7 +10,7 @@ import {
     cancelCreateGroupBtn,
     friendsPanel,
     groupsPanel,
-    panelTabs
+    panelTabs,
 } from '../../ui/dom-elements.js';
 
 // Group chat state
@@ -114,7 +114,7 @@ export function handleGroupCreated(data) {
         ownerId: data.ownerId,
         createdAt: new Date(data.createdAt),
         updatedAt: new Date(data.updatedAt),
-        members: data.members || []
+        members: data.members || [],
     };
     groupChats.set(groupChat.id, groupChat);
     renderGroupChatsList();
@@ -126,7 +126,7 @@ export function handleGroupCreated(data) {
  */
 export function handleGroupChats(groups) {
     groupChats.clear();
-    groups.forEach(g => {
+    groups.forEach((g) => {
         groupChats.set(g.id, {
             id: g.id,
             name: g.name,
@@ -135,7 +135,7 @@ export function handleGroupChats(groups) {
             ownerId: g.ownerId,
             createdAt: new Date(g.createdAt),
             updatedAt: new Date(g.updatedAt),
-            members: g.members || []
+            members: g.members || [],
         });
     });
     renderGroupChatsList();
@@ -147,11 +147,11 @@ export function handleGroupChats(groups) {
  */
 export function handleGroupChatMessage(message) {
     const groupChatId = message.data.groupChatId || parseInt(message.receiver, 10);
-    
+
     if (!groupMessages.has(groupChatId)) {
         groupMessages.set(groupChatId, []);
     }
-    
+
     const messages = groupMessages.get(groupChatId);
     const msg = {
         id: message.data.id,
@@ -159,19 +159,19 @@ export function handleGroupChatMessage(message) {
         groupChatId: groupChatId,
         text: message.data.text,
         createdAt: new Date(message.data.createdAt),
-        file: message.data.file || null
+        file: message.data.file || null,
     };
-    
+
     // Check if message already exists
-    const exists = messages.some(m => m.id === msg.id);
+    const exists = messages.some((m) => m.id === msg.id);
     if (!exists) {
         messages.push(msg);
         messages.sort((a, b) => a.createdAt - b.createdAt);
-        
+
         if (activeGroupChat === groupChatId) {
             renderGroupChatMessages(messages);
         }
-        
+
         // Update group chat in list (last message preview)
         updateGroupChatPreview(groupChatId, msg);
     }
@@ -184,24 +184,24 @@ export function handleGroupChatMessage(message) {
 export function handleGroupChatHistory(data) {
     const { groupChatId, messages, hasMore, offset } = data;
     isLoadingGroupHistory = false;
-    
-    const formattedMessages = messages.map(msg => ({
+
+    const formattedMessages = messages.map((msg) => ({
         id: msg.id,
         sender: msg.sender,
         groupChatId: groupChatId,
         text: msg.text,
         createdAt: new Date(msg.createdAt),
-        file: msg.file || null
+        file: msg.file || null,
     }));
-    
+
     if (offset === 0) {
         groupMessages.set(groupChatId, formattedMessages);
     } else {
         const existing = groupMessages.get(groupChatId) || [];
-        const newMessages = formattedMessages.filter(m => !existing.some(e => e.id === m.id));
+        const newMessages = formattedMessages.filter((m) => !existing.some((e) => e.id === m.id));
         groupMessages.set(groupChatId, [...newMessages, ...existing]);
     }
-    
+
     if (activeGroupChat === groupChatId) {
         renderGroupChatMessages(groupMessages.get(groupChatId), offset === 0);
     }
@@ -214,17 +214,17 @@ export function handleGroupChatHistory(data) {
 export function handleGroupMemberAdded(data) {
     const groupChatId = data.groupChatId;
     const username = data.username;
-    
+
     if (groupChats.has(groupChatId)) {
         const group = groupChats.get(groupChatId);
         if (!group.members) {
             group.members = [];
         }
-        if (!group.members.some(m => m.username === username)) {
+        if (!group.members.some((m) => m.username === username)) {
             group.members.push({ username, role: 'member', joinedAt: new Date() });
         }
         renderGroupChatsList();
-        
+
         if (activeGroupChat === groupChatId) {
             renderGroupMembersList(group.members);
         }
@@ -238,19 +238,19 @@ export function handleGroupMemberAdded(data) {
 export function handleGroupMemberRemoved(data) {
     const groupChatId = data.groupChatId;
     const username = data.username;
-    
+
     if (groupChats.has(groupChatId)) {
         const group = groupChats.get(groupChatId);
         if (group.members) {
-            group.members = group.members.filter(m => m.username !== username);
+            group.members = group.members.filter((m) => m.username !== username);
         }
         renderGroupChatsList();
-        
+
         if (activeGroupChat === groupChatId) {
             renderGroupMembersList(group.members);
         }
     }
-    
+
     // If current user was removed, close the chat
     const me = getCaller();
     if (username === me) {
@@ -269,25 +269,25 @@ export function handleGroupMemberRemoved(data) {
  */
 export function openGroupChat(groupChatId) {
     activeGroupChat = groupChatId;
-    
+
     const group = groupChats.get(groupChatId);
     const chatTitle = document.getElementById('chat-title');
     const chatStatus = document.getElementById('chat-status');
-    
+
     if (chatTitle && group) {
         chatTitle.textContent = group.name;
     }
-    
+
     if (chatStatus && group) {
         const memberCount = group.members ? group.members.length : 0;
         chatStatus.textContent = `${memberCount} участников`;
     }
-    
+
     // Enable chat input
     const chatInput = document.getElementById('chat-input');
     const chatSend = document.getElementById('chat-send');
     const chatAttach = document.getElementById('chat-attach');
-    
+
     if (chatInput) {
         chatInput.disabled = false;
         chatInput.placeholder = 'Сообщение в группу...';
@@ -304,17 +304,17 @@ export function openGroupChat(groupChatId) {
         chatSend.onclick = () => sendCurrentGroupMessage();
     }
     if (chatAttach) chatAttach.disabled = false;
-    
+
     // Load history if not loaded
     if (!groupMessages.has(groupChatId)) {
         requestGroupChatHistory(groupChatId);
     } else {
         renderGroupChatMessages(groupMessages.get(groupChatId));
     }
-    
+
     // Show group members panel
     showGroupMembersPanel(groupChatId);
-    
+
     // Update groups list to show active
     renderGroupChatsList();
 }
@@ -327,13 +327,13 @@ function sendCurrentGroupMessage() {
         console.warn('No active group chat');
         return;
     }
-    
+
     const chatInput = document.getElementById('chat-input');
     if (!chatInput) return;
-    
+
     const text = chatInput.value.trim();
     if (!text) return;
-    
+
     console.log('Sending group message:', { groupChatId: activeGroupChat, text });
     sendGroupChatMessage(activeGroupChat, text);
     chatInput.value = '';
@@ -345,13 +345,13 @@ function sendCurrentGroupMessage() {
  */
 export function closeGroupChat() {
     activeGroupChat = null;
-    
+
     const chatTitle = document.getElementById('chat-title');
     const chatStatus = document.getElementById('chat-status');
     const chatInput = document.getElementById('chat-input');
     const chatSend = document.getElementById('chat-send');
     const chatAttach = document.getElementById('chat-attach');
-    
+
     if (chatTitle) chatTitle.textContent = 'Выберите чат';
     if (chatStatus) chatStatus.textContent = '';
     if (chatInput) {
@@ -360,16 +360,16 @@ export function closeGroupChat() {
     }
     if (chatSend) chatSend.disabled = true;
     if (chatAttach) chatAttach.disabled = true;
-    
+
     // Hide group members panel
     hideGroupMembersPanel();
-    
+
     // Clear messages display
     const chatMessages = document.getElementById('chat-messages');
     if (chatMessages) {
         chatMessages.innerHTML = '<div class="chat-empty">Выберите групповой чат</div>';
     }
-    
+
     renderGroupChatsList();
 }
 
@@ -387,36 +387,40 @@ export function getActiveGroupChat() {
 function renderGroupChatsList() {
     const groupList = document.getElementById('group-list');
     if (!groupList) return;
-    
+
     groupList.innerHTML = '';
-    
+
     if (groupChats.size === 0) {
         groupList.innerHTML = '<li class="group-empty">Нет групповых чатов</li>';
         return;
     }
-    
+
     groupChats.forEach((group, id) => {
         const li = document.createElement('li');
         li.className = `group-item ${activeGroupChat === id ? 'active' : ''}`;
         li.dataset.groupId = id;
-        
+
         const lastMessage = group.lastMessage || '';
-        const preview = lastMessage.length > 30 ? lastMessage.substring(0, 30) + '...' : lastMessage;
-        
+        const preview =
+            lastMessage.length > 30 ? lastMessage.substring(0, 30) + '...' : lastMessage;
+
         // Check if there's an active call
         const hasActiveCall = activeGroupCalls.has(id);
         const callParticipants = groupCallParticipants.get(id);
         const callParticipantsCount = callParticipants ? callParticipants.size : 0;
-        
+
         let callIndicator = '';
         if (hasActiveCall && callParticipantsCount > 0) {
             callIndicator = `<span class="group-call-indicator" title="${callParticipantsCount} в звонке">📞 ${callParticipantsCount}</span>`;
         }
-        
+
         // Members count
         const membersCount = group.members ? group.members.length : 0;
-        const membersInfo = membersCount > 0 ? `<span class="group-members-count" title="${membersCount} участников">👥 ${membersCount}</span>` : '';
-        
+        const membersInfo =
+            membersCount > 0
+                ? `<span class="group-members-count" title="${membersCount} участников">👥 ${membersCount}</span>`
+                : '';
+
         li.innerHTML = `
             <div class="group-avatar">${group.name.charAt(0).toUpperCase()}</div>
             <div class="group-info">
@@ -424,17 +428,17 @@ function renderGroupChatsList() {
                 <div class="group-preview">${escapeHtml(preview)}</div>
             </div>
         `;
-        
+
         li.addEventListener('click', () => openGroupChat(id));
         groupList.appendChild(li);
-        
+
         // Show members section if this group is active
         if (activeGroupChat === id && group.members) {
             const membersSection = document.createElement('div');
             membersSection.className = 'group-members-section';
             membersSection.innerHTML = renderGroupMembersSection(group, id);
             li.after(membersSection);
-            
+
             // Attach event listeners for call buttons
             attachMembersSectionListeners(id);
         }
@@ -450,17 +454,17 @@ function renderGroupChatsList() {
 function renderGroupMembersSection(group, groupChatId) {
     const me = getCaller() || 'me';
     const isOwner = group && group.ownerId === me;
-    
+
     // Get participants in active call
     const callParticipants = groupChatId ? groupCallParticipants.get(groupChatId) : null;
     const callParticipantsNames = callParticipants ? Array.from(callParticipants) : [];
-    
+
     // Check if current user is in the call
     const isInCall = callParticipants && callParticipants.has(me);
-    
+
     // Check if there's an active call (has participants)
     const hasActiveCall = callParticipantsNames.length > 0;
-    
+
     // Build call actions HTML
     let callActionsHtml = '';
     if (isInCall) {
@@ -497,14 +501,17 @@ function renderGroupMembersSection(group, groupChatId) {
             </button>
         `;
     }
-    
+
     // Build members list HTML
-    const membersHtml = group.members.map(m => {
-        const inCall = callParticipants && callParticipants.has(m.username);
-        const roleIcon = m.role === 'owner' ? '👑' : m.role === 'admin' ? '⚡' : '';
-        const inCallBadge = inCall ? '<span class="in-call-badge" title="В звонке">📞</span>' : '';
-        
-        return `
+    const membersHtml = group.members
+        .map((m) => {
+            const inCall = callParticipants && callParticipants.has(m.username);
+            const roleIcon = m.role === 'owner' ? '👑' : m.role === 'admin' ? '⚡' : '';
+            const inCallBadge = inCall
+                ? '<span class="in-call-badge" title="В звонке">📞</span>'
+                : '';
+
+            return `
             <div class="member-row ${m.role}">
                 <span class="member-avatar-small">👤</span>
                 <span class="member-name-small">${escapeHtml(m.username)}</span>
@@ -512,17 +519,26 @@ function renderGroupMembersSection(group, groupChatId) {
                 ${inCallBadge}
             </div>
         `;
-    }).join('');
-    
+        })
+        .join('');
+
     return `
         <div class="group-call-actions-small">
             ${callActionsHtml}
         </div>
-        ${callParticipantsNames.length > 0 ? `
+        ${
+            callParticipantsNames.length > 0
+                ? `
         <div class="group-call-participants-small">
             <div class="call-participants-header-small">📞 В звонке: ${callParticipantsNames.join(', ')}</div>
         </div>
-        ` : ''}
+        `
+                : ''
+        }
+        <div class="group-members-header-small">
+            <span class="members-title">Участники (${group.members.length})</span>
+            ${isOwner ? '<button id="add-member-btn-small" class="add-member-btn-small" title="Добавить участника">+</button>' : ''}
+        </div>
         <div class="group-members-list-small">
             ${membersHtml}
         </div>
@@ -541,7 +557,7 @@ function attachMembersSectionListeners(groupChatId) {
             startGroupCall();
         });
     }
-    
+
     const joinCallBtn = document.getElementById('join-group-call-btn');
     if (joinCallBtn) {
         joinCallBtn.addEventListener('click', (e) => {
@@ -549,7 +565,7 @@ function attachMembersSectionListeners(groupChatId) {
             joinExistingGroupCall();
         });
     }
-    
+
     const leaveCallBtn = document.getElementById('leave-group-call-btn');
     if (leaveCallBtn) {
         leaveCallBtn.addEventListener('click', (e) => {
@@ -557,12 +573,20 @@ function attachMembersSectionListeners(groupChatId) {
             leaveGroupCall(groupChatId);
         });
     }
-    
+
     const endCallBtn = document.getElementById('end-group-call-btn');
     if (endCallBtn) {
         endCallBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             endGroupCallForAll(groupChatId);
+        });
+    }
+
+    const addMemberBtnSmall = document.getElementById('add-member-btn-small');
+    if (addMemberBtnSmall) {
+        addMemberBtnSmall.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showAddMemberModal();
         });
     }
 }
@@ -575,41 +599,41 @@ function attachMembersSectionListeners(groupChatId) {
 function renderGroupChatMessages(messages, scrollToBottom = true) {
     const chatMessages = document.getElementById('chat-messages');
     if (!chatMessages) return;
-    
+
     const me = getCaller() || 'me';
-    
+
     chatMessages.innerHTML = '';
-    
+
     if (!messages || messages.length === 0) {
         chatMessages.innerHTML = '<div class="chat-empty">Нет сообщений</div>';
         return;
     }
-    
-    messages.forEach(msg => {
+
+    messages.forEach((msg) => {
         const isOutgoing = msg.sender === me;
         const item = document.createElement('div');
         item.className = `chat-message ${isOutgoing ? 'outgoing' : 'incoming'}`;
         item.dataset.messageId = msg.id;
-        
+
         const meta = document.createElement('div');
         meta.className = 'chat-message-meta';
         meta.textContent = `${msg.sender} • ${formatTime(msg.createdAt)}`;
-        
+
         const content = document.createElement('div');
         content.className = 'chat-message-content';
-        
+
         if (msg.text) {
             const textDiv = document.createElement('div');
             textDiv.className = 'chat-message-text';
             textDiv.innerHTML = parseMarkdown(msg.text);
             content.appendChild(textDiv);
         }
-        
+
         item.appendChild(meta);
         item.appendChild(content);
         chatMessages.appendChild(item);
     });
-    
+
     if (scrollToBottom) {
         chatMessages.scrollTop = chatMessages.scrollHeight;
     }
@@ -641,89 +665,107 @@ function hideGroupMembersPanel() {
 function renderGroupMembersList(members) {
     const panel = document.getElementById('group-members-panel');
     if (!panel) return;
-    
+
     const me = getCaller() || 'me';
     const group = groupChats.get(activeGroupChat);
     const isOwner = group && group.ownerId === me;
-    
+
     // Get participants in active call
     const callParticipants = activeGroupChat ? groupCallParticipants.get(activeGroupChat) : null;
     const callParticipantsNames = callParticipants ? Array.from(callParticipants) : [];
-    
+
     // Check if current user is in the call
     const isInCall = callParticipants && callParticipants.has(me);
-    
+
     // Check if there's an active call in this group (has participants)
     const hasActiveCall = callParticipants && callParticipants.size > 0;
-    
+
     panel.innerHTML = `
         <div class="group-members-header">
             <h4>Участники (${members.length})</h4>
             ${group && group.ownerId === me ? '<button id="add-member-btn" class="add-member-btn">+</button>' : ''}
         </div>
         <div class="group-call-actions">
-            ${isInCall ? `
-            ${isOwner ? `
+            ${
+                isInCall
+                    ? `
+            ${
+                isOwner
+                    ? `
             <button id="end-group-call-btn" class="end-group-call-btn" title="Завершить звонок для всех">
                 📵 Завершить для всех
             </button>
-            ` : `
+            `
+                    : `
             <button id="leave-group-call-btn" class="leave-group-call-btn" title="Покинуть звонок">
                 📞 Покинуть звонок
             </button>
-            `}
-            ` : hasActiveCall ? `
+            `
+            }
+            `
+                    : hasActiveCall
+                      ? `
             <button id="join-group-call-btn" class="join-group-call-btn" title="Подключиться к звонку">
                 📞 Подключиться
             </button>
-            ` : `
+            `
+                      : `
             <button id="start-group-call-btn" class="start-group-call-btn" title="Начать групповой звонок">
                 📞 Начать звонок
             </button>
-            `}
+            `
+            }
         </div>
-        ${callParticipantsNames.length > 0 ? `
+        ${
+            callParticipantsNames.length > 0
+                ? `
         <div class="group-call-participants">
             <div class="call-participants-header">📞 В звонке (${callParticipantsNames.length}):</div>
-            <div class="call-participants-list">${callParticipantsNames.map(u => escapeHtml(u)).join(', ')}</div>
+            <div class="call-participants-list">${callParticipantsNames.map((u) => escapeHtml(u)).join(', ')}</div>
         </div>
-        ` : ''}
+        `
+                : ''
+        }
         <ul class="group-members-list">
-            ${members.map(m => `
+            ${members
+                .map(
+                    (m) => `
                 <li class="member-item ${m.role}">
                     <span class="member-avatar">👤</span>
                     <span class="member-name">${escapeHtml(m.username)}</span>
                     <span class="member-role">${m.role === 'owner' ? '👑' : m.role === 'admin' ? '⚡' : ''}</span>
                     ${callParticipants && callParticipants.has(m.username) ? '<span class="in-call-badge" title="В звонке">📞</span>' : ''}
                 </li>
-            `).join('')}
+            `
+                )
+                .join('')}
         </ul>
     `;
-    
+
     const addMemberBtn = document.getElementById('add-member-btn');
     if (addMemberBtn) {
         addMemberBtn.addEventListener('click', showAddMemberModal);
     }
-    
-   const startCallBtn = document.getElementById('start-group-call-btn');
-   if (startCallBtn) {
-       startCallBtn.addEventListener('click', startGroupCall);
-   }
-   
-   const leaveCallBtn = document.getElementById('leave-group-call-btn');
-   if (leaveCallBtn) {
-       leaveCallBtn.addEventListener('click', () => leaveGroupCall(activeGroupChat));
-   }
 
-   const joinCallBtn = document.getElementById('join-group-call-btn');
-   if (joinCallBtn) {
-       joinCallBtn.addEventListener('click', joinExistingGroupCall);
-   }
+    const startCallBtn = document.getElementById('start-group-call-btn');
+    if (startCallBtn) {
+        startCallBtn.addEventListener('click', startGroupCall);
+    }
 
-   const endCallBtn = document.getElementById('end-group-call-btn');
-   if (endCallBtn) {
-       endCallBtn.addEventListener('click', () => endGroupCallForAll(activeGroupChat));
-   }
+    const leaveCallBtn = document.getElementById('leave-group-call-btn');
+    if (leaveCallBtn) {
+        leaveCallBtn.addEventListener('click', () => leaveGroupCall(activeGroupChat));
+    }
+
+    const joinCallBtn = document.getElementById('join-group-call-btn');
+    if (joinCallBtn) {
+        joinCallBtn.addEventListener('click', joinExistingGroupCall);
+    }
+
+    const endCallBtn = document.getElementById('end-group-call-btn');
+    if (endCallBtn) {
+        endCallBtn.addEventListener('click', () => endGroupCallForAll(activeGroupChat));
+    }
 }
 
 /**
@@ -734,55 +776,58 @@ async function startGroupCall() {
         console.warn('No active group chat');
         return;
     }
-    
+
     const group = groupChats.get(activeGroupChat);
     if (!group) {
         console.warn('Group not found');
         return;
     }
-    
+
     console.log('Starting group call for:', activeGroupChat, group.name);
-    
+
     try {
         // Import LiveKit module dynamically
         const livekit = await import('../call/livekit.js');
-        
+
         // Build room name from group chat
         const roomName = `group-${activeGroupChat}-${Date.now()}`;
-        
+
         // Connect to LiveKit room
         const room = await livekit.connectLiveKitRoom({ roomName });
-        
+
         console.log('Connected to group call room:', room.name);
-        
+
         // Store active group call
         activeGroupCalls.set(activeGroupChat, {
             roomName: room.name,
             startedAt: new Date(),
-            groupId: activeGroupChat
+            groupId: activeGroupChat,
         });
-        
+
         // Add ourselves to participants
         const me = getCaller() || 'me';
         addGroupCallParticipant(activeGroupChat, me);
-        
+
         // Sync local avatar (shows avatar when camera is off)
         const avatar = await import('../../media/avatar.js');
         avatar.syncLocalAvatarTile();
-        
-       // Notify group members about the call
-       sendSignalPayload('group_call_started', {
-           groupChatId: activeGroupChat,
-           roomName: room.name,
-           groupName: group.name
-       }, null);
-       
+
+        // Notify group members about the call
+        sendSignalPayload(
+            'group_call_started',
+            {
+                groupChatId: activeGroupChat,
+                roomName: room.name,
+                groupName: group.name,
+            },
+            null
+        );
+
         // Notify server that we joined the call
         sendGroupCallJoined(activeGroupChat);
-        
+
         // Update UI to show call controls
         renderGroupMembersList(group.members || []);
-
     } catch (error) {
         console.error('Failed to start group call:', error);
         alert('Не удалось начать звонок: ' + error.message);
@@ -797,49 +842,48 @@ async function joinExistingGroupCall() {
         console.warn('No active group chat');
         return;
     }
-    
+
     // Get the existing call data
     const callData = activeGroupCalls.get(activeGroupChat);
     if (!callData || !callData.roomName) {
         console.warn('No active call to join in this group');
         return;
     }
-    
+
     console.log('Joining existing group call:', activeGroupChat, callData.roomName);
-    
+
     try {
         // Import LiveKit module dynamically
         const livekit = await import('../call/livekit.js');
-        
+
         // Connect to existing LiveKit room
         const room = await livekit.connectLiveKitRoom({ roomName: callData.roomName });
-        
+
         console.log('Joined group call room:', room.name);
-        
+
         // Store active group call for current user
         activeGroupCalls.set(activeGroupChat, {
             roomName: room.name,
             startedAt: callData.startedAt,
-            groupId: activeGroupChat
+            groupId: activeGroupChat,
         });
-        
+
         // Add ourselves to participants
         const me = getCaller() || 'me';
         addGroupCallParticipant(activeGroupChat, me);
-        
+
         // Sync local avatar (shows avatar when camera is off)
         const avatar = await import('../../media/avatar.js');
         avatar.syncLocalAvatarTile();
-        
+
         // Notify server that we joined the call
         sendGroupCallJoined(activeGroupChat);
-        
+
         // Update UI
         const group = groupChats.get(activeGroupChat);
         if (group) {
             renderGroupMembersList(group.members || []);
         }
-        
     } catch (error) {
         console.error('Failed to join group call:', error);
         alert('Не удалось подключиться к звонку: ' + error.message);
@@ -856,37 +900,36 @@ async function endGroupCallForAll(groupChatId) {
         console.warn('Group not found');
         return;
     }
-    
+
     const me = getCaller() || 'me';
     if (group.ownerId !== me) {
         console.warn('Only owner can end call for all');
         return;
     }
-    
+
     try {
         // Notify server to end the call for everyone
         sendSignalPayload('end_group_call', { groupChatId }, null);
-        
+
         // Leave LiveKit room
         const livekit = await import('../call/livekit.js');
         if (livekit.hasActiveLiveKitCall()) {
             await livekit.leaveLiveKitCall('group-call-ended');
         }
-        
+
         // Clear local state
         activeGroupCalls.delete(groupChatId);
         groupCallParticipants.delete(groupChatId);
-        
+
         // Clear video streams and reset UI state
         const { emptyStreams } = await import('../../media/call-controls.js');
         await emptyStreams();
-        
+
         // Update UI
         renderGroupChatsList();
         if (activeGroupChat === groupChatId) {
             renderGroupMembersList(group.members || []);
         }
-        
     } catch (error) {
         console.error('Failed to end group call:', error);
         alert('Не удалось завершить звонок: ' + error.message);
@@ -899,27 +942,27 @@ async function endGroupCallForAll(groupChatId) {
  */
 export function handleGroupCallStarted(data) {
     const { groupChatId, roomName, groupName, caller } = data;
-    
+
     console.log('Group call started:', { groupChatId, roomName, groupName, caller });
-    
+
     // Store the call data so users can join via "Подключиться" button
     if (groupChatId && roomName) {
         activeGroupCalls.set(groupChatId, {
             roomName: roomName,
             startedAt: new Date(),
-            groupId: groupChatId
+            groupId: groupChatId,
         });
-        
+
         // Initialize participants set with the caller
         if (!groupCallParticipants.has(groupChatId)) {
             groupCallParticipants.set(groupChatId, new Set());
         }
         groupCallParticipants.get(groupChatId).add(caller);
-        
+
         // Update UI to show call status
         renderGroupChatsList();
     }
-    
+
     // Show incoming call notification
     showIncomingGroupCallNotification(data);
 }
@@ -930,7 +973,7 @@ export function handleGroupCallStarted(data) {
  */
 function showIncomingGroupCallNotification(data) {
     const { groupChatId, roomName, groupName, caller } = data;
-    
+
     // Create notification element
     let notification = document.getElementById('group-call-notification');
     if (!notification) {
@@ -939,7 +982,7 @@ function showIncomingGroupCallNotification(data) {
         notification.className = 'group-call-notification';
         document.body.appendChild(notification);
     }
-    
+
     notification.innerHTML = `
         <div class="group-call-notification-content">
             <div class="group-call-notification-title">
@@ -954,38 +997,38 @@ function showIncomingGroupCallNotification(data) {
             </div>
         </div>
     `;
-    
+
     notification.classList.remove('hidden');
-    
+
     // Handle accept
     document.getElementById('accept-group-call').onclick = async () => {
         notification.classList.add('hidden');
         try {
             const livekit = await import('../call/livekit.js');
             const room = await livekit.connectLiveKitRoom({ roomName });
-            
+
             console.log('Joined group call room from notification:', room.name);
-            
+
             activeGroupCalls.set(groupChatId, {
                 roomName: room.name,
                 startedAt: new Date(),
-                groupId: groupChatId
+                groupId: groupChatId,
             });
-            
+
             // Add ourselves to participants
             const me = getCaller() || 'me';
             addGroupCallParticipant(groupChatId, me);
-            
+
             // Notify server that we joined the call
             sendGroupCallJoined(groupChatId);
-            
+
             // Sync local avatar (shows avatar when camera is off)
             const avatar = await import('../../media/avatar.js');
             avatar.syncLocalAvatarTile();
-            
+
             // Open group chat and update UI
             openGroupChat(groupChatId);
-            
+
             // Update members panel to show we're in the call
             const group = groupChats.get(groupChatId);
             if (group) {
@@ -996,12 +1039,12 @@ function showIncomingGroupCallNotification(data) {
             alert('Не удалось присоединиться к звонку: ' + error.message);
         }
     };
-    
+
     // Handle reject
     document.getElementById('reject-group-call').onclick = () => {
         notification.classList.add('hidden');
     };
-    
+
     // Auto-hide after 30 seconds
     setTimeout(() => {
         if (!notification.classList.contains('hidden')) {
@@ -1031,15 +1074,15 @@ function showAddMemberModal() {
         `;
         document.body.appendChild(modal);
     }
-    
+
     modal.classList.remove('hidden');
-    
+
     const input = document.getElementById('add-member-input');
     const confirmBtn = document.getElementById('confirm-add-member');
     const cancelBtn = document.getElementById('cancel-add-member');
-    
+
     if (input) input.value = '';
-    
+
     confirmBtn.onclick = () => {
         const username = input.value.trim();
         if (username && activeGroupChat) {
@@ -1047,7 +1090,7 @@ function showAddMemberModal() {
             modal.classList.add('hidden');
         }
     };
-    
+
     cancelBtn.onclick = () => {
         modal.classList.add('hidden');
     };
@@ -1075,17 +1118,17 @@ export function showCreateGroupModal() {
         `;
         document.body.appendChild(modal);
     }
-    
+
     modal.classList.remove('hidden');
-    
+
     const nameInput = document.getElementById('group-name-input');
     const descInput = document.getElementById('group-desc-input');
     const confirmBtn = document.getElementById('confirm-create-group');
     const cancelBtn = document.getElementById('cancel-create-group');
-    
+
     if (nameInput) nameInput.value = '';
     if (descInput) descInput.value = '';
-    
+
     confirmBtn.onclick = () => {
         const name = nameInput.value.trim();
         const description = descInput.value.trim();
@@ -1094,7 +1137,7 @@ export function showCreateGroupModal() {
             modal.classList.add('hidden');
         }
     };
-    
+
     cancelBtn.onclick = () => {
         modal.classList.add('hidden');
     };
@@ -1230,15 +1273,15 @@ export async function leaveGroupCall(groupChatId) {
         console.warn('No active group call for groupChatId:', groupChatId);
         return;
     }
-    
+
     try {
         // Notify server that we left the call
         sendGroupCallLeft(groupChatId);
-        
+
         // Remove ourselves from participants (keep call data for others)
         const me = getCaller() || 'me';
         removeGroupCallParticipant(groupChatId, me);
-        
+
         // Leave LiveKit room
         const livekit = await import('../call/livekit.js');
         if (livekit.hasActiveLiveKitCall()) {
@@ -1248,7 +1291,7 @@ export async function leaveGroupCall(groupChatId) {
         // Clear video streams and reset UI state
         const { emptyStreams } = await import('../../media/call-controls.js');
         await emptyStreams();
-        
+
         // Check if there are still participants
         const participants = groupCallParticipants.get(groupChatId);
         if (!participants || participants.size === 0) {
@@ -1256,7 +1299,7 @@ export async function leaveGroupCall(groupChatId) {
             activeGroupCalls.delete(groupChatId);
             groupCallParticipants.delete(groupChatId);
         }
-        
+
         // Update UI
         renderGroupChatsList();
         const group = groupChats.get(groupChatId);
@@ -1275,11 +1318,11 @@ export async function leaveGroupCall(groupChatId) {
  */
 export function addGroupCallParticipant(groupChatId, username) {
     if (!groupChatId || !username) return;
-    
+
     if (!groupCallParticipants.has(groupChatId)) {
         groupCallParticipants.set(groupChatId, new Set());
     }
-    
+
     groupCallParticipants.get(groupChatId).add(username);
     renderGroupChatsList();
 }
@@ -1291,7 +1334,7 @@ export function addGroupCallParticipant(groupChatId, username) {
  */
 export function removeGroupCallParticipant(groupChatId, username) {
     if (!groupChatId || !username) return;
-    
+
     const participants = groupCallParticipants.get(groupChatId);
     if (participants) {
         participants.delete(username);
@@ -1325,31 +1368,31 @@ export function clearGroupCallParticipants(groupChatId) {
  */
 export function handleActiveGroupCalls(data) {
     console.log('Received active group calls:', data);
-    
+
     if (!data || !Array.isArray(data.calls)) {
         return;
     }
-    
+
     const me = getCaller();
-    
+
     // Clear current state
     activeGroupCalls.clear();
     groupCallParticipants.clear();
-    
+
     // Populate with server data
-    data.calls.forEach(call => {
+    data.calls.forEach((call) => {
         if (call.groupChatId && call.roomName) {
             activeGroupCalls.set(call.groupChatId, {
                 roomName: call.roomName,
                 startedAt: new Date(call.startedAt || Date.now()),
-                groupId: call.groupChatId
+                groupId: call.groupChatId,
             });
-            
+
             // Add participants
             if (Array.isArray(call.participants)) {
                 const participantsSet = new Set(call.participants);
                 groupCallParticipants.set(call.groupChatId, participantsSet);
-                
+
                 // Check if current user was in the call and needs to rejoin
                 if (me && call.participants.includes(me)) {
                     // User was in this call - try to reconnect
@@ -1358,7 +1401,7 @@ export function handleActiveGroupCalls(data) {
             }
         }
     });
-    
+
     // Update UI
     renderGroupChatsList();
 }
@@ -1370,37 +1413,37 @@ export function handleActiveGroupCalls(data) {
  */
 async function rejoinGroupCall(groupChatId, roomName) {
     console.log('Attempting to rejoin group call:', { groupChatId, roomName });
-    
+
     // Check if we're already in a LiveKit room
     const livekit = await import('../call/livekit.js');
     if (livekit.hasActiveLiveKitCall()) {
         console.log('Already in a LiveKit call, skipping rejoin');
         return;
     }
-    
+
     // Check if room name is still valid (format: group-{id}-{timestamp})
     if (!roomName || !roomName.startsWith('group-')) {
         console.log('Invalid room name for rejoin:', roomName);
         return;
     }
-    
+
     try {
         // Attempt to reconnect to LiveKit room
         await livekit.connectLiveKitRoom({ roomName });
-        
+
         activeGroupCalls.set(groupChatId, {
             roomName,
             startedAt: new Date(),
-            groupId: groupChatId
+            groupId: groupChatId,
         });
-        
+
         // Notify server that we rejoined
         sendGroupCallJoined(groupChatId);
-        
+
         // Sync local avatar
         const avatar = await import('../../media/avatar.js');
         avatar.syncLocalAvatarTile();
-        
+
         console.log('Successfully rejoined group call:', groupChatId);
     } catch (error) {
         console.error('Failed to rejoin group call:', error);
@@ -1416,11 +1459,11 @@ async function rejoinGroupCall(groupChatId, roomName) {
 export function handleGroupCallParticipantJoined(data) {
     const { groupChatId, username } = data;
     console.log('Group call participant joined:', { groupChatId, username });
-    
+
     if (!groupChatId || !username) return;
-    
+
     addGroupCallParticipant(groupChatId, username);
-    
+
     // Re-render members list if this is the active group
     if (activeGroupChat === groupChatId) {
         const group = groupChats.get(groupChatId);
@@ -1437,11 +1480,11 @@ export function handleGroupCallParticipantJoined(data) {
 export function handleGroupCallParticipantLeft(data) {
     const { groupChatId, username } = data;
     console.log('Group call participant left:', { groupChatId, username });
-    
+
     if (!groupChatId || !username) return;
-    
+
     removeGroupCallParticipant(groupChatId, username);
-    
+
     // Re-render members list if this is the active group
     if (activeGroupChat === groupChatId) {
         const group = groupChats.get(groupChatId);
@@ -1458,23 +1501,23 @@ export function handleGroupCallParticipantLeft(data) {
 export async function handleGroupCallEnded(data) {
     const { groupChatId, endedBy } = data;
     console.log('Group call ended by owner:', { groupChatId, endedBy });
-    
+
     if (!groupChatId) return;
-    
+
     // Clear call state
     activeGroupCalls.delete(groupChatId);
     groupCallParticipants.delete(groupChatId);
-    
+
     // Leave LiveKit room if we're in it
     const livekit = await import('../call/livekit.js');
     if (livekit.hasActiveLiveKitCall()) {
         await livekit.leaveLiveKitCall('group-call-ended');
     }
-    
+
     // Clear video streams and reset UI state
     const { emptyStreams } = await import('../../media/call-controls.js');
     await emptyStreams();
-    
+
     // Update UI
     renderGroupChatsList();
     if (activeGroupChat === groupChatId) {
@@ -1492,17 +1535,17 @@ export function initGroupChat() {
     console.log('initGroupChat called');
     console.log('createGroupBtn:', createGroupBtn);
     console.log('panelTabs:', panelTabs);
-    
+
     // Tab switching
     if (panelTabs && panelTabs.length > 0) {
-        panelTabs.forEach(tab => {
+        panelTabs.forEach((tab) => {
             tab.addEventListener('click', () => {
                 const tabName = tab.dataset.tab;
-                
+
                 // Update active tab
-                panelTabs.forEach(t => t.classList.remove('active'));
+                panelTabs.forEach((t) => t.classList.remove('active'));
                 tab.classList.add('active');
-                
+
                 // Show/hide panels
                 if (tabName === 'friends') {
                     if (friendsPanel) friendsPanel.classList.add('active');
@@ -1510,7 +1553,7 @@ export function initGroupChat() {
                 } else if (tabName === 'groups') {
                     if (friendsPanel) friendsPanel.classList.remove('active');
                     if (groupsPanel) groupsPanel.classList.add('active');
-                    
+
                     // Load groups when switching to groups tab
                     getGroupChats();
                 }
@@ -1520,7 +1563,7 @@ export function initGroupChat() {
     } else {
         console.warn('panelTabs not found or empty');
     }
-    
+
     // Create group button
     if (createGroupBtn) {
         createGroupBtn.addEventListener('click', () => {
@@ -1531,7 +1574,7 @@ export function initGroupChat() {
     } else {
         console.warn('createGroupBtn not found');
     }
-    
+
     console.log('Group chat initialized');
 }
 

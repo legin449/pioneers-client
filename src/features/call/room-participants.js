@@ -18,7 +18,7 @@ const participantStates = new Map();
  * @returns {string} Color hex string
  */
 function getAvatarColor(name) {
-    const palette = ["#EE6A59", "#F9AC67", "#4CAF50", "#3F51B5", "#009688", "#795548"];
+    const palette = ['#EE6A59', '#F9AC67', '#4CAF50', '#3F51B5', '#009688', '#795548'];
     let hash = 0;
     for (let i = 0; i < name.length; i += 1) {
         hash = (hash * 31 + name.charCodeAt(i)) | 0;
@@ -44,12 +44,12 @@ export function initRoomParticipants() {
     participantsPanel = document.getElementById('room-participants');
     participantsList = document.getElementById('room-participants-list');
     participantsCount = document.getElementById('room-participants-count');
-    
+
     if (!participantsPanel || !participantsList || !participantsCount) {
         console.warn('Room participants elements not found');
         return;
     }
-    
+
     console.log('Room participants panel initialized');
 }
 
@@ -77,17 +77,17 @@ export function hideRoomParticipants() {
  */
 export function setLocalParticipant(username) {
     localParticipant = username;
-    
+
     if (localParticipant) {
         participantStates.set(localParticipant, {
             username: localParticipant,
             isSpeaking: false,
             isCameraOff: true,
             isMuted: false,
-            isLocal: true
+            isLocal: true,
         });
     }
-    
+
     renderParticipants();
 }
 
@@ -100,7 +100,7 @@ export function setLocalParticipant(username) {
 export function updateParticipantSpeaking(streamId, speaking, intensity = 0) {
     const username = streamIdToUsername(streamId);
     if (!username) return;
-    
+
     const state = participantStates.get(username);
     if (state) {
         state.isSpeaking = speaking;
@@ -115,7 +115,7 @@ export function updateParticipantSpeaking(streamId, speaking, intensity = 0) {
  */
 export function updateParticipantCameraState(username, isOff) {
     if (!username) return;
-    
+
     let state = participantStates.get(username);
     if (!state) {
         state = {
@@ -123,13 +123,13 @@ export function updateParticipantCameraState(username, isOff) {
             isSpeaking: false,
             isCameraOff: isOff,
             isMuted: false,
-            isLocal: username === localParticipant
+            isLocal: username === localParticipant,
         };
         participantStates.set(username, state);
     } else {
         state.isCameraOff = isOff;
     }
-    
+
     renderParticipants();
 }
 
@@ -140,7 +140,7 @@ export function updateParticipantCameraState(username, isOff) {
  */
 export function updateParticipantMuteState(username, isMuted) {
     if (!username) return;
-    
+
     let state = participantStates.get(username);
     if (!state) {
         state = {
@@ -148,13 +148,13 @@ export function updateParticipantMuteState(username, isMuted) {
             isSpeaking: false,
             isCameraOff: false,
             isMuted,
-            isLocal: username === localParticipant
+            isLocal: username === localParticipant,
         };
         participantStates.set(username, state);
     } else {
         state.isMuted = isMuted;
     }
-    
+
     renderParticipants();
 }
 
@@ -165,15 +165,15 @@ export function updateParticipantMuteState(username, isMuted) {
  */
 export function addParticipant(username, options = {}) {
     if (!username) return;
-    
+
     participantStates.set(username, {
         username,
         isSpeaking: false,
         isCameraOff: options.isCameraOff !== undefined ? options.isCameraOff : true,
         isMuted: options.isMuted !== undefined ? options.isMuted : false,
-        isLocal: username === localParticipant
+        isLocal: username === localParticipant,
     });
-    
+
     renderParticipants();
 }
 
@@ -183,7 +183,7 @@ export function addParticipant(username, options = {}) {
  */
 export function removeParticipant(username) {
     if (!username) return;
-    
+
     participantStates.delete(username);
     renderParticipants();
 }
@@ -193,17 +193,17 @@ export function removeParticipant(username) {
  */
 export function clearParticipants() {
     participantStates.clear();
-    
+
     if (localParticipant) {
         participantStates.set(localParticipant, {
             username: localParticipant,
             isSpeaking: false,
             isCameraOff: true,
             isMuted: false,
-            isLocal: true
+            isLocal: true,
         });
     }
-    
+
     renderParticipants();
 }
 
@@ -216,11 +216,11 @@ function streamIdToUsername(streamId) {
     if (streamId === 'cameraVideo') {
         return localParticipant;
     }
-    
+
     if (streamId === 'displayVideo') {
         return localParticipant; // screen share from local
     }
-    
+
     // Remote stream format: livekit-identity-source
     if (streamId.startsWith('livekit-')) {
         const parts = streamId.split('-');
@@ -228,7 +228,7 @@ function streamIdToUsername(streamId) {
             return parts[1]; // identity is the second part
         }
     }
-    
+
     return null;
 }
 
@@ -237,49 +237,51 @@ function streamIdToUsername(streamId) {
  */
 function renderParticipants() {
     if (!participantsList || !participantsCount) return;
-    
+
     const participants = Array.from(participantStates.values());
-    
+
     // Sort: local first, then alphabetically
     participants.sort((a, b) => {
         if (a.isLocal && !b.isLocal) return -1;
         if (!a.isLocal && b.isLocal) return 1;
         return (a.username || '').localeCompare(b.username || '');
     });
-    
+
     participantsCount.textContent = participants.length.toString();
-    
-    participantsList.innerHTML = participants.map(p => {
-        const avatarColor = getAvatarColor(p.username || 'user');
-        const avatarInitial = getAvatarInitial(p.username);
-        
-        let statusText = '';
-        let statusClass = '';
-        
-        if (p.isSpeaking) {
-            statusText = '🗣️';
-            statusClass = 'speaking';
-        } else if (p.isMuted && p.isCameraOff) {
-            statusText = '🔇📷';
-            statusClass = 'muted camera-off';
-        } else if (p.isMuted) {
-            statusText = '🔇';
-            statusClass = 'muted';
-        } else if (p.isCameraOff) {
-            statusText = '📷';
-            statusClass = 'camera-off';
-        }
-        
-        const localBadge = p.isLocal ? ' (вы)' : '';
-        
-        return `
+
+    participantsList.innerHTML = participants
+        .map((p) => {
+            const avatarColor = getAvatarColor(p.username || 'user');
+            const avatarInitial = getAvatarInitial(p.username);
+
+            let statusText = '';
+            let statusClass = '';
+
+            if (p.isSpeaking) {
+                statusText = '🗣️';
+                statusClass = 'speaking';
+            } else if (p.isMuted && p.isCameraOff) {
+                statusText = '🔇📷';
+                statusClass = 'muted camera-off';
+            } else if (p.isMuted) {
+                statusText = '🔇';
+                statusClass = 'muted';
+            } else if (p.isCameraOff) {
+                statusText = '📷';
+                statusClass = 'camera-off';
+            }
+
+            const localBadge = p.isLocal ? ' (вы)' : '';
+
+            return `
             <li class="${p.isSpeaking ? 'is-speaking' : ''}" data-username="${p.username}">
                 <div class="participant-avatar" style="background: ${avatarColor}">${avatarInitial}</div>
                 <span class="participant-name">${p.username}${localBadge}</span>
                 <span class="participant-status ${statusClass}">${statusText}</span>
             </li>
         `;
-    }).join('');
+        })
+        .join('');
 }
 
 // Re-export for use in LiveKit integration

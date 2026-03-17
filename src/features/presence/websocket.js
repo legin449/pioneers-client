@@ -1,8 +1,8 @@
-import {wsReconnectButton} from '../../ui/dom-elements.js';
-import {getApiKey, getCaller} from '../auth/auth-state.js';
-import {handleIncomingCall, initIncomingCallUI} from '../call/incoming.js';
+import { wsReconnectButton } from '../../ui/dom-elements.js';
+import { getApiKey, getCaller } from '../auth/auth-state.js';
+import { handleIncomingCall, initIncomingCallUI } from '../call/incoming.js';
 import { leaveLiveKitCall } from '../call/livekit.js';
-import {getWsUrl} from '../../config/server-config.js';
+import { getWsUrl } from '../../config/server-config.js';
 import { logger, updateWebSocketStatus } from '../../ui/app-status.js';
 import { sendSignalPayload, requestUnreadMessages } from './signal-transport.js';
 
@@ -24,7 +24,7 @@ const wsState = {
     connectingSince: null,
     lastHeartbeatAt: null,
     lastPingSentAt: null,
-    disconnectedDuringCall: false
+    disconnectedDuringCall: false,
 };
 
 let socket = null;
@@ -66,7 +66,7 @@ function syncWebSocketRuntime(partial = {}) {
 
     runtimeState.ws = {
         ...runtimeState.ws,
-        ...partial
+        ...partial,
     };
 }
 
@@ -87,7 +87,7 @@ function syncWsStateRuntime() {
         wsConnectingSince: wsState.connectingSince,
         wsLastHeartbeatAt: wsState.lastHeartbeatAt,
         wsLastPingSentAt: wsState.lastPingSentAt,
-        wsDisconnectedDuringCall: wsState.disconnectedDuringCall
+        wsDisconnectedDuringCall: wsState.disconnectedDuringCall,
     });
 }
 
@@ -208,9 +208,10 @@ function buildWebSocketUrl() {
 }
 
 async function handlePeerCallTermination(reason, peerUsername) {
-    const logMessage = reason === 'rejected-by-peer'
-        ? `Вызов отклонен пользователем ${peerUsername}`
-        : `Звонок завершен пользователем ${peerUsername}`;
+    const logMessage =
+        reason === 'rejected-by-peer'
+            ? `Вызов отклонен пользователем ${peerUsername}`
+            : `Звонок завершен пользователем ${peerUsername}`;
 
     logger(logMessage);
 
@@ -312,7 +313,7 @@ function sendWsHeartbeat(targetSocket, type, data) {
         type,
         from: getCaller(),
         data,
-        token: getApiKey()
+        token: getApiKey(),
     });
 
     try {
@@ -349,7 +350,9 @@ function runWsPingCheck() {
 
         const now = Date.now();
         if (now - wsState.lastHeartbeatAt >= WS_HEARTBEAT_TIMEOUT_MS) {
-            logger(`WebSocket heartbeat timeout (${Math.round(WS_HEARTBEAT_TIMEOUT_MS / 1000)}s), reconnecting`);
+            logger(
+                `WebSocket heartbeat timeout (${Math.round(WS_HEARTBEAT_TIMEOUT_MS / 1000)}s), reconnecting`
+            );
             try {
                 socket.close();
             } catch (error) {
@@ -361,7 +364,7 @@ function runWsPingCheck() {
         }
 
         if (!wsState.lastPingSentAt || now - wsState.lastPingSentAt >= WS_PING_CHECK_INTERVAL_MS) {
-            if (sendWsHeartbeat(socket, "ping", { ts: now })) {
+            if (sendWsHeartbeat(socket, 'ping', { ts: now })) {
                 wsState.lastPingSentAt = now;
                 syncWsStateRuntime();
             }
@@ -377,7 +380,9 @@ function runWsPingCheck() {
         }
 
         if (Date.now() - wsState.connectingSince >= WS_CONNECTING_STALE_TIMEOUT_MS) {
-            logger(`WebSocket stuck in connecting for ${Math.round(WS_CONNECTING_STALE_TIMEOUT_MS / 1000)}s, forcing reconnect`);
+            logger(
+                `WebSocket stuck in connecting for ${Math.round(WS_CONNECTING_STALE_TIMEOUT_MS / 1000)}s, forcing reconnect`
+            );
             try {
                 socket.close();
             } catch (error) {
@@ -416,7 +421,12 @@ function ensureWsPingCheck() {
  * @returns {void}
  */
 function scheduleWsReconnect() {
-    if (!wsState.shouldReconnect || !getCaller() || wsState.reconnectTimeoutId || wsState.manualReconnectRequired) {
+    if (
+        !wsState.shouldReconnect ||
+        !getCaller() ||
+        wsState.reconnectTimeoutId ||
+        wsState.manualReconnectRequired
+    ) {
         return;
     }
 
@@ -433,7 +443,9 @@ function scheduleWsReconnect() {
         syncWsStateRuntime();
         publishWebSocketStatus('reconnect-timeout');
         setManualWsReconnectVisibility(true);
-        logger(`WebSocket reconnect timed out after ${Math.round(WS_AUTO_RECONNECT_TIMEOUT_MS / 1000)}s`);
+        logger(
+            `WebSocket reconnect timed out after ${Math.round(WS_AUTO_RECONNECT_TIMEOUT_MS / 1000)}s`
+        );
         return;
     }
 
@@ -445,7 +457,9 @@ function scheduleWsReconnect() {
     wsState.reconnectAttempts += 1;
     syncWsStateRuntime();
 
-    logger(`WebSocket disconnected, reconnect in ${Math.round(delay / 1000)}s (attempt ${wsState.reconnectAttempts})`);
+    logger(
+        `WebSocket disconnected, reconnect in ${Math.round(delay / 1000)}s (attempt ${wsState.reconnectAttempts})`
+    );
     wsState.reconnectTimeoutId = setTimeout(() => {
         wsState.reconnectTimeoutId = null;
         syncWsStateRuntime();
@@ -463,7 +477,8 @@ function scheduleWsReconnect() {
 function isWebSocketAuthFailure(event) {
     const authCodes = [4001, 4003, 4401, 4403];
     const reason = String(event?.reason || '').toLowerCase();
-    const hasAuthReason = reason.includes('auth') || reason.includes('token') || reason.includes('unauthor');
+    const hasAuthReason =
+        reason.includes('auth') || reason.includes('token') || reason.includes('unauthor');
     return authCodes.includes(event?.code) || hasAuthReason;
 }
 
@@ -497,89 +512,89 @@ async function handleWebSocketAppMessage(message) {
     console.log('Received WebSocket message:', message.type, message);
 
     switch (message.type) {
-    case 'ping':
-        sendWsHeartbeat(socket, 'pong', message.data);
-        break;
-    case 'pong':
-    case 'pingpong':
-        break;
-    case 'call':
-        handleIncomingCall(message.from, message.data);
-        break;
-    case 'update':
-        if (message.data === 'onliners') {
-            void refreshOnlineUsers();
-        }
-        break;
-    case 'reject':
-        await handlePeerCallTermination('rejected-by-peer', message.from);
-        break;
-    case 'call_ended':
-        await handlePeerCallTermination('ended-by-peer', message.from);
-        break;
-    case 'chat_message':
-        await handleIncomingChatMessage(message);
-        break;
-    case 'chat_history':
-        handleChatHistoryResponse(message.data);
-        break;
-    case 'chat_unread':
-        handleUnreadMessagesResponse(message.data);
-        break;
-    case 'message_edited':
-        handleMessageEdited(message.data);
-        break;
-    case 'message_deleted':
-        handleMessageDeleted(message.data);
-        break;
-    case 'leave_room':
-        await handlePeerCallTermination('ended-by-peer', message.from);
-        break;
-    case 'system_message':
-        handleSystemMessage(message.data);
-        break;
-    // Group chat handlers
-    case 'group_created':
-        handleGroupCreated(message.data);
-        break;
-    case 'group_chats':
-        handleGroupChats(message.data);
-        break;
-    case 'group_chat_message':
-        handleGroupChatMessage(message);
-        break;
-    case 'group_chat_history':
-        handleGroupChatHistory(message.data);
-        break;
-    case 'group_member_added':
-        handleGroupMemberAdded(message.data);
-        break;
-    case 'group_member_removed':
-        handleGroupMemberRemoved(message.data);
-        break;
-   case 'group_members':
-       handleGroupMembers(message.data);
-       break;
-   case 'group_call_started':
-       handleGroupCallStarted(message.data);
-       break;
-   case 'group_call_participant_joined':
-       handleGroupCallParticipantJoined(message.data);
-       break;
-  case 'group_call_participant_left':
-      handleGroupCallParticipantLeft(message.data);
-      break;
-   case 'group_call_ended':
-       handleGroupCallEnded(message.data);
-       break;
-  case 'active_group_calls':
-      handleActiveGroupCalls(message.data);
-      break;
-   case 'error':
-       console.error('Server error:', message.data);
-       break;
-    default:
-        console.warn('Unknown websocket message type:', message.type);
+        case 'ping':
+            sendWsHeartbeat(socket, 'pong', message.data);
+            break;
+        case 'pong':
+        case 'pingpong':
+            break;
+        case 'call':
+            handleIncomingCall(message.from, message.data);
+            break;
+        case 'update':
+            if (message.data === 'onliners') {
+                void refreshOnlineUsers();
+            }
+            break;
+        case 'reject':
+            await handlePeerCallTermination('rejected-by-peer', message.from);
+            break;
+        case 'call_ended':
+            await handlePeerCallTermination('ended-by-peer', message.from);
+            break;
+        case 'chat_message':
+            await handleIncomingChatMessage(message);
+            break;
+        case 'chat_history':
+            handleChatHistoryResponse(message.data);
+            break;
+        case 'chat_unread':
+            handleUnreadMessagesResponse(message.data);
+            break;
+        case 'message_edited':
+            handleMessageEdited(message.data);
+            break;
+        case 'message_deleted':
+            handleMessageDeleted(message.data);
+            break;
+        case 'leave_room':
+            await handlePeerCallTermination('ended-by-peer', message.from);
+            break;
+        case 'system_message':
+            handleSystemMessage(message.data);
+            break;
+        // Group chat handlers
+        case 'group_created':
+            handleGroupCreated(message.data);
+            break;
+        case 'group_chats':
+            handleGroupChats(message.data);
+            break;
+        case 'group_chat_message':
+            handleGroupChatMessage(message);
+            break;
+        case 'group_chat_history':
+            handleGroupChatHistory(message.data);
+            break;
+        case 'group_member_added':
+            handleGroupMemberAdded(message.data);
+            break;
+        case 'group_member_removed':
+            handleGroupMemberRemoved(message.data);
+            break;
+        case 'group_members':
+            handleGroupMembers(message.data);
+            break;
+        case 'group_call_started':
+            handleGroupCallStarted(message.data);
+            break;
+        case 'group_call_participant_joined':
+            handleGroupCallParticipantJoined(message.data);
+            break;
+        case 'group_call_participant_left':
+            handleGroupCallParticipantLeft(message.data);
+            break;
+        case 'group_call_ended':
+            handleGroupCallEnded(message.data);
+            break;
+        case 'active_group_calls':
+            handleActiveGroupCalls(message.data);
+            break;
+        case 'error':
+            console.error('Server error:', message.data);
+            break;
+        default:
+            console.warn('Unknown websocket message type:', message.type);
     }
 }
 
@@ -589,7 +604,10 @@ async function handleWebSocketAppMessage(message) {
  * @returns {Promise<void>}
  */
 export async function connectWS() {
-    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    if (
+        socket &&
+        (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+    ) {
         return true;
     }
 
@@ -635,7 +653,7 @@ export async function connectWS() {
         registerWebSocketSession();
         loadUnreadMessagesOnConnect();
         void notifyCallSessionSignalingReconnected({
-            recoveredAfterWebSocketBlink: shouldRecoverCallAfterWsReconnect
+            recoveredAfterWebSocketBlink: shouldRecoverCallAfterWsReconnect,
         });
     });
 

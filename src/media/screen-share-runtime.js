@@ -28,7 +28,8 @@ export function setScreenShareTransmissionPausedState(paused) {
 
 export function getActiveScreenShareAudioTracks() {
     const tracks = [];
-    const displayStream = window.AppRuntime?.state?.media?.displayStream || window.displayStream || null;
+    const displayStream =
+        window.AppRuntime?.state?.media?.displayStream || window.displayStream || null;
 
     if (displayStream && typeof displayStream.getAudioTracks === 'function') {
         tracks.push(...displayStream.getAudioTracks());

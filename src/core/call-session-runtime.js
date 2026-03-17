@@ -18,7 +18,7 @@ function syncCallRuntime(partial = {}) {
 
     runtimeState.call = {
         ...runtimeState.call,
-        ...partial
+        ...partial,
     };
 }
 
@@ -30,7 +30,11 @@ function hideIncomingCallBanner() {
 }
 
 function exitDocumentFullscreen() {
-    if (typeof document === 'undefined' || !document.fullscreenElement || typeof document.exitFullscreen !== 'function') {
+    if (
+        typeof document === 'undefined' ||
+        !document.fullscreenElement ||
+        typeof document.exitFullscreen !== 'function'
+    ) {
         return;
     }
 
@@ -63,7 +67,7 @@ export function handleCallSessionSignalingReconnected(context = {}) {
     logger({
         scope: 'call-session',
         action: 'signaling-reconnected',
-        context
+        context,
     });
 }
 

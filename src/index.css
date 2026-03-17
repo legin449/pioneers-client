@@ -3433,6 +3433,41 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
     overflow-y: auto;
 }
 
+.group-members-header-small {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    margin-top: 8px;
+    border-top: 1px solid var(--color-dark);
+}
+
+.members-title {
+    font-size: 0.75rem;
+    color: #b9bbbe;
+    font-weight: 500;
+}
+
+.add-member-btn-small {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: #b9bbbe;
+    font-size: 1.2rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.add-member-btn-small:hover {
+    background: var(--color-primary);
+    color: white;
+}
+
 .member-row {
     display: flex;
     align-items: center;

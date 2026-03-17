@@ -1,4 +1,4 @@
-import {videoPanelContainer, contentContainer} from './dom-elements.js';
+import { videoPanelContainer, contentContainer } from './dom-elements.js';
 import { t } from './i18n.js';
 
 const VIDEO_PANEL_HEIGHT_STORAGE_KEY = 'pioneers_video_panel_height';
@@ -43,10 +43,7 @@ function initVideoPanelResize() {
         }
 
         try {
-            localStorage.setItem(
-                VIDEO_PANEL_HEIGHT_STORAGE_KEY,
-                String(Math.round(height))
-            );
+            localStorage.setItem(VIDEO_PANEL_HEIGHT_STORAGE_KEY, String(Math.round(height)));
         } catch (_) {
             // Ignore persistence failures and keep resize behavior functional.
         }
@@ -82,13 +79,12 @@ function initVideoPanelResize() {
         const chatMessagesStyles = window.getComputedStyle(chatMessages);
         const probeStyles = window.getComputedStyle(probeMessage);
         const probeHeight =
-            probeMessage.getBoundingClientRect().height +
-            toNumber(probeStyles.marginBottom);
+            probeMessage.getBoundingClientRect().height + toNumber(probeStyles.marginBottom);
 
         cachedChatMessagesMinHeight = Math.ceil(
             toNumber(chatMessagesStyles.paddingTop) +
-            toNumber(chatMessagesStyles.paddingBottom) +
-            probeHeight
+                toNumber(chatMessagesStyles.paddingBottom) +
+                probeHeight
         );
         chatMessages.removeChild(probeMessage);
 
@@ -139,10 +135,7 @@ function initVideoPanelResize() {
         const deltaY = event.clientY - startY;
         const nextHeight = startHeight + deltaY;
         const maxHeight = getVideoPanelMaxHeight();
-        const boundedHeight = Math.min(
-            Math.max(nextHeight, MIN_VIDEO_PANEL_HEIGHT),
-            maxHeight
-        );
+        const boundedHeight = Math.min(Math.max(nextHeight, MIN_VIDEO_PANEL_HEIGHT), maxHeight);
         syncLayoutFromVideoHeight(boundedHeight);
     };
 

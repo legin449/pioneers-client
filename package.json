@@ -2,7 +2,7 @@
   "name": "pioneers-client",
   "productName": "pioneers-client",
   "version": "1.0.0",
-  "description": "My Electron application description",
+  "description": "Electron video conferencing application with LiveKit",
   "main": ".webpack/main",
   "private": true,
   "scripts": {
@@ -11,9 +11,17 @@
     "linux": "electron-forge make --platform=linux --arch=x64",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
-    "lint": "echo \"No linting configured\""
+    "lint": "eslint src/ --ext .js",
+    "lint:fix": "eslint src/ --ext .js --fix",
+    "format": "prettier --write \"src/**/*.js\"",
+    "format:check": "prettier --check \"src/**/*.js\""
   },
-  "keywords": [],
+  "keywords": [
+    "electron",
+    "livekit",
+    "video-conferencing",
+    "webrtc"
+  ],
   "author": {
     "name": "Oleg Ilin",
     "email": "legin449@gmail.com"
@@ -27,10 +35,16 @@
     "@electron-forge/plugin-fuses": "^7.11.1",
     "@electron-forge/plugin-webpack": "^7.11.1",
     "@electron/fuses": "^1.8.0",
+    "@typescript-eslint/eslint-plugin": "^8.57.1",
+    "@typescript-eslint/parser": "^8.57.1",
     "@vercel/webpack-asset-relocator-loader": "^1.7.3",
     "css-loader": "^6.11.0",
     "electron": "41.0.2",
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^9.1.2",
+    "eslint-plugin-prettier": "^5.2.1",
     "node-loader": "^2.1.0",
+    "prettier": "^3.4.2",
     "style-loader": "^3.3.4"
   },
   "dependencies": {

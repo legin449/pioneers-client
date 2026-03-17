@@ -8,13 +8,14 @@
  * @returns {void}
  */
 function reportRuntimeError(scope, action, error, context = {}) {
-    const normalizedError = error instanceof Error ? error : new Error(String(error || 'unknown error'));
+    const normalizedError =
+        error instanceof Error ? error : new Error(String(error || 'unknown error'));
     const payload = {
         scope,
         action,
         error: normalizedError.message,
         stack: normalizedError.stack,
-        ...context
+        ...context,
     };
 
     if (typeof window.logger === 'function') {
@@ -36,7 +37,7 @@ export function initRuntimeErrors() {
         reportRuntimeError('runtime', 'window-error', event.error || event.message, {
             filename: event.filename,
             lineno: event.lineno,
-            colno: event.colno
+            colno: event.colno,
         });
     });
 

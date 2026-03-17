@@ -1,4 +1,4 @@
-import {getCaller, getCallee} from '../features/auth/auth-state.js';
+import { getCaller, getCallee } from '../features/auth/auth-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 import { getLocalCameraDisplayTrack } from './camera-background.js';
@@ -18,8 +18,8 @@ function hasActiveLiveKitSession() {
  * @returns {string}
  */
 function getAvatarInitial() {
-    const source = (getCaller() || "").trim();
-    if (!source) return "?";
+    const source = (getCaller() || '').trim();
+    if (!source) return '?';
     return source[0].toUpperCase();
 }
 
@@ -42,7 +42,7 @@ function getAvatarInitialByName(name) {
  * @returns {string}
  */
 function getAvatarColor(name) {
-    const palette = ["#EE6A59", "#F9AC67", "#4CAF50", "#3F51B5", "#009688", "#795548"];
+    const palette = ['#EE6A59', '#F9AC67', '#4CAF50', '#3F51B5', '#009688', '#795548'];
     let hash = 0;
     for (let i = 0; i < name.length; i += 1) {
         hash = (hash * 31 + name.charCodeAt(i)) | 0;
@@ -56,32 +56,28 @@ function getAvatarColor(name) {
  * @returns {void}
  */
 export function syncLocalAvatarTile() {
-    const hasCallSession = Boolean(
-        hasActiveLiveKitSession() ||
-        hasActiveCallRuntime()
-    );
+    const hasCallSession = Boolean(hasActiveLiveKitSession() || hasActiveCallRuntime());
 
     if (hasCallSession) {
         ensureLocalCameraTile();
         ensureVideoTrackForCameraTile();
     }
 
-    const name = (getCaller() || "").trim();
+    const name = (getCaller() || '').trim();
     const isCameraEnabled = Boolean(cameraTrack && cameraTrack.readyState === 'live');
     const hasLocalCameraTile = Boolean(
-        videoManager.streams.has("cameraVideo") ||
-        videoManager.videoElements.has("cameraVideo")
+        videoManager.streams.has('cameraVideo') || videoManager.videoElements.has('cameraVideo')
     );
     const shouldShowAvatar = Boolean((hasCallSession || hasLocalCameraTile) && !isCameraEnabled);
 
     videoManager.setStreamAvatar(
-        "cameraVideo",
+        'cameraVideo',
         getAvatarInitial(),
-        getAvatarColor(name || "user"),
+        getAvatarColor(name || 'user'),
         shouldShowAvatar
     );
 
-    const localCameraVideo = videoManager.videoElements.get("cameraVideo");
+    const localCameraVideo = videoManager.videoElements.get('cameraVideo');
     if (localCameraVideo) {
         localCameraVideo.classList.toggle('avatar-only', shouldShowAvatar);
     }
@@ -97,13 +93,13 @@ export function ensureLocalCameraTile() {
         cameraStream = new MediaStream();
     }
 
-    if (!videoManager.streams.has("cameraVideo")) {
-        videoManager.addStream(cameraStream, "cameraVideo", {
-            muted: true
+    if (!videoManager.streams.has('cameraVideo')) {
+        videoManager.addStream(cameraStream, 'cameraVideo', {
+            muted: true,
         });
     }
 
-    const localCameraVideo = videoManager.videoElements.get("cameraVideo");
+    const localCameraVideo = videoManager.videoElements.get('cameraVideo');
     if (localCameraVideo) {
         localCameraVideo.volume = 0;
         localCameraVideo.muted = true;
@@ -134,22 +130,23 @@ export function recreateLocalCameraStream() {
     if (previousStream && previousStream !== nextStream) {
         previousStream.getTracks().forEach((track) => {
             previousStream.removeTrack(track);
-            const isActiveSharedTrack = track === micTrack || track === cameraTrack || track === liveCameraTrack;
+            const isActiveSharedTrack =
+                track === micTrack || track === cameraTrack || track === liveCameraTrack;
             if (!isActiveSharedTrack && track.readyState === 'live') {
                 track.stop();
             }
         });
     }
 
-    if (!videoManager.streams.has("cameraVideo")) {
-        videoManager.addStream(cameraStream, "cameraVideo", {
-            muted: true
+    if (!videoManager.streams.has('cameraVideo')) {
+        videoManager.addStream(cameraStream, 'cameraVideo', {
+            muted: true,
         });
         return;
     }
 
-    videoManager.streams.set("cameraVideo", cameraStream);
-    const videoElement = videoManager.videoElements.get("cameraVideo");
+    videoManager.streams.set('cameraVideo', cameraStream);
+    const videoElement = videoManager.videoElements.get('cameraVideo');
     if (videoElement) {
         videoElement.srcObject = cameraStream;
         videoElement.volume = 0;
@@ -164,10 +161,7 @@ export function recreateLocalCameraStream() {
  * @returns {boolean}
  */
 function hasCallSessionNow() {
-    return Boolean(
-        hasActiveLiveKitSession() ||
-        hasActiveCallRuntime()
-    );
+    return Boolean(hasActiveLiveKitSession() || hasActiveCallRuntime());
 }
 
 /**
@@ -186,9 +180,9 @@ export function stopAvatarVideoTrack() {
  * @returns {boolean}
  */
 function hasLiveVideoTrack(stream) {
-    return stream.getVideoTracks().some((track) => (
-        track.readyState === 'live' && !track.muted && track.enabled !== false
-    ));
+    return stream
+        .getVideoTracks()
+        .some((track) => track.readyState === 'live' && !track.muted && track.enabled !== false);
 }
 
 function isCameraAvatarEligibleStreamId(streamId) {

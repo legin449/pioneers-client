@@ -16,7 +16,7 @@ const incomingState = {
     ringLoopTimeoutId: null,
     ringActive: false,
     responseTimeoutId: null,
-    pendingCall: null
+    pendingCall: null,
 };
 
 function hasActiveLiveKitSession() {
@@ -115,10 +115,9 @@ function getIncomingCallElements() {
         container: document.getElementById('incoming-call-container'),
         callerName: document.getElementById('incoming-caller-name'),
         acceptButton: document.getElementById('accept-call'),
-        rejectButton: document.getElementById('reject-call')
+        rejectButton: document.getElementById('reject-call'),
     };
 }
-
 
 export function initIncomingCallUI() {
     if (incomingUiInitialized) {

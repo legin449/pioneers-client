@@ -1,4 +1,4 @@
-import {t} from '../../ui/i18n.js';
+import { t } from '../../ui/i18n.js';
 
 // Lazy import to avoid circular dependency
 let renderUsersListFn = null;
@@ -11,9 +11,19 @@ async function getRenderUsersList() {
 }
 
 function renderUsersList() {
-    getRenderUsersList().then(fn => fn()).catch(() => {});
+    getRenderUsersList()
+        .then((fn) => fn())
+        .catch(() => {});
 }
-import { requestChatHistory, sendChatMessage, uploadFile, getFileUrl, editMessage, deleteMessage, requestUnreadMessages } from '../presence/signal-transport.js';
+import {
+    requestChatHistory,
+    sendChatMessage,
+    uploadFile,
+    getFileUrl,
+    editMessage,
+    deleteMessage,
+    requestUnreadMessages,
+} from '../presence/signal-transport.js';
 import { getCaller } from '../auth/auth-state.js';
 
 const chatTitle = document.getElementById('chat-title');
@@ -49,41 +59,50 @@ let recordingSeconds = 0;
  */
 function parseMarkdown(text) {
     if (!text) return '';
-    
+
     let html = text;
-    
+
     // Escape HTML first
     html = html.replace(/&/g, '&amp;');
     html = html.replace(/</g, '&lt;');
     html = html.replace(/>/g, '&gt;');
-    
+
     // Code blocks: ```code``` - store raw code in data attribute
-    html = html.replace(/```([\s\S]*?)```/g, function(match, code) {
+    html = html.replace(/```([\s\S]*?)```/g, function (match, code) {
         // Create unique ID for this code block
         const id = 'code-' + Math.random().toString(36).substr(2, 9);
         // Store raw code (already HTML-escaped) in a way that preserves newlines
         const rawCode = code.trim();
-        return '<pre class="code-pre" data-raw="' + encodeURIComponent(rawCode) + '"><code>' + rawCode + '</code></pre>';
+        return (
+            '<pre class="code-pre" data-raw="' +
+            encodeURIComponent(rawCode) +
+            '"><code>' +
+            rawCode +
+            '</code></pre>'
+        );
     });
-    
+
     // Inline code: `text`
     html = html.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
-    
+
     // Bold: **text**
     html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    
+
     // Italic: *text*
     html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    
+
     // Strikethrough: ~~text~~
     html = html.replace(/~~([^~]+)~~/g, '<del>$1</del>');
-    
+
     // Links: [text](url)
-    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    
+    html = html.replace(
+        /\[([^\]]+)\]\(([^)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    );
+
     // Newlines
     html = html.replace(/\n/g, '<br>');
-    
+
     return html;
 }
 
@@ -159,21 +178,21 @@ function renderFileAttachment(file) {
         img.src = getFileUrl(file.filename);
         img.alt = file.originalName;
         img.loading = 'lazy';
-       img.addEventListener('contextmenu', (e) => showImageContextMenu(e, file));
-       img.addEventListener('click', () => showImageOverlay(img.src, file.originalName));
-       container.appendChild(img);
+        img.addEventListener('contextmenu', (e) => showImageContextMenu(e, file));
+        img.addEventListener('click', () => showImageOverlay(img.src, file.originalName));
+        container.appendChild(img);
     } else if (file.mimeType === 'video/webm' || file.originalName.endsWith('.webm')) {
         // Video circle (like Telegram)
         const videoContainer = document.createElement('div');
         videoContainer.className = 'video-circle-container';
-        
+
         const video = document.createElement('video');
         video.className = 'video-circle';
         video.src = getFileUrl(file.filename);
         video.muted = true;
         video.loop = true;
         video.playsInline = true;
-        
+
         // Auto-play on hover
         videoContainer.addEventListener('mouseenter', () => {
             video.play().catch(() => {});
@@ -182,7 +201,7 @@ function renderFileAttachment(file) {
             video.pause();
             video.currentTime = 0;
         });
-        
+
         // Click to expand
         videoContainer.addEventListener('click', () => {
             if (video.classList.contains('video-circle-playing')) {
@@ -194,30 +213,37 @@ function renderFileAttachment(file) {
                 video.play().catch(() => {});
             }
         });
-        
+
         const overlay = document.createElement('div');
         overlay.className = 'video-circle-overlay';
-        overlay.innerHTML = '<svg class="video-circle-play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
-        
+        overlay.innerHTML =
+            '<svg class="video-circle-play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
+
         videoContainer.appendChild(video);
         videoContainer.appendChild(overlay);
         container.appendChild(videoContainer);
     } else if (isVideoType(file.mimeType)) {
-       const video = document.createElement('video');
-       video.className = 'chat-message-video';
-       video.src = getFileUrl(file.filename);
-       video.controls = true;
-       container.appendChild(video);
-       video.addEventListener('click', () => showVideoOverlay(video.src, file.originalName));
-   } else if (file.mimeType === 'audio/webm' || file.mimeType === 'audio/ogg' || file.originalName.endsWith('.webm') || file.originalName.endsWith('.ogg')) {
+        const video = document.createElement('video');
+        video.className = 'chat-message-video';
+        video.src = getFileUrl(file.filename);
+        video.controls = true;
+        container.appendChild(video);
+        video.addEventListener('click', () => showVideoOverlay(video.src, file.originalName));
+    } else if (
+        file.mimeType === 'audio/webm' ||
+        file.mimeType === 'audio/ogg' ||
+        file.originalName.endsWith('.webm') ||
+        file.originalName.endsWith('.ogg')
+    ) {
         // Voice message
         const voiceContainer = document.createElement('div');
         voiceContainer.className = 'voice-message';
-        
+
         const playBtn = document.createElement('button');
         playBtn.className = 'voice-play-btn';
-        playBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
-        
+        playBtn.innerHTML =
+            '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
+
         const waveform = document.createElement('div');
         waveform.className = 'voice-waveform';
         // Generate fake waveform
@@ -228,37 +254,39 @@ function renderFileAttachment(file) {
             bar.style.animationDelay = `${i * 0.05}s`;
             waveform.appendChild(bar);
         }
-        
+
         const audio = document.createElement('audio');
         audio.src = getFileUrl(file.filename);
         audio.style.display = 'none';
-        
+
         const duration = document.createElement('span');
         duration.className = 'voice-duration';
         duration.textContent = '0:00';
-        
+
         audio.addEventListener('loadedmetadata', () => {
             const mins = Math.floor(audio.duration / 60);
             const secs = Math.floor(audio.duration % 60);
             duration.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
         });
-        
+
         audio.addEventListener('timeupdate', () => {
             const mins = Math.floor(audio.currentTime / 60);
             const secs = Math.floor(audio.currentTime % 60);
             duration.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
         });
-        
+
         playBtn.addEventListener('click', () => {
             if (audio.paused) {
                 audio.play().catch(() => {});
-                playBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" fill="currentColor"/></svg>';
+                playBtn.innerHTML =
+                    '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" fill="currentColor"/></svg>';
             } else {
                 audio.pause();
-                playBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
+                playBtn.innerHTML =
+                    '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
             }
         });
-        
+
         voiceContainer.appendChild(playBtn);
         voiceContainer.appendChild(waveform);
         voiceContainer.appendChild(duration);
@@ -290,7 +318,7 @@ function renderFileAttachment(file) {
  */
 function showMessageContextMenu(e, message) {
     e.preventDefault();
-    
+
     // Remove any existing context menu
     const existingMenu = document.querySelector('.message-context-menu');
     if (existingMenu) {
@@ -300,31 +328,31 @@ function showMessageContextMenu(e, message) {
     if (existingImageMenu) {
         existingImageMenu.remove();
     }
-    
+
     const menu = document.createElement('div');
     menu.className = 'message-context-menu';
     menu.innerHTML = `
         <div class="context-menu-item" data-action="edit">Edit</div>
         <div class="context-menu-item" data-action="delete">Delete</div>
     `;
-    
+
     menu.style.left = `${e.pageX}px`;
     menu.style.top = `${e.pageY}px`;
-    
+
     document.body.appendChild(menu);
-    
+
     menu.querySelector('[data-action="edit"]').addEventListener('click', () => {
         startEditingMessage(message);
         menu.remove();
     });
-    
+
     menu.querySelector('[data-action="delete"]').addEventListener('click', () => {
         if (confirm('Delete this message?')) {
             deleteMessageFromChat(message.id, activeChatUser);
         }
         menu.remove();
     });
-    
+
     // Close menu on click outside
     setTimeout(() => {
         document.addEventListener('click', function closeMenu() {
@@ -338,10 +366,10 @@ function startEditingMessage(message) {
     editingMessageId = message.id;
     chatInput.value = message.text;
     chatInput.focus();
-    
+
     // Update send button to show edit mode
     chatSend.innerHTML = '<span>Edit</span>';
-    
+
     // Add cancel button if not exists
     if (!document.getElementById('cancel-edit-btn')) {
         const cancelBtn = document.createElement('button');
@@ -356,8 +384,9 @@ function startEditingMessage(message) {
 function cancelEditing() {
     editingMessageId = null;
     chatInput.value = '';
-    chatSend.innerHTML = '<span>Send</span><span class="btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.01 21L23 12L2.01 3L2 10L17 12L2 14L2.01 21Z" fill="currentColor"/></svg></span>';
-    
+    chatSend.innerHTML =
+        '<span>Send</span><span class="btn-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.01 21L23 12L2.01 3L2 10L17 12L2 14L2.01 21Z" fill="currentColor"/></svg></span>';
+
     const cancelBtn = document.getElementById('cancel-edit-btn');
     if (cancelBtn) {
         cancelBtn.remove();
@@ -366,15 +395,15 @@ function cancelEditing() {
 
 function deleteMessageFromChat(messageId, partner) {
     deleteMessage(messageId, partner);
-    
+
     // Remove from local store
     const history = chatStore.get(partner) || [];
-    const index = history.findIndex(m => m.id === messageId);
+    const index = history.findIndex((m) => m.id === messageId);
     if (index !== -1) {
         history.splice(index, 1);
         chatStore.set(partner, history);
     }
-    
+
     if (activeChatUser === partner) {
         renderChatMessages(history);
     }
@@ -383,7 +412,7 @@ function deleteMessageFromChat(messageId, partner) {
 function showImageContextMenu(e, file) {
     e.preventDefault();
     e.stopPropagation();
-    
+
     // Remove any existing context menu
     const existingMenu = document.querySelector('.image-context-menu');
     if (existingMenu) {
@@ -393,23 +422,23 @@ function showImageContextMenu(e, file) {
     if (existingMsgMenu) {
         existingMsgMenu.remove();
     }
-    
+
     const menu = document.createElement('div');
     menu.className = 'image-context-menu';
     menu.innerHTML = `
         <div class="context-menu-item" data-action="download">Download image</div>
     `;
-    
+
     menu.style.left = `${e.pageX}px`;
     menu.style.top = `${e.pageY}px`;
-    
+
     document.body.appendChild(menu);
-    
+
     menu.querySelector('[data-action="download"]').addEventListener('click', () => {
         downloadFile(file.filename, file.originalName);
         menu.remove();
     });
-    
+
     // Close menu on click outside
     setTimeout(() => {
         document.addEventListener('click', function closeMenu() {
@@ -464,13 +493,13 @@ function renderChatMessages(messages, scrollToBottom = true) {
         const isOutgoing = message.from === me;
 
         const item = document.createElement('div');
-        
+
         // Check if this is a system message
         if (message.isSystem) {
             console.log('Rendering system message:', message);
             item.className = 'chat-message system-message';
             item.dataset.messageId = message.id;
-            
+
             const textEl = document.createElement('div');
             textEl.className = 'system-message-text';
             textEl.textContent = message.text;
@@ -478,7 +507,7 @@ function renderChatMessages(messages, scrollToBottom = true) {
             chatMessages.appendChild(item);
             return;
         }
-        
+
         item.className = `chat-message ${isOutgoing ? 'outgoing' : 'incoming'}`;
         item.dataset.messageId = message.id;
 
@@ -499,13 +528,18 @@ function renderChatMessages(messages, scrollToBottom = true) {
         if (message.file) {
             const fileAttachment = renderFileAttachment(message.file);
             content.appendChild(fileAttachment);
-            
+
             // Add media class for video circles and voice messages (no bubble)
-            const isVideoCircle = message.file.mimeType === 'video/webm' || message.file.originalName?.endsWith('.webm');
-            const isVoice = message.file.mimeType === 'audio/webm' || message.file.mimeType === 'audio/ogg' || 
-                           message.file.originalName?.endsWith('.webm') || message.file.originalName?.endsWith('.ogg');
+            const isVideoCircle =
+                message.file.mimeType === 'video/webm' ||
+                message.file.originalName?.endsWith('.webm');
+            const isVoice =
+                message.file.mimeType === 'audio/webm' ||
+                message.file.mimeType === 'audio/ogg' ||
+                message.file.originalName?.endsWith('.webm') ||
+                message.file.originalName?.endsWith('.ogg');
             const isOnlyMedia = (isVideoCircle || isVoice) && !message.text;
-            
+
             if (isOnlyMedia) {
                 item.classList.add('chat-message-media');
             }
@@ -513,7 +547,7 @@ function renderChatMessages(messages, scrollToBottom = true) {
 
         item.appendChild(meta);
         item.appendChild(content);
-        
+
         // Add right-click context menu for own messages
         if (isOutgoing) {
             item.addEventListener('contextmenu', (e) => showMessageContextMenu(e, message));
@@ -524,16 +558,18 @@ function renderChatMessages(messages, scrollToBottom = true) {
     if (scrollToBottom) {
         chatMessages.scrollTop = chatMessages.scrollHeight;
     } else {
-        chatMessages.scrollTop = chatMessages.scrollHeight - previousScrollHeight + previousScrollTop;
+        chatMessages.scrollTop =
+            chatMessages.scrollHeight - previousScrollHeight + previousScrollTop;
     }
-    
+
     // Attach copy button handlers - use event delegation
-    chatMessages.querySelectorAll('.code-pre').forEach(pre => {
+    chatMessages.querySelectorAll('.code-pre').forEach((pre) => {
         const btn = document.createElement('button');
         btn.className = 'code-copy-btn';
-        btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+        btn.innerHTML =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
         btn.title = 'Copy code';
-        btn.onclick = function() {
+        btn.onclick = function () {
             // Get raw code from data attribute
             const rawCode = pre.getAttribute('data-raw');
             let code;
@@ -544,26 +580,28 @@ function renderChatMessages(messages, scrollToBottom = true) {
                 code = pre.querySelector('code').textContent;
             }
             navigator.clipboard.writeText(code).then(() => {
-                this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+                this.innerHTML =
+                    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
                 this.classList.add('copied');
                 const btnEl = this;
                 setTimeout(() => {
-                    btnEl.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+                    btnEl.innerHTML =
+                        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
                     btnEl.classList.remove('copied');
                 }, 2000);
             });
         };
-        
+
         const wrapper = document.createElement('div');
         wrapper.className = 'code-block';
         pre.parentNode.insertBefore(wrapper, pre);
         wrapper.appendChild(btn);
         wrapper.appendChild(pre);
     });
-    
+
     // Old copy button handlers (for backward compatibility)
-    chatMessages.querySelectorAll('.code-copy-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
+    chatMessages.querySelectorAll('.code-copy-btn').forEach((btn) => {
+        btn.addEventListener('click', function () {
             const codeId = this.getAttribute('data-code-id');
             const codeElement = document.getElementById(codeId);
             if (codeElement) {
@@ -577,10 +615,12 @@ function renderChatMessages(messages, scrollToBottom = true) {
                     code = codeElement.textContent;
                 }
                 navigator.clipboard.writeText(code).then(() => {
-                    this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+                    this.innerHTML =
+                        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
                     this.classList.add('copied');
                     setTimeout(() => {
-                        this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+                        this.innerHTML =
+                            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
                         this.classList.remove('copied');
                     }, 2000);
                 });
@@ -596,23 +636,23 @@ function renderChatMessages(messages, scrollToBottom = true) {
  */
 function showFilePreview(file) {
     pendingFiles = [file];
-    
+
     // Remove existing preview
     const existingPreview = document.querySelector('.file-preview');
     if (existingPreview) {
         existingPreview.remove();
     }
-    
+
     const preview = document.createElement('div');
     preview.className = 'file-preview';
-    
+
     if (file.type.startsWith('image/')) {
         const img = document.createElement('img');
         img.className = 'file-preview-image';
         img.src = URL.createObjectURL(file);
         preview.appendChild(img);
     }
-    
+
     const info = document.createElement('div');
     info.className = 'file-preview-info';
     info.innerHTML = `
@@ -620,19 +660,19 @@ function showFilePreview(file) {
         <span class="file-preview-size">(${formatFileSize(file.size)})</span>
         <button class="file-preview-remove" title="Remove file">×</button>
     `;
-    
+
     info.querySelector('.file-preview-remove').addEventListener('click', () => {
         removeFilePreview();
     });
-    
+
     preview.appendChild(info);
-    
+
     // Insert before input
     const messenger = document.querySelector('.messenger');
     if (messenger) {
         messenger.insertBefore(preview, chatInput);
     }
-    
+
     chatStatus.textContent = t('chat.fileReady') || 'File ready to send';
     updateSendButtonState();
 }
@@ -650,7 +690,7 @@ function removeFilePreview() {
     updateSendButtonState();
     if (activeChatUser) {
         const history = chatStore.get(activeChatUser) || [];
-        chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
+        chatStatus.textContent = t('chat.demoHistoryCount', { count: history.length });
     }
 }
 
@@ -685,13 +725,13 @@ function setChatInputState(enabled) {
     if (voiceRecordBtn) {
         voiceRecordBtn.disabled = !enabled;
     }
-    
+
     if (enabled) {
-        chatInput.placeholder = t('chat.messageForUser', {user: activeChatUser});
+        chatInput.placeholder = t('chat.messageForUser', { user: activeChatUser });
     } else {
         chatInput.placeholder = t('chat.selectInterlocutor');
     }
-    
+
     updateSendButtonState();
 }
 
@@ -714,7 +754,7 @@ async function loadChatHistory(user, limit = 100, offset = 0) {
 
     console.log('Requesting chat history for:', user, 'limit:', limit, 'offset:', offset);
     const sent = requestChatHistory(user, limit, offset);
-    
+
     if (!sent) {
         console.error('Failed to send chat history request - WebSocket not connected');
         isLoadingHistory = false;
@@ -760,7 +800,7 @@ async function openChatWithUser(username) {
     chatMeta.set(activeChatUser, {
         offset: 0,
         hasMore: true,
-        totalCount: 0
+        totalCount: 0,
     });
 
     if (!chatStore.has(activeChatUser)) {
@@ -768,7 +808,6 @@ async function openChatWithUser(username) {
     }
 
     await loadChatHistory(activeChatUser);
-    
 }
 
 /**
@@ -782,7 +821,7 @@ function appendMessage(user, message) {
     console.log('appendMessage called:', { user, isSystem: message.isSystem, text: message.text });
     const history = chatStore.get(user) || [];
 
-    const exists = history.some(m => m.id === message.id);
+    const exists = history.some((m) => m.id === message.id);
     if (exists) {
         return;
     }
@@ -794,7 +833,7 @@ function appendMessage(user, message) {
         text: message.text,
         timestamp: new Date(message.createdAt || message.timestamp).getTime(),
         file: message.file || null,
-        isSystem: message.isSystem || false
+        isSystem: message.isSystem || false,
     };
 
     history.push(formattedMessage);
@@ -803,9 +842,9 @@ function appendMessage(user, message) {
     // Update last interaction time
     lastInteraction.set(user, formattedMessage.timestamp);
 
-    const myUsername = getCaller() || "me";
+    const myUsername = getCaller() || 'me';
     const isIncomingMessage = Boolean(message && message.from && message.from !== myUsername);
-    if (isIncomingMessage && typeof playAppNotificationSound === "function") {
+    if (isIncomingMessage && typeof playAppNotificationSound === 'function') {
         playAppNotificationSound('new-chat-message');
     }
 
@@ -822,25 +861,25 @@ function appendMessage(user, message) {
         chatMessages.scrollTop = chatMessages.scrollHeight;
         const meta = chatMeta.get(user);
         if (meta) {
-            chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
+            chatStatus.textContent = t('chat.demoHistoryCount', { count: history.length });
         }
     }
 }
 function prependMessages(user, messages) {
     const history = chatStore.get(user) || [];
 
-    const formattedMessages = messages.map(msg => ({
+    const formattedMessages = messages.map((msg) => ({
         id: msg.id,
         from: msg.sender,
         to: msg.receiver,
         text: msg.text,
         timestamp: new Date(msg.createdAt).getTime(),
         file: msg.file || null,
-        isSystem: msg.isSystem || false
+        isSystem: msg.isSystem || false,
     }));
 
-    const existingIds = new Set(history.map(m => m.id));
-    const newMessages = formattedMessages.filter(m => !existingIds.has(m.id));
+    const existingIds = new Set(history.map((m) => m.id));
+    const newMessages = formattedMessages.filter((m) => !existingIds.has(m.id));
 
     chatStore.set(user, [...newMessages, ...history]);
 
@@ -859,7 +898,7 @@ async function loadMoreMessages() {
     }
 
     const offset = meta.offset + 100;
-    chatMeta.set(activeChatUser, {...meta, offset});
+    chatMeta.set(activeChatUser, { ...meta, offset });
 
     await loadChatHistory(activeChatUser, 100, offset);
 }
@@ -884,16 +923,16 @@ async function sendCurrentMessage() {
     // Handle editing
     if (editingMessageId !== null) {
         editMessage(editingMessageId, text, activeChatUser);
-        
+
         // Update local store
         const history = chatStore.get(activeChatUser) || [];
-        const msg = history.find(m => m.id === editingMessageId);
+        const msg = history.find((m) => m.id === editingMessageId);
         if (msg) {
             msg.text = text;
             msg.editedAt = new Date().toISOString();
         }
         renderChatMessages(history);
-        
+
         cancelEditing();
         return;
     }
@@ -901,15 +940,15 @@ async function sendCurrentMessage() {
     // Upload files first if present
     if (hasFiles) {
         chatStatus.textContent = t('chat.uploading') || 'Uploading...';
-        
+
         try {
             for (const file of pendingFiles) {
-               const uploadedFile = await uploadFile(file);
-               sendChatMessage(activeChatUser, text, uploadedFile.id);
-           }
-           removeFilesPreview();
+                const uploadedFile = await uploadFile(file);
+                sendChatMessage(activeChatUser, text, uploadedFile.id);
+            }
+            removeFilesPreview();
             removeFilePreview();
-       } catch (error) {
+        } catch (error) {
             console.error('Failed to upload files:', error);
             chatStatus.textContent = t('chat.uploadFailed') || 'Upload failed';
             return;
@@ -918,11 +957,11 @@ async function sendCurrentMessage() {
         // Send message without file
         sendChatMessage(activeChatUser, text, null);
     }
-    
+
     // Update last interaction time
     lastInteraction.set(activeChatUser, Date.now());
     renderUsersList();
-    
+
     chatInput.value = '';
     autoResizeTextarea();
     updateSendButtonState();
@@ -952,23 +991,23 @@ let pendingFiles = [];
 function showFilesPreview(files) {
     // Remove existing preview
     removeFilesPreview();
-    
+
     pendingFiles = files;
-    
+
     if (files.length === 1) {
         showFilePreview(files[0]);
         return;
     }
-    
+
     // Create container for multiple files
     const container = document.createElement('div');
     container.className = 'pending-files-container';
     container.id = 'pending-files-preview';
-    
+
     files.forEach((file, index) => {
         const thumb = document.createElement('div');
         thumb.className = 'pending-file-thumb';
-        
+
         if (file.type.startsWith('image/')) {
             const img = document.createElement('img');
             img.src = URL.createObjectURL(file);
@@ -979,7 +1018,7 @@ function showFilesPreview(files) {
             icon.textContent = getFileIcon(file.type);
             thumb.appendChild(icon);
         }
-        
+
         // Remove button
         const removeBtn = document.createElement('div');
         removeBtn.className = 'pending-file-remove';
@@ -993,16 +1032,16 @@ function showFilesPreview(files) {
             }
         };
         thumb.appendChild(removeBtn);
-        
+
         container.appendChild(thumb);
     });
-    
+
     // Insert before input
     const messenger = document.querySelector('.messenger');
     if (messenger) {
         messenger.insertBefore(container, chatInput);
     }
-    
+
     chatStatus.textContent = t('chat.filesReady') || `${files.length} files ready to send`;
     updateSendButtonState();
 }
@@ -1031,7 +1070,7 @@ function getFileIcon(mimeType) {
  */
 function openFilePicker() {
     if (!activeChatUser) return;
-    
+
     let fileInput = document.getElementById('chat-file-input');
     if (!fileInput) {
         fileInput = document.createElement('input');
@@ -1053,7 +1092,7 @@ function openFilePicker() {
  * @returns {void}
  */
 export function handleIncomingChatMessage(message) {
-    const {from, to, data} = message;
+    const { from, to, data } = message;
     const myUsername = getCaller() || 'me';
     const chatPartner = from === myUsername ? to : from;
 
@@ -1063,7 +1102,7 @@ export function handleIncomingChatMessage(message) {
         to: data.receiver || to,
         text: data.text,
         createdAt: data.createdAt,
-        file: data.file || null
+        file: data.file || null,
     });
 }
 
@@ -1075,27 +1114,27 @@ export function handleIncomingChatMessage(message) {
  */
 export function handleChatHistoryResponse(data) {
     console.log('Received chat history response:', data);
-    
-    const {partner, messages, hasMore, offset, totalCount} = data;
+
+    const { partner, messages, hasMore, offset, totalCount } = data;
 
     isLoadingHistory = false;
 
     chatMeta.set(partner, {
         offset: offset || 0,
         hasMore: hasMore || false,
-        totalCount: totalCount || 0
+        totalCount: totalCount || 0,
     });
 
     if (messages && messages.length > 0) {
         if (offset === 0) {
-            const formattedMessages = messages.map(msg => ({
+            const formattedMessages = messages.map((msg) => ({
                 id: msg.id,
                 from: msg.sender,
                 to: msg.receiver,
                 text: msg.text,
                 timestamp: new Date(msg.createdAt).getTime(),
                 file: msg.file || null,
-                isSystem: msg.isSystem || false
+                isSystem: msg.isSystem || false,
             }));
             chatStore.set(partner, formattedMessages.reverse());
 
@@ -1103,7 +1142,9 @@ export function handleChatHistoryResponse(data) {
                 renderChatMessages(chatStore.get(partner));
                 // Scroll to bottom after loading history
                 chatMessages.scrollTop = chatMessages.scrollHeight;
-                chatStatus.textContent = t('chat.demoHistoryCount', {count: formattedMessages.length});
+                chatStatus.textContent = t('chat.demoHistoryCount', {
+                    count: formattedMessages.length,
+                });
             }
         } else {
             prependMessages(partner, messages);
@@ -1124,7 +1165,7 @@ export function handleChatHistoryResponse(data) {
  * @returns {void}
  */
 export function handleUnreadMessagesResponse(data) {
-    const {messages} = data;
+    const { messages } = data;
 
     if (!messages || messages.length === 0) {
         return;
@@ -1132,7 +1173,7 @@ export function handleUnreadMessagesResponse(data) {
 
     const myUsername = getCaller() || 'me';
 
-    messages.forEach(msg => {
+    messages.forEach((msg) => {
         const chatPartner = msg.sender === myUsername ? msg.receiver : msg.sender;
         appendMessage(chatPartner, {
             id: msg.id,
@@ -1140,7 +1181,7 @@ export function handleUnreadMessagesResponse(data) {
             to: msg.receiver,
             text: msg.text,
             createdAt: msg.createdAt,
-            file: msg.file || null
+            file: msg.file || null,
         });
     });
     renderUsersList();
@@ -1202,27 +1243,27 @@ if (chatMessages) {
         e.stopPropagation();
         chatMessages.classList.add('drag-over');
     });
-    
+
     chatMessages.addEventListener('dragleave', (e) => {
         e.preventDefault();
         e.stopPropagation();
         chatMessages.classList.remove('drag-over');
     });
-    
+
     chatMessages.addEventListener('drop', async (e) => {
         e.preventDefault();
         e.stopPropagation();
         chatMessages.classList.remove('drag-over');
-        
+
         if (!activeChatUser) {
             return;
         }
-        
+
         const files = Array.from(e.dataTransfer.files);
         if (files.length === 0) {
             return;
         }
-        
+
         pendingFiles = files;
         showFilesPreview(files);
         updateSendButtonState();
@@ -1235,14 +1276,13 @@ initRecordingButtons();
 setChatInputState(false);
 renderChatMessages([]);
 
-
 export function handleMessageEdited(data) {
     const { messageId, text, editedAt } = data;
     const myUsername = getCaller() || 'me';
-    
+
     // Find and update message in all conversations
     for (const [partner, history] of chatStore.entries()) {
-        const msg = history.find(m => m.id === messageId);
+        const msg = history.find((m) => m.id === messageId);
         if (msg) {
             msg.text = text;
             msg.editedAt = editedAt;
@@ -1256,10 +1296,10 @@ export function handleMessageEdited(data) {
 
 export function handleMessageDeleted(data) {
     const { messageId } = data;
-    
+
     // Find and remove message from all conversations
     for (const [partner, history] of chatStore.entries()) {
-        const index = history.findIndex(m => m.id === messageId);
+        const index = history.findIndex((m) => m.id === messageId);
         if (index !== -1) {
             history.splice(index, 1);
             chatStore.set(partner, history);
@@ -1280,9 +1320,9 @@ export function handleMessageDeleted(data) {
 export function handleSystemMessage(data) {
     console.log('Received system message:', data);
     const { id, type, caller, callee, duration } = data;
-    
+
     let text = '';
-    
+
     switch (type) {
         case 'call_started':
             text = `📞 ${caller} начал звонок с ${callee}`;
@@ -1302,10 +1342,10 @@ export function handleSystemMessage(data) {
         default:
             text = `📞 ${caller} → ${callee}`;
     }
-    
+
     // Use ID from database
     const messageId = id || `system-${Date.now()}`;
-    
+
     // Create system message
     const systemMessage = {
         id: messageId,
@@ -1313,15 +1353,15 @@ export function handleSystemMessage(data) {
         to: callee,
         text: text,
         timestamp: Date.now(),
-        isSystem: true
+        isSystem: true,
     };
-    
+
     // Add to both users' chats
     console.log('Adding system message to chats:', { id: messageId, caller, callee });
     appendMessage(caller, { ...systemMessage, id: `${messageId}-caller` });
     appendMessage(callee, { ...systemMessage, id: `${messageId}-callee` });
 }
-export {onCalleeSelected, openChatWithUser, appendMessage, openFilePicker};
+export { onCalleeSelected, openChatWithUser, appendMessage, openFilePicker };
 
 /**
  * Returns unread messages count for a user.
@@ -1368,7 +1408,7 @@ export function clearUnreadCount(username) {
 function initRecordingButtons() {
     videoRecordBtn = document.getElementById('video-record-btn');
     voiceRecordBtn = document.getElementById('voice-record-btn');
-    
+
     if (videoRecordBtn) {
         videoRecordBtn.addEventListener('click', startVideoRecording);
     }
@@ -1379,17 +1419,16 @@ function initRecordingButtons() {
 
 async function startVideoRecording() {
     if (!activeChatUser) return;
-    
+
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ 
-            video: { width: 640, height: 640, facingMode: 'user' }, 
-            audio: true 
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: 640, height: 640, facingMode: 'user' },
+            audio: true,
         });
-        
+
         recordingStream = stream;
         recordingType = 'video';
         showRecordingPreview(stream, 'video');
-        
     } catch (error) {
         console.error('Failed to start video recording:', error);
         alert('Could not access camera. Please allow camera permissions.');
@@ -1398,14 +1437,13 @@ async function startVideoRecording() {
 
 async function startVoiceRecording() {
     if (!activeChatUser) return;
-    
+
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        
+
         recordingStream = stream;
         recordingType = 'audio';
         showRecordingPreview(stream, 'audio');
-        
     } catch (error) {
         console.error('Failed to start voice recording:', error);
         alert('Could not access microphone. Please allow microphone permissions.');
@@ -1417,7 +1455,7 @@ function showRecordingPreview(stream, type) {
     const container = document.createElement('div');
     container.className = 'video-preview-container';
     container.id = 'recording-preview';
-    
+
     if (type === 'video') {
         container.innerHTML = `
             <div class="video-preview-circle">
@@ -1432,12 +1470,11 @@ function showRecordingPreview(stream, type) {
                 <button class="send" id="send-recording-btn" onclick="window.stopAndSendRecording()" disabled>Send</button>
             </div>
         `;
-        
+
         document.body.appendChild(container);
-        
+
         const video = document.getElementById('recording-video');
         video.srcObject = stream;
-        
     } else {
         container.innerHTML = `
             <div style="text-align: center; color: white;">
@@ -1453,34 +1490,34 @@ function showRecordingPreview(stream, type) {
                 <button class="send" id="send-recording-btn" onclick="window.stopAndSendRecording()" disabled>Send</button>
             </div>
         `;
-        
+
         document.body.appendChild(container);
     }
-    
+
     // Start recording
     recordedChunks = [];
     const mimeType = type === 'video' ? 'video/webm;codecs=vp9' : 'audio/webm';
-    
+
     try {
         mediaRecorder = new MediaRecorder(stream, { mimeType });
     } catch (e) {
         mediaRecorder = new MediaRecorder(stream);
     }
-    
+
     mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
             recordedChunks.push(e.data);
         }
     };
-    
+
     mediaRecorder.start(100);
-    
+
     // Enable send button after 1 second
     setTimeout(() => {
         const sendBtn = document.getElementById('send-recording-btn');
         if (sendBtn) sendBtn.disabled = false;
     }, 1000);
-    
+
     // Start timer
     recordingSeconds = 0;
     recordingTimer = setInterval(() => {
@@ -1494,25 +1531,25 @@ function showRecordingPreview(stream, type) {
     }, 1000);
 }
 
-window.cancelMediaRecording = function() {
+window.cancelMediaRecording = function () {
     stopRecordingPreview();
 };
 
-window.stopAndSendRecording = async function() {
+window.stopAndSendRecording = async function () {
     if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
-    
+
     return new Promise((resolve) => {
         mediaRecorder.onstop = async () => {
-            const blob = new Blob(recordedChunks, { 
-                type: recordingType === 'video' ? 'video/webm' : 'audio/webm' 
+            const blob = new Blob(recordedChunks, {
+                type: recordingType === 'video' ? 'video/webm' : 'audio/webm',
             });
-            
+
             const ext = recordingType === 'video' ? 'webm' : 'ogg';
             const mimeExt = recordingType === 'video' ? 'video/webm' : 'audio/ogg';
             const file = new File([blob], `recording.${ext}`, { type: mimeExt });
-            
+
             stopRecordingPreview();
-            
+
             try {
                 chatStatus.textContent = t('chat.uploading') || 'Uploading...';
                 const uploadedFile = await uploadFile(file);
@@ -1521,10 +1558,10 @@ window.stopAndSendRecording = async function() {
                 console.error('Failed to upload recording:', error);
                 chatStatus.textContent = t('chat.uploadFailed') || 'Upload failed';
             }
-            
+
             resolve();
         };
-        
+
         mediaRecorder.stop();
     });
 };
@@ -1534,17 +1571,17 @@ function stopRecordingPreview() {
         clearInterval(recordingTimer);
         recordingTimer = null;
     }
-    
+
     if (recordingStream) {
-        recordingStream.getTracks().forEach(track => track.stop());
+        recordingStream.getTracks().forEach((track) => track.stop());
         recordingStream = null;
     }
-    
+
     const preview = document.getElementById('recording-preview');
     if (preview) {
         preview.remove();
     }
-    
+
     recordedChunks = [];
     mediaRecorder = null;
 }
@@ -1558,7 +1595,7 @@ function stopRecordingPreview() {
  */
 function showImageOverlay(src, alt = '') {
     hideImageOverlay();
-    
+
     const overlay = document.createElement('div');
     overlay.id = 'image-overlay';
     overlay.className = 'image-overlay';
@@ -1569,10 +1606,10 @@ function showImageOverlay(src, alt = '') {
             <button class="image-overlay-close" title="${t('common.close') || 'Close'}">×</button>
         </div>
     `;
-    
+
     overlay.querySelector('.image-overlay-backdrop').addEventListener('click', hideImageOverlay);
     overlay.querySelector('.image-overlay-close').addEventListener('click', hideImageOverlay);
-    
+
     const handleKeyDown = (e) => {
         if (e.key === 'Escape') {
             hideImageOverlay();
@@ -1580,7 +1617,7 @@ function showImageOverlay(src, alt = '') {
         }
     };
     document.addEventListener('keydown', handleKeyDown);
-    
+
     document.body.appendChild(overlay);
 }
 
@@ -1605,7 +1642,7 @@ function hideImageOverlay() {
  */
 function showVideoOverlay(src, alt = '') {
     hideVideoOverlay();
-    
+
     const overlay = document.createElement('div');
     overlay.id = 'video-overlay';
     overlay.className = 'video-overlay';
@@ -1616,10 +1653,10 @@ function showVideoOverlay(src, alt = '') {
             <button class="video-overlay-close" title="${t('common.close') || 'Close'}">×</button>
         </div>
     `;
-    
+
     overlay.querySelector('.video-overlay-backdrop').addEventListener('click', hideVideoOverlay);
     overlay.querySelector('.video-overlay-close').addEventListener('click', hideVideoOverlay);
-    
+
     const handleKeyDown = (e) => {
         if (e.key === 'Escape') {
             hideVideoOverlay();
@@ -1627,7 +1664,7 @@ function showVideoOverlay(src, alt = '') {
         }
     };
     document.addEventListener('keydown', handleKeyDown);
-    
+
     document.body.appendChild(overlay);
 }
 

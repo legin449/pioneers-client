@@ -14,11 +14,7 @@ let userInviteMenuTarget = null;
 
 function getCurrentUsernames() {
     const runtimeAuth = window.AppRuntime?.state?.auth?.authState || null;
-    const candidates = [
-        getCaller(),
-        runtimeAuth?.username,
-        runtimeAuth?.client
-    ];
+    const candidates = [getCaller(), runtimeAuth?.username, runtimeAuth?.client];
 
     return new Set(
         candidates
@@ -44,7 +40,9 @@ function setCurrentCallee(value) {
 }
 
 function hasActiveLiveKitRoom() {
-    return Boolean(window.AppRuntime?.state?.livekit?.roomName || window.AppRuntime?.state?.livekit?.room);
+    return Boolean(
+        window.AppRuntime?.state?.livekit?.roomName || window.AppRuntime?.state?.livekit?.room
+    );
 }
 
 function inviteUserToCurrentRoom(username) {
@@ -87,7 +85,7 @@ function ensureUserInviteMenu() {
             logger({
                 scope: 'users-panel',
                 action: 'room-invite-sent',
-                username: targetUser
+                username: targetUser,
             });
         } catch (error) {
             console.error('Failed to invite user to current room:', error);
@@ -95,7 +93,7 @@ function ensureUserInviteMenu() {
                 scope: 'users-panel',
                 action: 'room-invite-failed',
                 username: targetUser,
-                error: String(error)
+                error: String(error),
             });
         } finally {
             closeUserInviteMenu();
@@ -192,8 +190,8 @@ export async function GetOnliners() {
         const response = await authFetch('/api/v1/getOnline', {
             method: 'GET',
             headers: {
-                'Content-Type': 'application/json'
-            }
+                'Content-Type': 'application/json',
+            },
         });
 
         if (!response.ok) {
@@ -229,7 +227,7 @@ function normalizeUsers(data) {
             if (entry && typeof entry === 'object') {
                 return {
                     username: entry.username || entry.name || '',
-                    online: entry.online !== false
+                    online: entry.online !== false,
                 };
             }
 
@@ -276,7 +274,7 @@ function createUserItem(user, selectedUsername) {
 
     left.appendChild(status);
     left.appendChild(name);
-    
+
     // Add unread badge
     const unreadCount = getUnreadCount(user.username);
     if (unreadCount > 0) {
@@ -318,7 +316,9 @@ function createUserItem(user, selectedUsername) {
  */
 function renderUsersList() {
     const selectedUsername = getCurrentCallee();
-    const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === selectedUsername);
+    const selectedUserStillOnline = onlineUsersCache.some(
+        (user) => user.username === selectedUsername
+    );
     if (selectedUsername && !selectedUserStillOnline) {
         setCurrentCallee(null);
         notifyCalleeSelected(null);

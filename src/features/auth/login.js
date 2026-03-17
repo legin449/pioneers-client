@@ -1,9 +1,21 @@
-import { loginButton, logoutButton, loginField, passwordField, serverUrlField, loginPanel, app } from '../../ui/dom-elements.js';
+import {
+    loginButton,
+    logoutButton,
+    loginField,
+    passwordField,
+    serverUrlField,
+    loginPanel,
+    app,
+} from '../../ui/dom-elements.js';
 import { getApiUrl, getApiBaseUrl, setServerBaseUrl } from '../../config/server-config.js';
 // socket imported dynamically to avoid circular dependency
 import { saveAuthSession, clearAuthSession, loadAuthSession } from './session-storage.js';
 import { resetCallSession } from '../../core/call-session-runtime.js';
-import { connectWS, clearWsReconnectTimer, setManualWsReconnectVisibility } from '../presence/websocket.js';
+import {
+    connectWS,
+    clearWsReconnectTimer,
+    setManualWsReconnectVisibility,
+} from '../presence/websocket.js';
 import { getApiKey, setCaller, setCallee, setApiKey } from './auth-state.js';
 import { t } from '../../ui/i18n.js';
 
@@ -14,7 +26,7 @@ function getAuthStateStore() {
         runtimeState.auth.authState = {
             username: '',
             password: '',
-            client: ''
+            client: '',
         };
     }
 
@@ -112,7 +124,7 @@ function getCurrentAuthCredentials() {
     return {
         username,
         password,
-        client
+        client,
     };
 }
 
@@ -128,7 +140,7 @@ async function persistAuthSession() {
         password,
         token: String(getApiKey() || ''),
         client,
-        serverUrl: getApiBaseUrl()
+        serverUrl: getApiBaseUrl(),
     };
 
     if (!username || !password || !session.serverUrl) {
@@ -158,9 +170,9 @@ async function requestTokenByCredentials(username, password) {
     const response = await fetch(getApiUrl('/api/v1/login'), {
         method: 'POST',
         headers: {
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ username, password }),
     });
 
     const data = await response.json().catch(() => ({}));
@@ -233,8 +245,8 @@ export async function authFetch(path, init = {}, options = {}) {
         ...init,
         headers: {
             ...(init.headers || {}),
-            'Authorization': `Bearer ${getApiKey() || ''}`
-        }
+            Authorization: `Bearer ${getApiKey() || ''}`,
+        },
     });
 
     if (response.status === 401 && retryOnUnauthorized) {
@@ -244,8 +256,8 @@ export async function authFetch(path, init = {}, options = {}) {
                 ...init,
                 headers: {
                     ...(init.headers || {}),
-                    'Authorization': `Bearer ${getApiKey()}`
-                }
+                    Authorization: `Bearer ${getApiKey()}`,
+                },
             });
         }
     }
@@ -305,7 +317,11 @@ export async function performLogout(options = {}) {
     setManualWsReconnectVisibility(false);
 
     const currentSocket = runtimeState.ws.socket || null;
-    if (currentSocket && (currentSocket.readyState === WebSocket.OPEN || currentSocket.readyState === WebSocket.CONNECTING)) {
+    if (
+        currentSocket &&
+        (currentSocket.readyState === WebSocket.OPEN ||
+            currentSocket.readyState === WebSocket.CONNECTING)
+    ) {
         try {
             currentSocket.close(1000, 'logout');
         } catch (error) {
@@ -386,14 +402,14 @@ async function restoreAuthSessionOnStartup() {
 
     applyAuthFormValues({
         username: stored.username,
-        password: stored.password
+        password: stored.password,
     });
 
     applyAuthState({
         username: stored.username,
         password: stored.password,
         client: stored.client || stored.username,
-        token: stored.token || ''
+        token: stored.token || '',
     });
 
     if (!getApiKey()) {

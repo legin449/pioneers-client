@@ -1,7 +1,18 @@
-import {updateMicButtonState, updateCameraButtonState} from './button-state.js';
-import {syncCameraTrackToLocalTile, syncMicTrackToLocalTile, ensureLocalCameraTile, ensureVideoTrackForCameraTile, recreateLocalCameraStream, stopAvatarVideoTrack, syncLocalAvatarTile} from './avatar.js';
+import { updateMicButtonState, updateCameraButtonState } from './button-state.js';
+import {
+    syncCameraTrackToLocalTile,
+    syncMicTrackToLocalTile,
+    ensureLocalCameraTile,
+    ensureVideoTrackForCameraTile,
+    recreateLocalCameraStream,
+    stopAvatarVideoTrack,
+    syncLocalAvatarTile,
+} from './avatar.js';
 import { logMicrophoneState } from '../ui/app-status.js';
-import { syncLiveKitLocalAudioTrack, syncLiveKitLocalVideoTrack } from '../features/call/livekit.js';
+import {
+    syncLiveKitLocalAudioTrack,
+    syncLiveKitLocalVideoTrack,
+} from '../features/call/livekit.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 import { t } from '../ui/i18n.js';
 import {
@@ -12,23 +23,23 @@ import {
     hasLocalCameraBackground,
     setLocalCameraBackgroundImage,
     supportsLocalCameraBackground,
-    syncLocalCameraTrackPipeline
+    syncLocalCameraTrackPipeline,
 } from './camera-background.js';
 
 const DEFAULT_MIC_CONSTRAINTS = {
     echoCancellation: true,
-    noiseSuppression: true
+    noiseSuppression: true,
 };
 
 const DEFAULT_CAMERA_CONSTRAINTS = {
     width: 1920,
     height: 1080,
-    frameRate: { ideal: 60 }
+    frameRate: { ideal: 60 },
 };
 
 const mediaDeviceState = {
     preferredMicDeviceId: '',
-    preferredCameraDeviceId: ''
+    preferredCameraDeviceId: '',
 };
 
 let cameraBackgroundMenu = null;
@@ -164,9 +175,8 @@ function openLocalCameraContextMenu(x, y) {
     const clearButton = menu.querySelector('[data-action="clear-background"]');
 
     if (meta) {
-        meta.textContent = hasBackground && backgroundName
-            ? backgroundName
-            : t('video.backgroundNotSelected');
+        meta.textContent =
+            hasBackground && backgroundName ? backgroundName : t('video.backgroundNotSelected');
     }
 
     if (chooseButton) {
@@ -282,7 +292,7 @@ function bindMicTrackEnded(track) {
  */
 async function acquireMicStream() {
     const audioConstraints = {
-        ...DEFAULT_MIC_CONSTRAINTS
+        ...DEFAULT_MIC_CONSTRAINTS,
     };
 
     if (mediaDeviceState.preferredMicDeviceId) {
@@ -292,11 +302,12 @@ async function acquireMicStream() {
     try {
         return await navigator.mediaDevices.getUserMedia({
             video: false,
-            audio: audioConstraints
+            audio: audioConstraints,
         });
     } catch (error) {
-        const canFallback = Boolean(mediaDeviceState.preferredMicDeviceId)
-            && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError');
+        const canFallback =
+            Boolean(mediaDeviceState.preferredMicDeviceId) &&
+            (error.name === 'OverconstrainedError' || error.name === 'NotFoundError');
 
         if (!canFallback) {
             throw error;
@@ -305,7 +316,7 @@ async function acquireMicStream() {
         mediaDeviceState.preferredMicDeviceId = '';
         return navigator.mediaDevices.getUserMedia({
             video: false,
-            audio: { ...DEFAULT_MIC_CONSTRAINTS }
+            audio: { ...DEFAULT_MIC_CONSTRAINTS },
         });
     }
 }
@@ -317,7 +328,7 @@ async function acquireMicStream() {
  */
 async function acquireCameraStream() {
     const videoConstraints = {
-        ...DEFAULT_CAMERA_CONSTRAINTS
+        ...DEFAULT_CAMERA_CONSTRAINTS,
     };
 
     if (mediaDeviceState.preferredCameraDeviceId) {
@@ -327,11 +338,12 @@ async function acquireCameraStream() {
     try {
         return await navigator.mediaDevices.getUserMedia({
             video: videoConstraints,
-            audio: false
+            audio: false,
         });
     } catch (error) {
-        const canFallback = Boolean(mediaDeviceState.preferredCameraDeviceId)
-            && (error.name === 'OverconstrainedError' || error.name === 'NotFoundError');
+        const canFallback =
+            Boolean(mediaDeviceState.preferredCameraDeviceId) &&
+            (error.name === 'OverconstrainedError' || error.name === 'NotFoundError');
 
         if (!canFallback) {
             throw error;
@@ -340,7 +352,7 @@ async function acquireCameraStream() {
         mediaDeviceState.preferredCameraDeviceId = '';
         return navigator.mediaDevices.getUserMedia({
             video: { ...DEFAULT_CAMERA_CONSTRAINTS },
-            audio: false
+            audio: false,
         });
     }
 }
@@ -372,7 +384,8 @@ export async function ensureMicTrack(startMuted = true) {
     micStream = stream;
     micTrack = stream.getAudioTracks()[0];
     micTrack.enabled = !startMuted;
-    mediaDeviceState.preferredMicDeviceId = getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
+    mediaDeviceState.preferredMicDeviceId =
+        getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
     syncMicTrackToLocalTile();
     updateMicButtonState();
     notifyMediaDeviceDropdownsUpdated();
@@ -418,7 +431,8 @@ export async function startCameraTrack(forceRestart = false) {
 
     const [track] = stream.getVideoTracks();
     cameraTrack = track;
-    mediaDeviceState.preferredCameraDeviceId = getCurrentCameraDeviceId() || mediaDeviceState.preferredCameraDeviceId;
+    mediaDeviceState.preferredCameraDeviceId =
+        getCurrentCameraDeviceId() || mediaDeviceState.preferredCameraDeviceId;
     const liveKitCameraTrack = await syncLocalCameraTrackPipeline(cameraTrack);
     ensureLocalCameraTile();
     recreateLocalCameraStream();
@@ -513,7 +527,7 @@ export async function toggleCam() {
     try {
         await startCameraTrack();
     } catch (error) {
-        console.error("Error accessing camera: ", error);
+        console.error('Error accessing camera: ', error);
     }
 }
 
@@ -536,8 +550,11 @@ export async function toggleMic() {
         await syncLiveKitLocalAudioTrack(micTrack);
         logMicrophoneState('toggleMic', { stage: 'done' });
     } catch (error) {
-        console.error("Error accessing microphone: ", error);
-        logMicrophoneState('toggleMic', { stage: 'error', message: error && error.message ? error.message : String(error) });
+        console.error('Error accessing microphone: ', error);
+        logMicrophoneState('toggleMic', {
+            stage: 'error',
+            message: error && error.message ? error.message : String(error),
+        });
     }
 }
 
@@ -550,14 +567,14 @@ export async function listInputDevices() {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
         return {
             audioInputs: [],
-            videoInputs: []
+            videoInputs: [],
         };
     }
 
     const devices = await navigator.mediaDevices.enumerateDevices();
     return {
         audioInputs: devices.filter((device) => device.kind === 'audioinput'),
-        videoInputs: devices.filter((device) => device.kind === 'videoinput')
+        videoInputs: devices.filter((device) => device.kind === 'videoinput'),
     };
 }
 
@@ -583,7 +600,8 @@ export async function setPreferredMicDevice(deviceId) {
     micStream = stream;
     micTrack = track;
     micTrack.enabled = wasEnabled;
-    mediaDeviceState.preferredMicDeviceId = getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
+    mediaDeviceState.preferredMicDeviceId =
+        getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
     bindMicTrackEnded(micTrack);
     syncMicTrackToLocalTile();
     updateMicButtonState();

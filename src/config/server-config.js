@@ -22,7 +22,9 @@ function emitServerUrlChange(serverUrl) {
  * @returns {boolean}
  */
 function isLocalhostHost(hostname) {
-    const normalized = String(hostname || '').trim().toLowerCase();
+    const normalized = String(hostname || '')
+        .trim()
+        .toLowerCase();
     return normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1';
 }
 
@@ -44,7 +46,10 @@ export function normalizeServerBaseUrl(raw) {
         throw new Error('Server URL is invalid');
     }
 
-    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocalhostHost(parsed.hostname))) {
+    if (
+        parsed.protocol !== 'https:' &&
+        !(parsed.protocol === 'http:' && isLocalhostHost(parsed.hostname))
+    ) {
         throw new Error('Insecure protocol is allowed only for localhost. Use https://');
     }
 
@@ -173,7 +178,10 @@ export function setLiveKitTokenUrl(raw) {
  */
 export function setServerBaseUrl(raw) {
     const previousServerBaseUrl = serverBaseUrl;
-    const shouldSyncLiveKitTokenUrl = isDefaultLiveKitTokenUrl(liveKitTokenUrl, previousServerBaseUrl);
+    const shouldSyncLiveKitTokenUrl = isDefaultLiveKitTokenUrl(
+        liveKitTokenUrl,
+        previousServerBaseUrl
+    );
     const normalized = normalizeServerBaseUrl(raw);
     serverBaseUrl = normalized;
     localStorage.setItem(SERVER_URL_STORAGE_KEY, normalized);

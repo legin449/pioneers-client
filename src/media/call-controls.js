@@ -1,11 +1,73 @@
-import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton, buttons, streamProfileTrigger, streamProfileDropdown, streamPresetTrigger, streamPresetDropdown, streamFpsTrigger, streamFpsDropdown, micDeviceTrigger, micDeviceDropdown, cameraDeviceTrigger, cameraDeviceDropdown} from '../ui/dom-elements.js';
+import {
+    callButton,
+    streamButton,
+    cameraButton,
+    endCall,
+    quickMuteAllButton,
+    micButton,
+    screenShareAudioMuteButton,
+    buttons,
+    streamProfileTrigger,
+    streamProfileDropdown,
+    streamPresetTrigger,
+    streamPresetDropdown,
+    streamFpsTrigger,
+    streamFpsDropdown,
+    micDeviceTrigger,
+    micDeviceDropdown,
+    cameraDeviceTrigger,
+    cameraDeviceDropdown,
+} from '../ui/dom-elements.js';
 import { setVideoPanelVisible } from '../ui/dom-elements.js';
-import {beginScreenShareStartPending, finishScreenShareStartPending, isCurrentScreenShareStartAttempt, updateMicButtonState, updateCameraButtonState, updateStreamButtonState, updateScreenShareAudioMuteButtonState, updateQuickMuteAllButtonState} from './button-state.js';
-import {syncLocalAvatarTile, ensureLocalCameraTile} from './avatar.js';
-import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, ensureMicTrack, ensureMicStartsMuted, setPreferredMicDevice, setPreferredCameraDevice, toggleMic, toggleCam, startCameraTrack, stopCameraTrack} from './local-tracks.js';
-import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getScreenShareQualityProfiles, getSelectedScreenShareQualityProfileId, getSelectedScreenShareQualityProfileLabel, getSelectedScreenShareResolutionId, getSelectedScreenShareFps, getScreenShareSettings, setSelectedScreenShareQualityProfileId, setSelectedScreenShareResolutionId, setSelectedScreenShareFps} from './button-state.js';
+import {
+    beginScreenShareStartPending,
+    finishScreenShareStartPending,
+    isCurrentScreenShareStartAttempt,
+    updateMicButtonState,
+    updateCameraButtonState,
+    updateStreamButtonState,
+    updateScreenShareAudioMuteButtonState,
+    updateQuickMuteAllButtonState,
+} from './button-state.js';
+import { syncLocalAvatarTile, ensureLocalCameraTile } from './avatar.js';
+import {
+    listInputDevices,
+    getCurrentMicDeviceId,
+    getCurrentCameraDeviceId,
+    getPreferredMicDeviceId,
+    getPreferredCameraDeviceId,
+    ensureMicTrack,
+    ensureMicStartsMuted,
+    setPreferredMicDevice,
+    setPreferredCameraDevice,
+    toggleMic,
+    toggleCam,
+    startCameraTrack,
+    stopCameraTrack,
+} from './local-tracks.js';
+import {
+    getScreenShareResolutionPresets,
+    getScreenShareFpsPresets,
+    getScreenShareQualityProfiles,
+    getSelectedScreenShareQualityProfileId,
+    getSelectedScreenShareQualityProfileLabel,
+    getSelectedScreenShareResolutionId,
+    getSelectedScreenShareFps,
+    getScreenShareSettings,
+    setSelectedScreenShareQualityProfileId,
+    setSelectedScreenShareResolutionId,
+    setSelectedScreenShareFps,
+} from './button-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
-import { getActiveScreenShareAudioTracks, getScreenShareAudioStream, hasScreenShareAudioTrack, isScreenShareAudioMuted, setScreenShareAudioMutedState, setScreenShareAudioStream, setScreenShareTransmissionPausedState } from './screen-share-runtime.js';
+import {
+    getActiveScreenShareAudioTracks,
+    getScreenShareAudioStream,
+    hasScreenShareAudioTrack,
+    isScreenShareAudioMuted,
+    setScreenShareAudioMutedState,
+    setScreenShareAudioStream,
+    setScreenShareTransmissionPausedState,
+} from './screen-share-runtime.js';
 import { VIDEO_MANAGER_LAYOUT_EVENT_NAME } from '../features/call/videoManager.js';
 import { getCallee } from '../features/auth/auth-state.js';
 import { sendSignalPayload } from '../features/presence/signal-transport.js';
@@ -16,7 +78,7 @@ import {
     startOutgoingLiveKitCall,
     stopLiveKitScreenShare,
     syncLiveKitScreenShareAudioMuted,
-    getActiveLiveKitRoom
+    getActiveLiveKitRoom,
 } from '../features/call/livekit.js';
 import { t } from '../ui/i18n.js';
 
@@ -44,17 +106,15 @@ function buildDisplayMediaConstraints(settings, includeOwnAudioRestriction = tru
         video: {
             width: settings.width,
             height: settings.height,
-            frameRate: { ideal: settings.fps }
-        }
+            frameRate: { ideal: settings.fps },
+        },
     };
 
     if (!isLinuxPlatform()) {
         return constraints;
     }
 
-    constraints.audio = includeOwnAudioRestriction
-        ? { restrictOwnAudio: true }
-        : true;
+    constraints.audio = includeOwnAudioRestriction ? { restrictOwnAudio: true } : true;
 
     return constraints;
 }
@@ -227,7 +287,7 @@ async function startAudioRouterForScreenShare() {
     try {
         await appBridge.invoke('audio-router:start', {
             virtualSinkName: SCREENSHARE_SINK_LABEL,
-            virtualMicName: SCREENSHARE_SOURCE_LABEL
+            virtualMicName: SCREENSHARE_SOURCE_LABEL,
         });
         return true;
     } catch (error) {
@@ -267,7 +327,9 @@ function delay(ms) {
 }
 
 function normalizeDeviceLabel(label) {
-    return String(label || '').trim().toLowerCase();
+    return String(label || '')
+        .trim()
+        .toLowerCase();
 }
 
 function findScreenShareSourceDevice(devices) {
@@ -281,9 +343,10 @@ function findScreenShareSourceDevice(devices) {
         return exactMatch;
     }
 
-    return audioInputs.find((device) =>
-        normalizeDeviceLabel(device.label).includes(targetLabel)
-    ) || null;
+    return (
+        audioInputs.find((device) => normalizeDeviceLabel(device.label).includes(targetLabel)) ||
+        null
+    );
 }
 
 async function resolveScreenShareSourceDeviceId() {
@@ -333,8 +396,8 @@ async function acquireScreenShareVirtualAudioStream() {
             deviceId: { exact: deviceId },
             echoCancellation: false,
             noiseSuppression: false,
-            autoGainControl: false
-        }
+            autoGainControl: false,
+        },
     };
 
     try {
@@ -346,7 +409,7 @@ async function acquireScreenShareVirtualAudioStream() {
 
         return navigator.mediaDevices.getUserMedia({
             video: false,
-            audio: { deviceId: { exact: deviceId } }
+            audio: { deviceId: { exact: deviceId } },
         });
     }
 }
@@ -440,8 +503,8 @@ async function startScreenShare(startAttemptId) {
             }
 
             if (displayStream) {
-                videoManager.addStream(displayStream, "displayVideo", {
-                    muted: true
+                videoManager.addStream(displayStream, 'displayVideo', {
+                    muted: true,
                 });
             }
             applyScreenShareAudioMuteState();
@@ -469,7 +532,7 @@ async function startScreenShare(startAttemptId) {
             return false;
         }
 
-        if (videoManager.streams.has("displayVideo")) {
+        if (videoManager.streams.has('displayVideo')) {
             nextDisplayStream.getTracks().forEach((track) => {
                 if (track.readyState === 'live') {
                     track.stop();
@@ -482,8 +545,8 @@ async function startScreenShare(startAttemptId) {
 
         displayStream = nextDisplayStream;
         applyScreenShareAudioMuteState();
-        videoManager.addStream(displayStream, "displayVideo", {
-            muted: true
+        videoManager.addStream(displayStream, 'displayVideo', {
+            muted: true,
         });
 
         displayStream.getTracks().forEach((track) => {
@@ -516,7 +579,7 @@ function stopScreenShare() {
     stopScreenShareVirtualAudioStream();
     void stopAudioRouterForScreenShare();
 
-    if (!displayStream && !videoManager.streams.has("displayVideo")) {
+    if (!displayStream && !videoManager.streams.has('displayVideo')) {
         return;
     }
 
@@ -526,8 +589,8 @@ function stopScreenShare() {
 
     stopDisplayStreamTracks(displayStream);
 
-    if (videoManager.streams.has("displayVideo")) {
-        videoManager.removeStream("displayVideo");
+    if (videoManager.streams.has('displayVideo')) {
+        videoManager.removeStream('displayVideo');
     }
 
     displayStream = null;
@@ -544,12 +607,13 @@ function captureAllVideoPlaybackStates() {
     const states = {};
     Array.from(videoManager.videoElements.entries()).forEach(([streamId, videoElement]) => {
         if (!videoElement) return;
-        states[streamId] = typeof videoManager.getStreamPlaybackState === 'function'
-            ? videoManager.getStreamPlaybackState(streamId, videoElement)
-            : {
-                muted: Boolean(videoElement.muted),
-                volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1
-            };
+        states[streamId] =
+            typeof videoManager.getStreamPlaybackState === 'function'
+                ? videoManager.getStreamPlaybackState(streamId, videoElement)
+                : {
+                      muted: Boolean(videoElement.muted),
+                      volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1,
+                  };
     });
     return states;
 }
@@ -567,12 +631,13 @@ function registerQuickMuteVideoState(streamId, videoElement) {
     }
 
     if (!quickMuteSnapshot.videoPlaybackStates[streamId]) {
-        quickMuteSnapshot.videoPlaybackStates[streamId] = typeof videoManager.getStreamPlaybackState === 'function'
-            ? videoManager.getStreamPlaybackState(streamId, videoElement)
-            : {
-                muted: Boolean(videoElement.muted),
-                volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1
-            };
+        quickMuteSnapshot.videoPlaybackStates[streamId] =
+            typeof videoManager.getStreamPlaybackState === 'function'
+                ? videoManager.getStreamPlaybackState(streamId, videoElement)
+                : {
+                      muted: Boolean(videoElement.muted),
+                      volume: Number.isFinite(videoElement.volume) ? videoElement.volume : 1,
+                  };
     }
 }
 
@@ -586,10 +651,14 @@ function muteAllVideoPlayback() {
         if (!videoElement) return;
         if (typeof videoManager.applyStreamPlaybackState === 'function') {
             const playbackState = videoManager.getStreamPlaybackState(streamId, videoElement);
-            videoManager.applyStreamPlaybackState(streamId, {
-                ...playbackState,
-                muted: true
-            }, videoElement);
+            videoManager.applyStreamPlaybackState(
+                streamId,
+                {
+                    ...playbackState,
+                    muted: true,
+                },
+                videoElement
+            );
             return;
         }
 
@@ -651,7 +720,7 @@ async function restoreQuickMuteSnapshot() {
 
     restoreAllVideoPlayback(snapshot.videoPlaybackStates);
 
-    if (snapshot.screenWasSharing && !videoManager.streams.has("displayVideo")) {
+    if (snapshot.screenWasSharing && !videoManager.streams.has('displayVideo')) {
         const didStart = await startScreenShare();
         if (!didStart) {
             restored = false;
@@ -681,7 +750,10 @@ async function restoreQuickMuteSnapshot() {
             logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'mic-restored' });
         } catch (error) {
             console.error('Failed to restore microphone after quick mute:', error);
-            logMicrophoneState('restoreQuickMuteSnapshot', { stage: 'mic-restore-failed', message: error && error.message ? error.message : String(error) });
+            logMicrophoneState('restoreQuickMuteSnapshot', {
+                stage: 'mic-restore-failed',
+                message: error && error.message ? error.message : String(error),
+            });
             restored = false;
         }
     }
@@ -707,9 +779,9 @@ async function toggleQuickMuteAll() {
     quickMuteSnapshot = {
         micWasEnabled: Boolean(micTrack && micTrack.readyState === 'live' && micTrack.enabled),
         cameraWasEnabled: Boolean(cameraTrack && cameraTrack.readyState === 'live'),
-        screenWasSharing: videoManager.streams.has("displayVideo"),
+        screenWasSharing: videoManager.streams.has('displayVideo'),
         screenShareAudioWasMuted: isScreenShareAudioMuted(),
-        videoPlaybackStates: captureAllVideoPlaybackStates()
+        videoPlaybackStates: captureAllVideoPlaybackStates(),
     };
 
     muteAllVideoPlayback();
@@ -756,12 +828,24 @@ function formatDeviceLabel(device, index, fallbackPrefix) {
 }
 
 function closeDeviceDropdowns() {
-    [micDeviceDropdown, cameraDeviceDropdown, streamProfileDropdown, streamPresetDropdown, streamFpsDropdown].forEach((dropdown) => {
+    [
+        micDeviceDropdown,
+        cameraDeviceDropdown,
+        streamProfileDropdown,
+        streamPresetDropdown,
+        streamFpsDropdown,
+    ].forEach((dropdown) => {
         if (dropdown) {
             dropdown.classList.remove('show');
         }
     });
-    [micDeviceTrigger, cameraDeviceTrigger, streamProfileTrigger, streamPresetTrigger, streamFpsTrigger].forEach((trigger) => {
+    [
+        micDeviceTrigger,
+        cameraDeviceTrigger,
+        streamProfileTrigger,
+        streamPresetTrigger,
+        streamFpsTrigger,
+    ].forEach((trigger) => {
         if (trigger) {
             trigger.classList.remove('active');
         }
@@ -1038,7 +1122,13 @@ function initMediaDeviceControls() {
     bindDropdownToggle(streamPresetTrigger, streamPresetDropdown);
     bindDropdownToggle(streamFpsTrigger, streamFpsDropdown);
 
-    [micDeviceDropdown, cameraDeviceDropdown, streamProfileDropdown, streamPresetDropdown, streamFpsDropdown]
+    [
+        micDeviceDropdown,
+        cameraDeviceDropdown,
+        streamProfileDropdown,
+        streamPresetDropdown,
+        streamFpsDropdown,
+    ]
         .filter(Boolean)
         .forEach((dropdown) => {
             dropdown.addEventListener('click', (event) => {
@@ -1107,7 +1197,9 @@ callButton.addEventListener('click', async () => {
     }
 
     // Open chat with callee when starting a call (dynamic import to avoid circular dependency)
-    import('../features/chat/chat.js').then(module => module.openChatWithUser(callee)).catch(() => {});
+    import('../features/chat/chat.js')
+        .then((module) => module.openChatWithUser(callee))
+        .catch(() => {});
 
     ensureLocalCameraTile();
     syncLocalAvatarTile();
@@ -1135,7 +1227,7 @@ callButton.addEventListener('click', async () => {
 });
 
 streamButton.addEventListener('click', async () => {
-    if (videoManager.streams.has("displayVideo")) {
+    if (videoManager.streams.has('displayVideo')) {
         stopScreenShare();
     } else {
         const startAttemptId = beginScreenShareStartPending();
@@ -1178,11 +1270,11 @@ if (quickMuteAllButton) {
 }
 
 if (endCall) {
-    endCall.addEventListener("click", async () => {
+    endCall.addEventListener('click', async () => {
         // Check if we're in a group call
         const activeRoom = getActiveLiveKitRoom();
         const isGroupCall = activeRoom && activeRoom.name && activeRoom.name.startsWith('group-');
-        
+
         if (isGroupCall) {
             // For group calls, use the group call leave logic
             const groupChatModule = await import('../features/group-chat/group-chat.js');
@@ -1232,17 +1324,17 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
             return;
         }
 
-        const hadScreenShareTile = videoManager.streams.has("displayVideo");
+        const hadScreenShareTile = videoManager.streams.has('displayVideo');
         displayStream = event?.detail?.stream || null;
         if (!displayStream) {
             setScreenShareTransmissionPausedState(false);
             setScreenShareNoticeVisible(false);
-            if (videoManager.streams.has("displayVideo")) {
-                videoManager.removeStream("displayVideo");
+            if (videoManager.streams.has('displayVideo')) {
+                videoManager.removeStream('displayVideo');
             }
         } else {
-            videoManager.addStream(displayStream, "displayVideo", {
-                muted: true
+            videoManager.addStream(displayStream, 'displayVideo', {
+                muted: true,
             });
         }
 

@@ -89,7 +89,8 @@ const dictionaries = {
         'chat.demoHistoryCount': 'Demo history: {count} messages',
         'chat.demoHello': 'Hi, this is a demo chat with {user}.',
         'chat.demoLoading': 'Okay, history is still loaded from a stub.',
-        'chat.demoRealSource': 'When GET is available on the server, we will connect a real source.',
+        'chat.demoRealSource':
+            'When GET is available on the server, we will connect a real source.',
         'chat.demoReply': 'Demo reply from {user}: "{text}"',
         'version.closeModal': 'Close version modal',
         'version.title': 'Application Version',
@@ -110,7 +111,7 @@ const dictionaries = {
         'quality.smooth': 'Smooth',
         'quality.sharp': 'Sharp',
         'quality.ultra': 'Ultra',
-        'quality.custom': 'Custom'
+        'quality.custom': 'Custom',
     },
     ru: {
         'app.title': 'Electroneers Pioneers',
@@ -169,7 +170,8 @@ const dictionaries = {
         'call.startScreenShare': 'Начать трансляцию экрана',
         'call.stopScreenShare': 'Остановить трансляцию экрана',
         'call.waitingScreenShare': 'Ожидание появления трансляции экрана...',
-        'call.screenSharePreviewPaused': 'Локальный предпросмотр экрана приостановлен, пока окно не в фокусе',
+        'call.screenSharePreviewPaused':
+            'Локальный предпросмотр экрана приостановлен, пока окно не в фокусе',
         'call.screenShareNotActive': 'Трансляция экрана не активна',
         'call.screenShareNoAudioTrack': 'В трансляции экрана нет аудиодорожки',
         'call.unmuteScreenShareAudio': 'Включить звук трансляции экрана',
@@ -223,19 +225,18 @@ const dictionaries = {
         'quality.smooth': 'Плавный',
         'quality.sharp': 'Четкий',
         'quality.ultra': 'Ультра',
-        'quality.custom': 'Пользовательский'
-    }
+        'quality.custom': 'Пользовательский',
+    },
 };
 
 function resolveLocale() {
     const browserNavigator = typeof navigator !== 'undefined' ? navigator : null;
-    const intlLocale = typeof Intl !== 'undefined'
-        ? Intl.DateTimeFormat().resolvedOptions().locale
-        : '';
+    const intlLocale =
+        typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().locale : '';
     const localeCandidates = [
         ...(Array.isArray(browserNavigator?.languages) ? browserNavigator.languages : []),
         browserNavigator?.language,
-        intlLocale
+        intlLocale,
     ]
         .filter(Boolean)
         .map((value) => String(value).toLowerCase());

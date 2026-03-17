@@ -102,7 +102,11 @@ export async function syncLocalCameraTrackPipeline(rawTrack) {
         const trackToDispose = localCameraPublishTrack;
         localCameraPublishTrack = null;
 
-        if (trackToDispose && typeof trackToDispose.getProcessor === 'function' && trackToDispose.getProcessor()) {
+        if (
+            trackToDispose &&
+            typeof trackToDispose.getProcessor === 'function' &&
+            trackToDispose.getProcessor()
+        ) {
             await trackToDispose.stopProcessor().catch(() => {});
         }
 
@@ -142,13 +146,14 @@ export async function syncLocalCameraTrackPipeline(rawTrack) {
     }
 
     const sourceTrackId = getTrackSourceId(rawTrack);
-    const hasAppliedProcessor = Boolean(getCurrentProcessor())
-        && appliedBackgroundImageUrl === selectedBackgroundImageUrl
-        && appliedSourceTrackId === sourceTrackId;
+    const hasAppliedProcessor =
+        Boolean(getCurrentProcessor()) &&
+        appliedBackgroundImageUrl === selectedBackgroundImageUrl &&
+        appliedSourceTrackId === sourceTrackId;
 
     if (!hasAppliedProcessor) {
         const processor = BackgroundProcessor({
-            imagePath: selectedBackgroundImageUrl
+            imagePath: selectedBackgroundImageUrl,
         });
 
         await localCameraPublishTrack.setProcessor(processor, true);
@@ -165,7 +170,11 @@ export async function disposeLocalCameraTrackPipeline(options = {}) {
     const trackToDispose = localCameraPublishTrack;
     localCameraPublishTrack = null;
 
-    if (trackToDispose && typeof trackToDispose.getProcessor === 'function' && trackToDispose.getProcessor()) {
+    if (
+        trackToDispose &&
+        typeof trackToDispose.getProcessor === 'function' &&
+        trackToDispose.getProcessor()
+    ) {
         await trackToDispose.stopProcessor().catch(() => {});
     }
 

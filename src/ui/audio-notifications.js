@@ -4,7 +4,7 @@ const appAudioNotificationsState = {
     lastPlayedAtByKind: Object.create(null),
     outgoingCallLoopTimeoutId: null,
     outgoingCallMelodyActive: false,
-    outgoingCallActiveOscillators: new Set()
+    outgoingCallActiveOscillators: new Set(),
 };
 
 const APP_NOTIFICATION_COOLDOWN_MS = 180;
@@ -70,7 +70,10 @@ function playOutgoingCallBurst(context) {
 }
 
 export function startOutgoingCallMelody() {
-    if (!appAudioNotificationsState.enabled || appAudioNotificationsState.outgoingCallMelodyActive) {
+    if (
+        !appAudioNotificationsState.enabled ||
+        appAudioNotificationsState.outgoingCallMelodyActive
+    ) {
         return;
     }
 

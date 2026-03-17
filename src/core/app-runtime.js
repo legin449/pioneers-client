@@ -6,14 +6,14 @@
             authState: {
                 username: '',
                 password: '',
-                client: ''
+                client: '',
             },
-            tokenRefreshPromise: null
+            tokenRefreshPromise: null,
         },
         call: {
             caller: null,
             callee: null,
-            activeCall: false
+            activeCall: false,
         },
         media: {
             displayStream: null,
@@ -21,13 +21,13 @@
             micStream: null,
             cameraTrack: null,
             micTrack: null,
-            quickMuteSnapshot: null
+            quickMuteSnapshot: null,
         },
         livekit: {
             room: null,
             roomName: '',
             connectionState: 'disconnected',
-            participants: []
+            participants: [],
         },
         ws: {
             socket: null,
@@ -41,14 +41,14 @@
             wsConnectingSince: null,
             wsLastHeartbeatAt: null,
             wsLastPingSentAt: null,
-            wsDisconnectedDuringCall: false
+            wsDisconnectedDuringCall: false,
         },
         ui: {
             incomingCallContainer: null,
             incomingCallerName: null,
             acceptCallButton: null,
-            rejectCallButton: null
-        }
+            rejectCallButton: null,
+        },
     };
 
     function bindAlias(alias, getter, setter) {
@@ -60,29 +60,53 @@
             configurable: true,
             enumerable: false,
             get: getter,
-            set: setter
+            set: setter,
         });
     }
 
     function bindStateAliases() {
-        bindAlias('displayStream', () => state.media.displayStream, (value) => {
-            state.media.displayStream = value;
-        });
-        bindAlias('cameraStream', () => state.media.cameraStream, (value) => {
-            state.media.cameraStream = value;
-        });
-        bindAlias('micStream', () => state.media.micStream, (value) => {
-            state.media.micStream = value;
-        });
-        bindAlias('cameraTrack', () => state.media.cameraTrack, (value) => {
-            state.media.cameraTrack = value;
-        });
-        bindAlias('micTrack', () => state.media.micTrack, (value) => {
-            state.media.micTrack = value;
-        });
-        bindAlias('quickMuteSnapshot', () => state.media.quickMuteSnapshot, (value) => {
-            state.media.quickMuteSnapshot = value;
-        });
+        bindAlias(
+            'displayStream',
+            () => state.media.displayStream,
+            (value) => {
+                state.media.displayStream = value;
+            }
+        );
+        bindAlias(
+            'cameraStream',
+            () => state.media.cameraStream,
+            (value) => {
+                state.media.cameraStream = value;
+            }
+        );
+        bindAlias(
+            'micStream',
+            () => state.media.micStream,
+            (value) => {
+                state.media.micStream = value;
+            }
+        );
+        bindAlias(
+            'cameraTrack',
+            () => state.media.cameraTrack,
+            (value) => {
+                state.media.cameraTrack = value;
+            }
+        );
+        bindAlias(
+            'micTrack',
+            () => state.media.micTrack,
+            (value) => {
+                state.media.micTrack = value;
+            }
+        );
+        bindAlias(
+            'quickMuteSnapshot',
+            () => state.media.quickMuteSnapshot,
+            (value) => {
+                state.media.quickMuteSnapshot = value;
+            }
+        );
     }
 
     bindStateAliases();
@@ -125,6 +149,6 @@
     globalScope.AppRuntime = {
         state,
         on,
-        emit
+        emit,
     };
 })(typeof window !== 'undefined' ? window : globalThis);

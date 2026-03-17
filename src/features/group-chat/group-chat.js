@@ -1084,6 +1084,10 @@ export async function leaveGroupCall(groupChatId) {
         if (livekit.hasActiveLiveKitCall()) {
             await livekit.leaveLiveKitCall('left-group-call');
         }
+
+        // Clear video streams and reset UI state
+        const { emptyStreams } = await import('../../media/call-controls.js');
+        await emptyStreams();
         
         // Update UI
         renderGroupChatsList();

@@ -493,6 +493,13 @@ function scheduleLeaveWhenAlone(room, reason = 'room-empty') {
         return;
     }
 
+    logLiveKit('schedule-leave-when-alone-check', {
+        roomName: room?.name,
+        reason,
+        remoteParticipantCount: getRemoteParticipantCount(room),
+        hadRemoteParticipants: liveKitSessionState.hadRemoteParticipants
+    });
+
     // Don't auto-leave for group calls (room name starts with 'group-')
     const roomName = room?.name || '';
     if (roomName.startsWith('group-')) {
@@ -1402,14 +1409,14 @@ export async function GetLiveKitToken(options = {}) {
             },
             body: JSON.stringify({
                 username,
-                roomName: requestedRoomName || undefined
+                room: requestedRoomName || undefined
             })
         });
 
         const data = await response.json().catch(() => ({}));
         token = typeof data === 'string' ? data : String(data?.token || '');
-        if (data && typeof data === 'object' && typeof data.roomName === 'string' && data.roomName.trim()) {
-            roomName = data.roomName.trim();
+        if (data && typeof data === 'object' && typeof data.room === 'string' && data.room.trim()) {
+            roomName = data.room.trim();
         }
         logLiveKit('token-fetched', {
             requestedRoomName,

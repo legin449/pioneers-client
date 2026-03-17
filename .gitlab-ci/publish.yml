@@ -24,7 +24,7 @@ publish_archlinux:
     - git config --global user.name "$GITLAB_USER_LOGIN"
     
     ## клонируем репозиторий archlinux
-    - git clone https://${GITLAB_USER_LOGIN}:${GITLAB_TOKEN}@${ARCHLINUX_REPO}
+    - git clone --depth 1 --single-branch "https://${GITLAB_USER_LOGIN}:${GITLAB_TOKEN}@${ARCHLINUX_REPO}"
   script:
     - echo "Публикация ${ARCHLINUX_NAME} в archlinux repo"
 

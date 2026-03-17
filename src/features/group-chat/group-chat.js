@@ -518,11 +518,17 @@ function renderGroupMembersList(members) {
     
     const me = getCaller() || 'me';
     const group = groupChats.get(activeGroupChat);
-    const isInCall = activeGroupChat && activeGroupCalls.has(activeGroupChat);
+    const isOwner = group && group.ownerId === me;
     
     // Get participants in active call
     const callParticipants = activeGroupChat ? groupCallParticipants.get(activeGroupChat) : null;
     const callParticipantsNames = callParticipants ? Array.from(callParticipants) : [];
+    
+    // Check if current user is in the call
+    const isInCall = callParticipants && callParticipants.has(me);
+    
+    // Check if there's an active call in this group (has participants)
+    const hasActiveCall = callParticipants && callParticipants.size > 0;
     
     panel.innerHTML = `
         <div class="group-members-header">
@@ -531,8 +537,18 @@ function renderGroupMembersList(members) {
         </div>
         <div class="group-call-actions">
             ${isInCall ? `
+            ${isOwner ? `
+            <button id="end-group-call-btn" class="end-group-call-btn" title="Завершить звонок для всех">
+                📵 Завершить для всех
+            </button>
+            ` : `
             <button id="leave-group-call-btn" class="leave-group-call-btn" title="Покинуть звонок">
                 📞 Покинуть звонок
+            </button>
+            `}
+            ` : hasActiveCall ? `
+            <button id="join-group-call-btn" class="join-group-call-btn" title="Подключиться к звонку">
+                📞 Подключиться
             </button>
             ` : `
             <button id="start-group-call-btn" class="start-group-call-btn" title="Начать групповой звонок">
@@ -571,6 +587,16 @@ function renderGroupMembersList(members) {
    const leaveCallBtn = document.getElementById('leave-group-call-btn');
    if (leaveCallBtn) {
        leaveCallBtn.addEventListener('click', () => leaveGroupCall(activeGroupChat));
+   }
+
+   const joinCallBtn = document.getElementById('join-group-call-btn');
+   if (joinCallBtn) {
+       joinCallBtn.addEventListener('click', joinExistingGroupCall);
+   }
+
+   const endCallBtn = document.getElementById('end-group-call-btn');
+   if (endCallBtn) {
+       endCallBtn.addEventListener('click', () => endGroupCallForAll(activeGroupChat));
    }
 }
 
@@ -630,6 +656,110 @@ async function startGroupCall() {
     } catch (error) {
         console.error('Failed to start group call:', error);
         alert('Не удалось начать звонок: ' + error.message);
+    }
+}
+
+/**
+ * Joins an existing group call.
+ */
+async function joinExistingGroupCall() {
+    if (!activeGroupChat) {
+        console.warn('No active group chat');
+        return;
+    }
+    
+    // Get the existing call data
+    const callData = activeGroupCalls.get(activeGroupChat);
+    if (!callData || !callData.roomName) {
+        console.warn('No active call to join in this group');
+        return;
+    }
+    
+    console.log('Joining existing group call:', activeGroupChat, callData.roomName);
+    
+    try {
+        // Import LiveKit module dynamically
+        const livekit = await import('../call/livekit.js');
+        
+        // Connect to existing LiveKit room
+        const room = await livekit.connectLiveKitRoom({ roomName: callData.roomName });
+        
+        console.log('Joined group call room:', room.name);
+        
+        // Store active group call for current user
+        activeGroupCalls.set(activeGroupChat, {
+            roomName: room.name,
+            startedAt: callData.startedAt,
+            groupId: activeGroupChat
+        });
+        
+        // Add ourselves to participants
+        const me = getCaller() || 'me';
+        addGroupCallParticipant(activeGroupChat, me);
+        
+        // Sync local avatar (shows avatar when camera is off)
+        const avatar = await import('../../media/avatar.js');
+        avatar.syncLocalAvatarTile();
+        
+        // Notify server that we joined the call
+        sendGroupCallJoined(activeGroupChat);
+        
+        // Update UI
+        const group = groupChats.get(activeGroupChat);
+        if (group) {
+            renderGroupMembersList(group.members || []);
+        }
+        
+    } catch (error) {
+        console.error('Failed to join group call:', error);
+        alert('Не удалось подключиться к звонку: ' + error.message);
+    }
+}
+
+/**
+ * Ends group call for all participants (owner only).
+ * @param {number} groupChatId - Group chat ID
+ */
+async function endGroupCallForAll(groupChatId) {
+    const group = groupChats.get(groupChatId);
+    if (!group) {
+        console.warn('Group not found');
+        return;
+    }
+    
+    const me = getCaller() || 'me';
+    if (group.ownerId !== me) {
+        console.warn('Only owner can end call for all');
+        return;
+    }
+    
+    try {
+        // Notify server to end the call for everyone
+        sendSignalPayload('end_group_call', { groupChatId }, null);
+        
+        // Leave LiveKit room
+        const livekit = await import('../call/livekit.js');
+        if (livekit.hasActiveLiveKitCall()) {
+            await livekit.leaveLiveKitCall('group-call-ended');
+        }
+        
+        // Clear local state
+        activeGroupCalls.delete(groupChatId);
+        groupCallParticipants.delete(groupChatId);
+        
+        // Clear video streams and reset UI state
+        const { emptyStreams } = await import('../../media/call-controls.js');
+        await emptyStreams();
+        
+        // Update UI
+        renderGroupChatsList();
+        if (activeGroupChat === groupChatId) {
+            renderGroupMembersList(group.members || []);
+        }
+        
+    } catch (error) {
+        console.error('Failed to end group call:', error);
+        alert('Не удалось завершить звонок: ' + error.message);
     }
 }
 
@@ -1141,6 +1271,40 @@ export function handleGroupCallParticipantLeft(data) {
     removeGroupCallParticipant(groupChatId, username);
     
     // Re-render members list if this is the active group
+    if (activeGroupChat === groupChatId) {
+        const group = groupChats.get(groupChatId);
+        if (group) {
+            renderGroupMembersList(group.members || []);
+        }
+    }
+}
+
+/**
+ * Handles group_call_ended event (call ended by owner).
+ * @param {Object} data - Event data with groupChatId and endedBy
+ */
+export async function handleGroupCallEnded(data) {
+    const { groupChatId, endedBy } = data;
+    console.log('Group call ended by owner:', { groupChatId, endedBy });
+    
+    if (!groupChatId) return;
+    
+    // Clear call state
+    activeGroupCalls.delete(groupChatId);
+    groupCallParticipants.delete(groupChatId);
+    
+    // Leave LiveKit room if we're in it
+    const livekit = await import('../call/livekit.js');
+    if (livekit.hasActiveLiveKitCall()) {
+        await livekit.leaveLiveKitCall('group-call-ended');
+    }
+    
+    // Clear video streams and reset UI state
+    const { emptyStreams } = await import('../../media/call-controls.js');
+    await emptyStreams();
+    
+    // Update UI
+    renderGroupChatsList();
     if (activeGroupChat === groupChatId) {
         const group = groupChats.get(groupChatId);
         if (group) {

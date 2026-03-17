@@ -566,12 +566,15 @@ async function handleWebSocketAppMessage(message) {
    case 'group_call_participant_joined':
        handleGroupCallParticipantJoined(message.data);
        break;
-   case 'group_call_participant_left':
-       handleGroupCallParticipantLeft(message.data);
+  case 'group_call_participant_left':
+      handleGroupCallParticipantLeft(message.data);
+      break;
+   case 'group_call_ended':
+       handleGroupCallEnded(message.data);
        break;
-   case 'active_group_calls':
-       handleActiveGroupCalls(message.data);
-       break;
+  case 'active_group_calls':
+      handleActiveGroupCalls(message.data);
+      break;
    case 'error':
        console.error('Server error:', message.data);
        break;
@@ -978,6 +981,22 @@ function handleGroupCallParticipantLeft(data) {
         })
         .catch((error) => {
             console.error('Failed to handle group call participant left:', error);
+        });
+}
+
+/**
+ * Handles group_call_ended from server.
+ * @param {Object} data - Call ended data
+ */
+function handleGroupCallEnded(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupCallEnded === 'function') {
+                groupChatModule.handleGroupCallEnded(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group call ended:', error);
         });
 }
 

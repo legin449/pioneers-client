@@ -3063,6 +3063,50 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
     transform: translateY(-1px);
 }
 
+.end-group-call-btn {
+    width: 100%;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(145deg, #dc3545, #c82333);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.end-group-call-btn:hover {
+    background: linear-gradient(145deg, #e4606d, #d33a4c);
+    transform: translateY(-1px);
+}
+
+.leave-group-call-btn {
+    width: 100%;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(145deg, #6c757d, #5a6268);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.leave-group-call-btn:hover {
+    background: linear-gradient(145deg, #79818a, #5d636f);
+    transform: translateY(-1px);
+ }
+
 /* Group call notification */
 .group-call-notification {
     position: fixed;

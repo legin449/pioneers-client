@@ -493,6 +493,16 @@ function scheduleLeaveWhenAlone(room, reason = 'room-empty') {
         return;
     }
 
+    // Don't auto-leave for group calls (room name starts with 'group-')
+    const roomName = room?.name || '';
+    if (roomName.startsWith('group-')) {
+        logLiveKit('skip-alone-timeout-for-group-call', {
+            roomName,
+            reason
+        });
+        return;
+    }
+
     clearAloneRoomTimeout();
     // Leaving is delayed briefly so short participant reconnect blips do not instantly tear down the call.
     liveKitSessionState.aloneTimeoutId = setTimeout(() => {

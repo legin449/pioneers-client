@@ -557,18 +557,24 @@ async function handleWebSocketAppMessage(message) {
     case 'group_member_removed':
         handleGroupMemberRemoved(message.data);
         break;
-    case 'group_members':
-        handleGroupMembers(message.data);
-        break;
-    case 'group_call_started':
-        handleGroupCallStarted(message.data);
-        break;
-    case 'active_group_calls':
-        handleActiveGroupCalls(message.data);
-        break;
-    case 'error':
-        console.error('Server error:', message.data);
-        break;
+   case 'group_members':
+       handleGroupMembers(message.data);
+       break;
+   case 'group_call_started':
+       handleGroupCallStarted(message.data);
+       break;
+   case 'group_call_participant_joined':
+       handleGroupCallParticipantJoined(message.data);
+       break;
+   case 'group_call_participant_left':
+       handleGroupCallParticipantLeft(message.data);
+       break;
+   case 'active_group_calls':
+       handleActiveGroupCalls(message.data);
+       break;
+   case 'error':
+       console.error('Server error:', message.data);
+       break;
     default:
         console.warn('Unknown websocket message type:', message.type);
     }
@@ -940,6 +946,38 @@ function handleGroupCallStarted(data) {
         })
         .catch((error) => {
             console.error('Failed to handle group call started:', error);
+        });
+}
+
+/**
+ * Handles group_call_participant_joined from server.
+ * @param {Object} data - Participant data
+ */
+function handleGroupCallParticipantJoined(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupCallParticipantJoined === 'function') {
+                groupChatModule.handleGroupCallParticipantJoined(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group call participant joined:', error);
+        });
+}
+
+/**
+ * Handles group_call_participant_left from server.
+ * @param {Object} data - Participant data
+ */
+function handleGroupCallParticipantLeft(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupCallParticipantLeft === 'function') {
+                groupChatModule.handleGroupCallParticipantLeft(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group call participant left:', error);
         });
 }
 

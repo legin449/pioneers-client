@@ -993,10 +993,6 @@ export function removeGroupCallParticipant(groupChatId, username) {
     const participants = groupCallParticipants.get(groupChatId);
     if (participants) {
         participants.delete(username);
-        if (participants.size === 0) {
-            groupCallParticipants.delete(groupChatId);
-            activeGroupCalls.delete(groupChatId);
-        }
     }
     renderGroupChatsList();
 }
@@ -1108,6 +1104,48 @@ async function rejoinGroupCall(groupChatId, roomName) {
         console.error('Failed to rejoin group call:', error);
         // If rejoin failed, notify server we left
         sendGroupCallLeft(groupChatId);
+    }
+}
+
+/**
+ * Handles group_call_participant_joined event.
+ * @param {Object} data - Event data with groupChatId and username
+ */
+export function handleGroupCallParticipantJoined(data) {
+    const { groupChatId, username } = data;
+    console.log('Group call participant joined:', { groupChatId, username });
+    
+    if (!groupChatId || !username) return;
+    
+    addGroupCallParticipant(groupChatId, username);
+    
+    // Re-render members list if this is the active group
+    if (activeGroupChat === groupChatId) {
+        const group = groupChats.get(groupChatId);
+        if (group) {
+            renderGroupMembersList(group.members || []);
+        }
+    }
+}
+
+/**
+ * Handles group_call_participant_left event.
+ * @param {Object} data - Event data with groupChatId and username
+ */
+export function handleGroupCallParticipantLeft(data) {
+    const { groupChatId, username } = data;
+    console.log('Group call participant left:', { groupChatId, username });
+    
+    if (!groupChatId || !username) return;
+    
+    removeGroupCallParticipant(groupChatId, username);
+    
+    // Re-render members list if this is the active group
+    if (activeGroupChat === groupChatId) {
+        const group = groupChats.get(groupChatId);
+        if (group) {
+            renderGroupMembersList(group.members || []);
+        }
     }
 }
 

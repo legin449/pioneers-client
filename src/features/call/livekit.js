@@ -7,6 +7,17 @@ import { buttons, callButton2, setVideoPanelVisible } from '../../ui/dom-element
 import { logger } from '../../ui/app-status.js';
 import { bindRemoteAvatarSync, clearRemoteAvatarParticipant, setRemoteAvatarParticipant } from '../../media/avatar.js';
 import { getLiveKitLocalCameraTrack } from '../../media/camera-background.js';
+import {
+    initRoomParticipants,
+    showRoomParticipants,
+    hideRoomParticipants,
+    setLocalParticipant,
+    addParticipant,
+    removeParticipant,
+    clearParticipants,
+    updateParticipantCameraState,
+    updateParticipantMuteState
+} from './room-participants.js';
 
 const LOCAL_SCREEN_SHARE_STREAM_ID = 'displayVideo';
 export const LIVEKIT_SCREEN_SHARE_EVENT_NAME = 'livekit:screen-share-preview-updated';
@@ -688,6 +699,20 @@ function cleanupParticipantVideoEntries(participant) {
 }
 
 function handleTrackSubscribed(track, publication, participant) {
+    // Check if participant is still in the room
+    if (!participant || !activeRoom || !activeRoom.remoteParticipants) {
+        return;
+    }
+    
+    const participantStillInRoom = activeRoom.remoteParticipants.has(participant.identity);
+    if (!participantStillInRoom) {
+        logLiveKit('track-subscribe-skipped-participant-gone', {
+            participant: participant?.identity || '',
+            trackKind: track?.kind || 'unknown'
+        });
+        return;
+    }
+
     const trackKey = getTrackKey(track, publication, participant);
     cleanupSubscribedTrack(trackKey);
 
@@ -954,6 +979,10 @@ function cleanupLiveKitUi() {
     stopAudioActivityMonitor('local:screenShareAudio');
     syncCallRuntime(false);
     publishLiveKitStatus('disconnected');
+    
+    // Hide participants panel and clear state
+    hideRoomParticipants();
+    clearParticipants();
 }
 
 function emitScreenSharePreviewUpdated(stream = null) {
@@ -1245,6 +1274,27 @@ function bindRoomEvents(room) {
         updateRoomSnapshot(room, 'connected');
         reconcileRoomTracks(room);
         syncRoomOccupancy(room, 'connected');
+        
+        // Initialize room participants panel
+        initRoomParticipants();
+        setLocalParticipant(getCurrentUsername());
+        
+        // Add local participant
+        if (room.localParticipant) {
+            addParticipant(room.localParticipant.identity || getCurrentUsername(), {
+                isCameraOff: true,
+                isMuted: false
+            });
+        }
+        
+        // Add existing remote participants
+        if (room.remoteParticipants) {
+            room.remoteParticipants.forEach((participant) => {
+                addParticipant(participant.identity, { isCameraOff: true });
+            });
+        }
+        
+        showRoomParticipants();
     }));
     room.on(RoomEvent.ConnectionStateChanged, createRoomEventHandler(room, (state) => {
         updateRoomSnapshot(room, String(state || 'disconnected'));
@@ -1260,11 +1310,23 @@ function bindRoomEvents(room) {
         updateRoomSnapshot(room, 'connected');
         reconcileParticipantTracks(participant);
         syncRoomOccupancy(room, 'participant-connected');
+        
+        // Add participant to panel
+        addParticipant(participant.identity, { isCameraOff: true });
+        
+        // Update group call participants if this is a group call
+        updateGroupCallParticipants(room.name, participant.identity, true);
     }));
     room.on(RoomEvent.ParticipantDisconnected, createRoomEventHandler(room, (participant) => {
         cleanupParticipantVideoEntries(participant);
         updateRoomSnapshot(room, 'connected');
         syncRoomOccupancy(room, 'participant-disconnected');
+        
+        // Remove participant from panel
+        removeParticipant(participant.identity);
+        
+        // Update group call participants if this is a group call
+        updateGroupCallParticipants(room.name, participant.identity, false);
     }));
     room.on(RoomEvent.TrackSubscribed, createRoomEventHandler(room, (track, publication, participant) => {
         handleTrackSubscribed(track, publication, participant);
@@ -1504,5 +1566,35 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
         }
     } catch (_) {
         // resetCallSession is best-effort cleanup after room disconnect
+    }
+}
+
+/**
+ * Updates group call participants when participants join/leave.
+ * @param {string} roomName - LiveKit room name
+ * @param {string} participantIdentity - Participant identity
+ * @param {boolean} joined - Whether participant joined (true) or left (false)
+ */
+async function updateGroupCallParticipants(roomName, participantIdentity, joined) {
+    // Check if this is a group call room (format: group-{id}-{timestamp})
+    const groupCallMatch = roomName?.match(/^group-(\d+)-(\d+)$/);
+    if (!groupCallMatch) {
+        return; // Not a group call
+    }
+    
+    const groupChatId = parseInt(groupCallMatch[1], 10);
+    if (!groupChatId) {
+        return;
+    }
+    
+    try {
+        const groupChat = await import('../group-chat/group-chat.js');
+        if (joined) {
+            groupChat.addGroupCallParticipant(groupChatId, participantIdentity);
+        } else {
+            groupChat.removeGroupCallParticipant(groupChatId, participantIdentity);
+        }
+    } catch (error) {
+        console.error('Failed to update group call participants:', error);
     }
 }

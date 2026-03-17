@@ -22,6 +22,9 @@ let isLoadingGroupHistory = false;
 // Group call state
 const activeGroupCalls = new Map();
 
+// Store active group call participants: Map<groupChatId, Set<username>>
+const groupCallParticipants = new Map();
+
 /**
  * Creates a new group chat.
  * @param {string} name - Group chat name
@@ -131,7 +134,8 @@ export function handleGroupChats(groups) {
             avatarUrl: g.avatarUrl,
             ownerId: g.ownerId,
             createdAt: new Date(g.createdAt),
-            updatedAt: new Date(g.updatedAt)
+            updatedAt: new Date(g.updatedAt),
+            members: g.members || []
         });
     });
     renderGroupChatsList();
@@ -399,10 +403,24 @@ function renderGroupChatsList() {
         const lastMessage = group.lastMessage || '';
         const preview = lastMessage.length > 30 ? lastMessage.substring(0, 30) + '...' : lastMessage;
         
+        // Check if there's an active call
+        const hasActiveCall = activeGroupCalls.has(id);
+        const callParticipants = groupCallParticipants.get(id);
+        const callParticipantsCount = callParticipants ? callParticipants.size : 0;
+        
+        let callIndicator = '';
+        if (hasActiveCall && callParticipantsCount > 0) {
+            callIndicator = `<span class="group-call-indicator" title="${callParticipantsCount} в звонке">📞 ${callParticipantsCount}</span>`;
+        }
+        
+        // Members count
+        const membersCount = group.members ? group.members.length : 0;
+        const membersInfo = membersCount > 0 ? `<span class="group-members-count" title="${membersCount} участников">👥 ${membersCount}</span>` : '';
+        
         li.innerHTML = `
             <div class="group-avatar">${group.name.charAt(0).toUpperCase()}</div>
             <div class="group-info">
-                <div class="group-name">${escapeHtml(group.name)}</div>
+                <div class="group-name">${escapeHtml(group.name)} ${callIndicator} ${membersInfo}</div>
                 <div class="group-preview">${escapeHtml(preview)}</div>
             </div>
         `;
@@ -500,6 +518,11 @@ function renderGroupMembersList(members) {
     
     const me = getCaller() || 'me';
     const group = groupChats.get(activeGroupChat);
+    const isInCall = activeGroupChat && activeGroupCalls.has(activeGroupChat);
+    
+    // Get participants in active call
+    const callParticipants = activeGroupChat ? groupCallParticipants.get(activeGroupChat) : null;
+    const callParticipantsNames = callParticipants ? Array.from(callParticipants) : [];
     
     panel.innerHTML = `
         <div class="group-members-header">
@@ -507,16 +530,29 @@ function renderGroupMembersList(members) {
             ${group && group.ownerId === me ? '<button id="add-member-btn" class="add-member-btn">+</button>' : ''}
         </div>
         <div class="group-call-actions">
+            ${isInCall ? `
+            <button id="leave-group-call-btn" class="leave-group-call-btn" title="Покинуть звонок">
+                📞 Покинуть звонок
+            </button>
+            ` : `
             <button id="start-group-call-btn" class="start-group-call-btn" title="Начать групповой звонок">
                 📞 Начать звонок
             </button>
+            `}
         </div>
+        ${callParticipantsNames.length > 0 ? `
+        <div class="group-call-participants">
+            <div class="call-participants-header">📞 В звонке (${callParticipantsNames.length}):</div>
+            <div class="call-participants-list">${callParticipantsNames.map(u => escapeHtml(u)).join(', ')}</div>
+        </div>
+        ` : ''}
         <ul class="group-members-list">
             ${members.map(m => `
                 <li class="member-item ${m.role}">
                     <span class="member-avatar">👤</span>
                     <span class="member-name">${escapeHtml(m.username)}</span>
                     <span class="member-role">${m.role === 'owner' ? '👑' : m.role === 'admin' ? '⚡' : ''}</span>
+                    ${callParticipants && callParticipants.has(m.username) ? '<span class="in-call-badge" title="В звонке">📞</span>' : ''}
                 </li>
             `).join('')}
         </ul>
@@ -527,10 +563,15 @@ function renderGroupMembersList(members) {
         addMemberBtn.addEventListener('click', showAddMemberModal);
     }
     
-    const startCallBtn = document.getElementById('start-group-call-btn');
-    if (startCallBtn) {
-        startCallBtn.addEventListener('click', startGroupCall);
-    }
+   const startCallBtn = document.getElementById('start-group-call-btn');
+   if (startCallBtn) {
+       startCallBtn.addEventListener('click', startGroupCall);
+   }
+   
+   const leaveCallBtn = document.getElementById('leave-group-call-btn');
+   if (leaveCallBtn) {
+       leaveCallBtn.addEventListener('click', () => leaveGroupCall(activeGroupChat));
+   }
 }
 
 /**
@@ -569,13 +610,23 @@ async function startGroupCall() {
             groupId: activeGroupChat
         });
         
-        // Notify group members about the call
-        sendSignalPayload('group_call_started', {
-            groupChatId: activeGroupChat,
-            roomName: room.name,
-            groupName: group.name
-        }, null);
+        // Sync local avatar (shows avatar when camera is off)
+        const avatar = await import('../../media/avatar.js');
+        avatar.syncLocalAvatarTile();
         
+       // Notify group members about the call
+       sendSignalPayload('group_call_started', {
+           groupChatId: activeGroupChat,
+           roomName: room.name,
+           groupName: group.name
+       }, null);
+       
+        // Notify server that we joined the call
+        sendGroupCallJoined(activeGroupChat);
+        
+        // Update UI to show call controls
+        renderGroupMembersList(group.members || []);
+
     } catch (error) {
         console.error('Failed to start group call:', error);
         alert('Не удалось начать звонок: ' + error.message);
@@ -635,11 +686,18 @@ function showIncomingGroupCallNotification(data) {
             const livekit = await import('../call/livekit.js');
             await livekit.connectLiveKitRoom({ roomName });
             
-            activeGroupCalls.set(groupChatId, {
-                roomName,
-                startedAt: new Date(),
-                groupId: groupChatId
-            });
+           activeGroupCalls.set(groupChatId, {
+               roomName,
+               startedAt: new Date(),
+               groupId: groupChatId
+           });
+           
+            // Notify server that we joined the call
+            sendGroupCallJoined(groupChatId);
+            
+            // Sync local avatar (shows avatar when camera is off)
+            const avatar = await import('../../media/avatar.js');
+            avatar.syncLocalAvatarTile();
             
             // Open group chat
             openGroupChat(groupChatId);
@@ -844,6 +902,213 @@ export function setActiveGroupCall(groupChatId, callData) {
 
 export function removeActiveGroupCall(groupChatId) {
     activeGroupCalls.delete(groupChatId);
+}
+
+/**
+ * Checks if user is in an active group call.
+ * @param {number} groupChatId - Group chat ID
+ * @returns {boolean}
+ */
+export function isInGroupCall(groupChatId) {
+    return activeGroupCalls.has(groupChatId);
+}
+
+/**
+ * Sends group_call_joined signal to server.
+ * @param {number} groupChatId - Group chat ID
+ */
+export function sendGroupCallJoined(groupChatId) {
+    sendSignalPayload('group_call_joined', { groupChatId }, null);
+}
+
+/**
+ * Sends group_call_left signal to server.
+ * @param {number} groupChatId - Group chat ID
+ */
+export function sendGroupCallLeft(groupChatId) {
+    sendSignalPayload('group_call_left', { groupChatId }, null);
+}
+
+/**
+ * Leaves the current group call.
+ * @param {number} groupChatId - Group chat ID
+ * @returns {Promise<void>}
+ */
+export async function leaveGroupCall(groupChatId) {
+    const callData = activeGroupCalls.get(groupChatId);
+    if (!callData) {
+        console.warn('No active group call for groupChatId:', groupChatId);
+        return;
+    }
+    
+    try {
+        // Notify server that we left the call
+        sendGroupCallLeft(groupChatId);
+        
+        // Clear local state
+        activeGroupCalls.delete(groupChatId);
+        groupCallParticipants.delete(groupChatId);
+        
+        // Leave LiveKit room
+        const livekit = await import('../call/livekit.js');
+        if (livekit.hasActiveLiveKitCall()) {
+            await livekit.leaveLiveKitCall('left-group-call');
+        }
+        
+        // Update UI
+        renderGroupChatsList();
+        const group = groupChats.get(groupChatId);
+        if (group) {
+            renderGroupMembersList(group.members || []);
+        }
+    } catch (error) {
+        console.error('Failed to leave group call:', error);
+    }
+}
+
+/**
+ * Adds a participant to a group call.
+ * @param {number} groupChatId - Group chat ID
+ * @param {string} username - Participant username
+ */
+export function addGroupCallParticipant(groupChatId, username) {
+    if (!groupChatId || !username) return;
+    
+    if (!groupCallParticipants.has(groupChatId)) {
+        groupCallParticipants.set(groupChatId, new Set());
+    }
+    
+    groupCallParticipants.get(groupChatId).add(username);
+    renderGroupChatsList();
+}
+
+/**
+ * Removes a participant from a group call.
+ * @param {number} groupChatId - Group chat ID
+ * @param {string} username - Participant username
+ */
+export function removeGroupCallParticipant(groupChatId, username) {
+    if (!groupChatId || !username) return;
+    
+    const participants = groupCallParticipants.get(groupChatId);
+    if (participants) {
+        participants.delete(username);
+        if (participants.size === 0) {
+            groupCallParticipants.delete(groupChatId);
+            activeGroupCalls.delete(groupChatId);
+        }
+    }
+    renderGroupChatsList();
+}
+
+/**
+ * Gets participants of a group call.
+ * @param {number} groupChatId - Group chat ID
+ * @returns {Array} Array of usernames
+ */
+export function getGroupCallParticipants(groupChatId) {
+    const participants = groupCallParticipants.get(groupChatId);
+    return participants ? Array.from(participants) : [];
+}
+
+/**
+ * Clears all participants from a group call.
+ * @param {number} groupChatId - Group chat ID
+ */
+export function clearGroupCallParticipants(groupChatId) {
+    groupCallParticipants.delete(groupChatId);
+    activeGroupCalls.delete(groupChatId);
+    renderGroupChatsList();
+}
+
+/**
+ * Handles active group calls response from server.
+ * @param {Object} data - Active group calls data
+ */
+export function handleActiveGroupCalls(data) {
+    console.log('Received active group calls:', data);
+    
+    if (!data || !Array.isArray(data.calls)) {
+        return;
+    }
+    
+    const me = getCaller();
+    
+    // Clear current state
+    activeGroupCalls.clear();
+    groupCallParticipants.clear();
+    
+    // Populate with server data
+    data.calls.forEach(call => {
+        if (call.groupChatId && call.roomName) {
+            activeGroupCalls.set(call.groupChatId, {
+                roomName: call.roomName,
+                startedAt: new Date(call.startedAt || Date.now()),
+                groupId: call.groupChatId
+            });
+            
+            // Add participants
+            if (Array.isArray(call.participants)) {
+                const participantsSet = new Set(call.participants);
+                groupCallParticipants.set(call.groupChatId, participantsSet);
+                
+                // Check if current user was in the call and needs to rejoin
+                if (me && call.participants.includes(me)) {
+                    // User was in this call - try to reconnect
+                    rejoinGroupCall(call.groupChatId, call.roomName);
+                }
+            }
+        }
+    });
+    
+    // Update UI
+    renderGroupChatsList();
+}
+
+/**
+ * Rejoins a group call after reconnection.
+ * @param {number} groupChatId - Group chat ID
+ * @param {string} roomName - LiveKit room name
+ */
+async function rejoinGroupCall(groupChatId, roomName) {
+    console.log('Attempting to rejoin group call:', { groupChatId, roomName });
+    
+    // Check if we're already in a LiveKit room
+    const livekit = await import('../call/livekit.js');
+    if (livekit.hasActiveLiveKitCall()) {
+        console.log('Already in a LiveKit call, skipping rejoin');
+        return;
+    }
+    
+    // Check if room name is still valid (format: group-{id}-{timestamp})
+    if (!roomName || !roomName.startsWith('group-')) {
+        console.log('Invalid room name for rejoin:', roomName);
+        return;
+    }
+    
+    try {
+        // Attempt to reconnect to LiveKit room
+        await livekit.connectLiveKitRoom({ roomName });
+        
+        activeGroupCalls.set(groupChatId, {
+            roomName,
+            startedAt: new Date(),
+            groupId: groupChatId
+        });
+        
+        // Notify server that we rejoined
+        sendGroupCallJoined(groupChatId);
+        
+        // Sync local avatar
+        const avatar = await import('../../media/avatar.js');
+        avatar.syncLocalAvatarTile();
+        
+        console.log('Successfully rejoined group call:', groupChatId);
+    } catch (error) {
+        console.error('Failed to rejoin group call:', error);
+        // If rejoin failed, notify server we left
+        sendGroupCallLeft(groupChatId);
+    }
 }
 
 /**

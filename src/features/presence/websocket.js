@@ -563,6 +563,9 @@ async function handleWebSocketAppMessage(message) {
     case 'group_call_started':
         handleGroupCallStarted(message.data);
         break;
+    case 'active_group_calls':
+        handleActiveGroupCalls(message.data);
+        break;
     case 'error':
         console.error('Server error:', message.data);
         break;
@@ -759,6 +762,24 @@ function handleUnreadMessagesResponse(data) {
  */
 function loadUnreadMessagesOnConnect() {
     requestUnreadMessages();
+    // Also request active group calls to sync participants
+    requestActiveGroupCalls();
+}
+
+/**
+ * Requests active group calls from server.
+ */
+function requestActiveGroupCalls() {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.getActiveGroupCalls === 'function') {
+                // Request sync of active group calls from server
+                sendSignalPayload('get_active_group_calls', {}, null);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to request active group calls:', error);
+        });
 }
 
 export { handleIncomingChatMessage, handleChatHistoryResponse, handleUnreadMessagesResponse };
@@ -907,6 +928,22 @@ function handleGroupMembers(data) {
 }
 
 /**
+ * Handles group_call_started from server.
+ * @param {Object} data - Call data
+ */
+function handleGroupCallStarted(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupCallStarted === 'function') {
+                groupChatModule.handleGroupCallStarted(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group call started:', error);
+        });
+}
+
+/**
  * Requests group chats on connect.
  */
 export function requestGroupChatsOnConnect() {
@@ -918,5 +955,21 @@ export function requestGroupChatsOnConnect() {
         })
         .catch((error) => {
             console.error('Failed to request group chats:', error);
+        });
+}
+
+/**
+ * Handles active_group_calls from server.
+ * @param {Object} data - Active group calls data
+ */
+function handleActiveGroupCalls(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleActiveGroupCalls === 'function') {
+                groupChatModule.handleActiveGroupCalls(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle active group calls:', error);
         });
 }

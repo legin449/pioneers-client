@@ -3143,3 +3143,190 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 .reject-call-btn:hover {
     background: var(--button-off-bg-hover);
 }
+
+/* Room participants panel */
+.room-participants {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 50;
+    min-width: 150px;
+    max-width: 200px;
+    background: rgba(32, 34, 37, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 8px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.room-participants.hidden {
+    display: none;
+}
+
+.room-participants-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 6px;
+}
+
+.room-participants-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #b9bbbe;
+}
+
+.room-participants-count {
+    background: var(--color-primary);
+    color: white;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 10px;
+    min-width: 20px;
+    text-align: center;
+}
+
+.room-participants-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.room-participants-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    color: var(--color-light);
+}
+
+.room-participants-list li:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.room-participants-list li.is-speaking {
+    background: rgba(159, 201, 107, 0.15);
+}
+
+.room-participants-list li .participant-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: white;
+    flex-shrink: 0;
+}
+
+.room-participants-list li .participant-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.room-participants-list li .participant-status {
+    font-size: 0.7rem;
+    color: #8e9297;
+}
+
+.room-participants-list li .participant-status.muted {
+    color: #f44336;
+}
+
+.room-participants-list li .participant-status.camera-off {
+    color: #ff9800;
+}
+
+/* Group call indicator in groups list */
+.group-call-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: linear-gradient(145deg, #9fc96b, #7fa34d);
+    color: #1f2b14;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 10px;
+    margin-left: 6px;
+}
+
+.group-name {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* Show members panel when in call */
+.group-members-panel.in-call {
+    border-left: 2px solid var(--color-primary);
+}
+
+.group-members-panel.in-call .group-call-actions {
+    background: rgba(159, 201, 107, 0.1);
+}
+
+.group-members-panel.in-call .start-group-call-btn {
+    background: var(--button-off-bg);
+    color: var(--color-light);
+}
+
+.group-members-panel.in-call .start-group-call-btn:hover {
+    background: var(--button-off-bg-hover);
+}
+
+/* Call participants section */
+.group-call-participants {
+    padding: 8px 12px;
+    background: linear-gradient(145deg, rgba(159, 201, 107, 0.15), rgba(127, 163, 77, 0.1));
+    border-radius: 8px;
+    margin: 4px 0;
+}
+
+.call-participants-header {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    margin-bottom: 4px;
+}
+
+.call-participants-list {
+    font-size: 0.7rem;
+    color: var(--color-light);
+    line-height: 1.4;
+}
+
+/* In-call badge for member item */
+.in-call-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    font-size: 0.75rem;
+    animation: pulse-call 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-call {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+
+/* Members count badge */
+.group-members-count {
+    font-size: 0.7rem;
+    color: var(--color-light);
+    opacity: 0.7;
+    margin-left: 4px;
+}

@@ -538,6 +538,34 @@ async function handleWebSocketAppMessage(message) {
     case 'system_message':
         handleSystemMessage(message.data);
         break;
+    // Group chat handlers
+    case 'group_created':
+        handleGroupCreated(message.data);
+        break;
+    case 'group_chats':
+        handleGroupChats(message.data);
+        break;
+    case 'group_chat_message':
+        handleGroupChatMessage(message);
+        break;
+    case 'group_chat_history':
+        handleGroupChatHistory(message.data);
+        break;
+    case 'group_member_added':
+        handleGroupMemberAdded(message.data);
+        break;
+    case 'group_member_removed':
+        handleGroupMemberRemoved(message.data);
+        break;
+    case 'group_members':
+        handleGroupMembers(message.data);
+        break;
+    case 'group_call_started':
+        handleGroupCallStarted(message.data);
+        break;
+    case 'error':
+        console.error('Server error:', message.data);
+        break;
     default:
         console.warn('Unknown websocket message type:', message.type);
     }
@@ -768,5 +796,127 @@ function handleSystemMessage(data) {
         })
         .catch((error) => {
             console.error('Failed to handle system message:', error);
+        });
+}
+
+// Group chat handlers
+
+/**
+ * Handles group_created message from server.
+ * @param {Object} data - Group chat data
+ */
+function handleGroupCreated(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupCreated === 'function') {
+                groupChatModule.handleGroupCreated(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group created:', error);
+        });
+}
+
+/**
+ * Handles group_chats message from server.
+ * @param {Array} data - Array of group chats
+ */
+function handleGroupChats(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupChats === 'function') {
+                groupChatModule.handleGroupChats(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group chats:', error);
+        });
+}
+
+/**
+ * Handles group_chat_message from server.
+ * @param {Object} message - Message data
+ */
+function handleGroupChatMessage(message) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupChatMessage === 'function') {
+                groupChatModule.handleGroupChatMessage(message);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group chat message:', error);
+        });
+}
+
+/**
+ * Handles group_chat_history from server.
+ * @param {Object} data - History data
+ */
+function handleGroupChatHistory(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupChatHistory === 'function') {
+                groupChatModule.handleGroupChatHistory(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group chat history:', error);
+        });
+}
+
+/**
+ * Handles group_member_added from server.
+ * @param {Object} data - Event data
+ */
+function handleGroupMemberAdded(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupMemberAdded === 'function') {
+                groupChatModule.handleGroupMemberAdded(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group member added:', error);
+        });
+}
+
+/**
+ * Handles group_member_removed from server.
+ * @param {Object} data - Event data
+ */
+function handleGroupMemberRemoved(data) {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.handleGroupMemberRemoved === 'function') {
+                groupChatModule.handleGroupMemberRemoved(data);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle group member removed:', error);
+        });
+}
+
+/**
+ * Handles group_members from server.
+ * @param {Array} data - Members data
+ */
+function handleGroupMembers(data) {
+    // This is handled internally in group-chat module when requested
+    console.log('Group members received:', data);
+}
+
+/**
+ * Requests group chats on connect.
+ */
+export function requestGroupChatsOnConnect() {
+    import('../group-chat/group-chat.js')
+        .then((groupChatModule) => {
+            if (typeof groupChatModule.getGroupChats === 'function') {
+                groupChatModule.getGroupChats();
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to request group chats:', error);
         });
 }

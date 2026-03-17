@@ -1,3 +1,4 @@
+// DOM elements - initialized synchronously since script loads after DOM
 export const callButton = document.getElementById('call');
 export const streamButton = document.getElementById('streamButton');
 export const cameraButton = document.getElementById('camera');
@@ -36,6 +37,23 @@ export const wsStatusIndicator = document.getElementById('ws-status-indicator');
 export const wsStatusText = document.getElementById('ws-status-text');
 export const wsReconnectButton = document.getElementById('ws-reconnect-button');
 export const logoutButton = document.getElementById('logout-button');
+
+// Group chat elements
+export const groupList = document.getElementById('group-list');
+export const createGroupBtn = document.getElementById('create-group-btn');
+export const createGroupModal = document.getElementById('create-group-modal');
+export const groupNameInput = document.getElementById('group-name-input');
+export const groupDescInput = document.getElementById('group-desc-input');
+export const confirmCreateGroupBtn = document.getElementById('confirm-create-group');
+export const cancelCreateGroupBtn = document.getElementById('cancel-create-group');
+export const addMemberModal = document.getElementById('add-member-modal');
+export const addMemberInput = document.getElementById('add-member-input');
+export const confirmAddMemberBtn = document.getElementById('confirm-add-member');
+export const cancelAddMemberBtn = document.getElementById('cancel-add-member');
+export const groupMembersPanel = document.getElementById('group-members-panel');
+export const friendsPanel = document.getElementById('friends-panel');
+export const groupsPanel = document.getElementById('groups-panel');
+export const panelTabs = document.querySelectorAll('.panel-tab');
 
 /**
  * Toggles visibility of the video panel container.

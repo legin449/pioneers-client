@@ -70,24 +70,41 @@
             <div id="welcome" class="sidebar-user" data-i18n="common.guest">Guest</div>
           </div>
 
-          <div class="friends-header">
-            <h3 data-i18n="sidebar.friends">Friends</h3>
-            <div id="call-button" class="call-controls">
-              <div id="hover-menu">
-                  <button id="call" class="call-btn" title="Start call" data-i18n-title="call.startCall">
-                    <span class="btn-icon">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M20 15.5C18.8 15.5 17.6 15.3 16.5 14.9C16.2 14.8 15.8 14.9 15.6 15.1L13.2 17.5C10.4 16 8 13.6 6.5 10.8L8.9 8.4C9.1 8.2 9.2 7.8 9.1 7.5C8.7 6.4 8.5 5.2 8.5 4C8.5 3.5 8 3 7.5 3H4C3.5 3 3 3.5 3 4C3 13.4 10.6 21 20 21C20.5 21 21 20.5 21 20V16.5C21 16 20.5 15.5 20 15.5Z" fill="currentColor"/>
-                      </svg>
-                    </span>
-                  </button>
+          <div class="panel-tabs">
+            <button class="panel-tab active" data-tab="friends" data-i18n="sidebar.friends">Friends</button>
+            <button class="panel-tab" data-tab="groups" data-i18n="sidebar.groups">Groups</button>
+          </div>
+          
+          <div id="friends-panel" class="tab-content active">
+            <div class="friends-header">
+              <h3 data-i18n="sidebar.friends">Friends</h3>
+              <div id="call-button" class="call-controls">
+                <div id="hover-menu">
+                    <button id="call" class="call-btn" title="Start call" data-i18n-title="call.startCall">
+                      <span class="btn-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <path d="M20 15.5C18.8 15.5 17.6 15.3 16.5 14.9C16.2 14.8 15.8 14.9 15.6 15.1L13.2 17.5C10.4 16 8 13.6 6.5 10.8L8.9 8.4C9.1 8.2 9.2 7.8 9.1 7.5C8.7 6.4 8.5 5.2 8.5 4C8.5 3.5 8 3 7.5 3H4C3.5 3 3 3.5 3 4C3 13.4 10.6 21 20 21C20.5 21 21 20.5 21 20V16.5C21 16 20.5 15.5 20 15.5Z" fill="currentColor"/>
+                        </svg>
+                      </span>
+                    </button>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="friends-list-wrap">
-            <input type="text" id="user-search" class="friends-search" placeholder="Search users" data-i18n-placeholder="sidebar.searchUsers" />
-            <ul id="user-list" class="friends-list selectable-list"></ul>
+            <div class="friends-list-wrap">
+              <input type="text" id="user-search" class="friends-search" placeholder="Search users" data-i18n-placeholder="sidebar.searchUsers" />
+              <ul id="user-list" class="friends-list selectable-list"></ul>
+            </div>
+          </div>
+          
+          <div id="groups-panel" class="tab-content">
+            <div class="groups-header">
+              <h3 data-i18n="sidebar.groups">Groups</h3>
+              <button id="create-group-btn" class="create-group-btn" title="Create group">+</button>
+            </div>
+            <div class="groups-list-wrap">
+              <ul id="group-list" class="group-list selectable-list"></ul>
+            </div>
           </div>
           <div id="peer-status" class="peer-status">
             <div class="status-line">
@@ -259,5 +276,33 @@
         <p class="app-author-value">APPAUTHORPLACEHOLDER</p>
       </div>
     </div>
+
+    <!-- Create Group Modal -->
+    <div id="create-group-modal" class="modal hidden">
+      <div class="modal-content">
+        <h3 data-i18n="groups.createGroup">Create Group</h3>
+        <input type="text" id="group-name-input" placeholder="Group name" data-i18n-placeholder="groups.groupNamePlaceholder">
+        <textarea id="group-desc-input" placeholder="Description (optional)" data-i18n-placeholder="groups.descriptionPlaceholder"></textarea>
+        <div class="modal-actions">
+          <button id="confirm-create-group" data-i18n="groups.create">Create</button>
+          <button id="cancel-create-group" data-i18n="common.cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Member Modal -->
+    <div id="add-member-modal" class="modal hidden">
+      <div class="modal-content">
+        <h3 data-i18n="groups.addMember">Add Member</h3>
+        <input type="text" id="add-member-input" placeholder="Username" data-i18n-placeholder="groups.usernamePlaceholder">
+        <div class="modal-actions">
+          <button id="confirm-add-member" data-i18n="groups.add">Add</button>
+          <button id="cancel-add-member" data-i18n="common.cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Group Members Panel (shown on the right side when a group is selected) -->
+    <div id="group-members-panel" class="group-members-panel hidden"></div>
   </body>
 </html>

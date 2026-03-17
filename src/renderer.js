@@ -18,3 +18,4 @@ import './media/button-state.js'
 import './media/call-controls.js'
 import './features/chat/chat.js';
 import './features/presence/usersPanel.js';
+import './features/group-chat/group-chat.js';

@@ -776,6 +776,24 @@ export function handleGroupCallStarted(data) {
     
     console.log('Group call started:', { groupChatId, roomName, groupName, caller });
     
+    // Store the call data so users can join via "Подключиться" button
+    if (groupChatId && roomName) {
+        activeGroupCalls.set(groupChatId, {
+            roomName: roomName,
+            startedAt: new Date(),
+            groupId: groupChatId
+        });
+        
+        // Initialize participants set with the caller
+        if (!groupCallParticipants.has(groupChatId)) {
+            groupCallParticipants.set(groupChatId, new Set());
+        }
+        groupCallParticipants.get(groupChatId).add(caller);
+        
+        // Update UI to show call status
+        renderGroupChatsList();
+    }
+    
     // Show incoming call notification
     showIncomingGroupCallNotification(data);
 }
@@ -818,14 +836,20 @@ function showIncomingGroupCallNotification(data) {
         notification.classList.add('hidden');
         try {
             const livekit = await import('../call/livekit.js');
-            await livekit.connectLiveKitRoom({ roomName });
+            const room = await livekit.connectLiveKitRoom({ roomName });
             
-           activeGroupCalls.set(groupChatId, {
-               roomName,
-               startedAt: new Date(),
-               groupId: groupChatId
-           });
-           
+            console.log('Joined group call room from notification:', room.name);
+            
+            activeGroupCalls.set(groupChatId, {
+                roomName: room.name,
+                startedAt: new Date(),
+                groupId: groupChatId
+            });
+            
+            // Add ourselves to participants
+            const me = getCaller() || 'me';
+            addGroupCallParticipant(groupChatId, me);
+            
             // Notify server that we joined the call
             sendGroupCallJoined(groupChatId);
             
@@ -833,8 +857,14 @@ function showIncomingGroupCallNotification(data) {
             const avatar = await import('../../media/avatar.js');
             avatar.syncLocalAvatarTile();
             
-            // Open group chat
+            // Open group chat and update UI
             openGroupChat(groupChatId);
+            
+            // Update members panel to show we're in the call
+            const group = groupChats.get(groupChatId);
+            if (group) {
+                renderGroupMembersList(group.members || []);
+            }
         } catch (error) {
             console.error('Failed to join group call:', error);
             alert('Не удалось присоединиться к звонку: ' + error.message);

@@ -5,6 +5,7 @@ import { leaveLiveKitCall } from '../call/livekit.js';
 import {getWsUrl} from '../../config/server-config.js';
 import { logger, updateWebSocketStatus } from '../../ui/app-status.js';
 import { sendSignalPayload, requestUnreadMessages } from './signal-transport.js';
+import { loadChatsList } from '../chat/chat-api.js';
 
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
@@ -493,9 +494,9 @@ async function handleWebSocketAppMessage(message) {
     if (!message || typeof message !== 'object') {
         return;
     }
-
-    console.log('Received WebSocket message:', message.type, message);
-
+    if (!(message.type === "pong" || message.type === "ping")){
+       console.log('Received WebSocket message:', message.type, message);
+    }
     switch (message.type) {
     case 'ping':
         sendWsHeartbeat(socket, 'pong', message.data);
@@ -588,6 +589,7 @@ export async function connectWS() {
         publishWebSocketStatus('connected');
         registerWebSocketSession();
         loadUnreadMessagesOnConnect();
+        loadChatsList().catch(err => console.error('Failed to load chats:', err));
         void notifyCallSessionSignalingReconnected({
             recoveredAfterWebSocketBlink: shouldRecoverCallAfterWsReconnect
         });

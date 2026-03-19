@@ -1,5 +1,7 @@
-import {getCaller} from '../auth/auth-state.js';
+import {getCaller, getUserId} from '../auth/auth-state.js';
 import {sendChatMessage, requestChatHistory, requestUnreadMessages, uploadFile, getFileUrl, editMessage, deleteMessage} from '../presence/signal-transport.js';
+import {sendMessageHttp} from './chat-api.js';
+import {getChats, createChat, chatMapping, findChatByParticipants, getChatById, updateUnreadCount, resolveUserIdByUsername, loadChatsList, usernameToUserIdMap, getMessagesCursor} from './chat-api.js';
 import {t} from '../../ui/i18n.js';
 
 const chatTitle = document.getElementById('chat-title');
@@ -11,7 +13,7 @@ const chatAttach = document.getElementById('chat-attach');
 
 const chatStore = new Map();
 const chatMeta = new Map();
-let activeChatUser = null;
+let activeChatId = null;
 let isLoadingHistory = false;
 
 let editingMessageId = null;
@@ -302,7 +304,7 @@ function showMessageContextMenu(e, message) {
     
     menu.querySelector('[data-action="delete"]').addEventListener('click', () => {
         if (confirm('Delete this message?')) {
-            deleteMessageFromChat(message.id, activeChatUser);
+            deleteMessageFromChat(message.id, activeChatId);
         }
         menu.remove();
     });
@@ -346,8 +348,8 @@ function cancelEditing() {
     }
 }
 
-function deleteMessageFromChat(messageId, partner) {
-    deleteMessage(messageId, partner);
+function deleteMessageFromChat(messageId, chatId) {
+    deleteMessage(messageId, chatId);
     
     // Remove from local store
     const history = chatStore.get(partner) || [];
@@ -357,7 +359,7 @@ function deleteMessageFromChat(messageId, partner) {
         chatStore.set(partner, history);
     }
     
-    if (activeChatUser === partner) {
+    if (activeChatId === partner) {
         renderChatMessages(history);
     }
 }
@@ -612,8 +614,8 @@ function removeFilePreview() {
     }
     removeFilesPreview();
     updateSendButtonState();
-    if (activeChatUser) {
-        const history = chatStore.get(activeChatUser) || [];
+    if (activeChatId) {
+        const history = chatStore.get(activeChatId) || [];
         chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
     }
 }
@@ -651,7 +653,7 @@ function setChatInputState(enabled) {
     }
     
     if (enabled) {
-        chatInput.placeholder = t('chat.messageForUser', {user: activeChatUser});
+        chatInput.placeholder = t('chat.messageForUser', {user: activeChatId});
     } else {
         chatInput.placeholder = t('chat.selectInterlocutor');
     }
@@ -667,7 +669,7 @@ function setChatInputState(enabled) {
  * @param {number} offset - Offset for pagination.
  * @returns {Promise<void>}
  */
-async function loadChatHistory(user, limit = 100, offset = 0) {
+async function loadChatHistory(chatId, limit = 50, cursor = null, direction = 0) {
     if (isLoadingHistory) {
         console.log('Already loading history, skipping');
         return;
@@ -676,35 +678,95 @@ async function loadChatHistory(user, limit = 100, offset = 0) {
     isLoadingHistory = true;
     chatStatus.textContent = t('chat.loadingHistory') || 'Loading...';
 
-    console.log('Requesting chat history for:', user, 'limit:', limit, 'offset:', offset);
-    const sent = requestChatHistory(user, limit, offset);
-    
-    if (!sent) {
-        console.error('Failed to send chat history request - WebSocket not connected');
+    try {
+        console.log('Fetching messages for chat:', chatId, 'cursor:', cursor, 'limit:', limit, 'direction:', direction);
+        const result = await getMessagesCursor(chatId, cursor, limit, direction);
+        
         isLoadingHistory = false;
-        chatStatus.textContent = t('chat.connectionError') || 'Connection error';
-    }
+        
+        const messages = result.messages || [];
+        const newCursor = result.cursor;
+        
+        console.log('Received messages:', messages.length, 'newCursor:', newCursor);
 
-    // Timeout to reset loading state if no response
-    setTimeout(() => {
-        if (isLoadingHistory) {
-            console.warn('Chat history request timed out');
-            isLoadingHistory = false;
-            chatStatus.textContent = t('chat.historyLoadError') || 'Failed to load history';
+        if (messages.length > 0) {
+            const formattedMessages = messages.map(msg => ({
+                id: msg.id,
+                chat_id: msg.chat_id,
+                from: msg.username || msg.sender,
+                sender: msg.username || msg.sender,
+                text: msg.content,
+                timestamp: new Date(msg.created_at).getTime(),
+                fileId: msg.file_id || null
+            })).sort((a, b) => a.timestamp - b.timestamp); // Sort by timestamp ascending
+
+            if (cursor === null) {
+                // First load - replace messages
+                chatStore.set(chatId, formattedMessages);
+            } else if (direction === 0) {
+                // Loading older - prepend
+                const existing = chatStore.get(chatId) || [];
+                chatStore.set(chatId, [...formattedMessages, ...existing]);
+            } else {
+                // Loading newer - append
+                const existing = chatStore.get(chatId) || [];
+                chatStore.set(chatId, [...existing, ...formattedMessages]);
+            }
+
+            // Update meta with new cursor
+            const meta = chatMeta.get(chatId) || { offset: 0, hasMore: true, totalCount: 0 };
+            chatMeta.set(chatId, {
+                ...meta,
+                cursor: newCursor,
+                hasMore: messages.length === limit && newCursor !== null && newCursor !== 0
+            });
+
+            if (activeChatId === chatId) {
+                renderChatMessages(chatStore.get(chatId));
+                chatStatus.textContent = t('chat.demoHistoryCount', {count: messages.length});
+            }
+        } else {
+            if (activeChatId === chatId) {
+                chatStore.set(chatId, []);
+                renderChatMessages([]);
+                chatStatus.textContent = t('chat.empty');
+            }
         }
-    }, 10000);
+    } catch (error) {
+        isLoadingHistory = false;
+        console.error('Failed to load chat history:', error);
+        chatStatus.textContent = t('chat.historyLoadError') || 'Failed to load history';
+    }
 }
 
 /**
  * Opens chat with target user and loads history.
+ * @deprecated Use openChatById or openOrCreateChatByParticipant instead.
  *
- * @param {string|null} username - Selected chat user.
+ * @param {string|null} username - Selected username (kept for backward compatibility).
  * @returns {Promise<void>}
  */
 async function openChatWithUser(username) {
-    activeChatUser = username || null;
+    // For backward compatibility - find chat by participant if we have the username
+    // This is a simplified version that just clears the chat
+    if (!username) {
+        return;
+    }
+    // TODO: Resolve username to userId and call openOrCreateChatByParticipant
+    console.warn('openChatWithUser is deprecated. Use openChatById or openOrCreateChatByParticipant.');
+}
 
-    if (!activeChatUser) {
+/**
+ * Opens chat by chat_id and loads history.
+ *
+ * @param {number|null} chatId - Chat ID to open.
+ * @returns {Promise<void>}
+ */
+async function openChatById(chatId) {
+    activeChatId = chatId || null;
+    console.log('openChatById:', { chatId, activeChatId });
+
+    if (!activeChatId) {
         chatTitle.textContent = t('chat.selectFriend');
         chatStatus.textContent = t('chat.historyPlaceholder');
         setChatInputState(false);
@@ -712,32 +774,64 @@ async function openChatWithUser(username) {
         return;
     }
 
-    chatTitle.textContent = activeChatUser;
+    // Get chat info for title
+    const chatInfo = getChatById(activeChatId);
+    console.log('Chat info:', chatInfo);
+    const chatTitleText = chatInfo?.title || `Chat ${activeChatId}`;
+    
+    chatTitle.textContent = chatTitleText;
     chatStatus.textContent = t('chat.loadingHistory');
     setChatInputState(true);
 
-    chatMeta.set(activeChatUser, {
+    chatMeta.set(activeChatId, {
         offset: 0,
         hasMore: true,
         totalCount: 0
     });
 
-    if (!chatStore.has(activeChatUser)) {
-        chatStore.set(activeChatUser, []);
+    if (!chatStore.has(activeChatId)) {
+        chatStore.set(activeChatId, []);
     }
 
-    await loadChatHistory(activeChatUser);
+    await loadChatHistory(activeChatId);
+}
+
+/**
+ * Opens or creates a 1:1 chat with a user based on participants.
+ * Uses participant mapping to find existing chat or create new one.
+ *
+ * @param {number} otherUserId - User ID of the other participant.
+ * @returns {Promise<number|null>} - Chat ID that was opened.
+ */
+async function openOrCreateChatByParticipant(otherUserId) {
+    const myUserId = getUserId();
+    console.log('openOrCreateChatByParticipant:', { myUserId, otherUserId });
+    
+    // Try to find existing chat
+    const existingChat = findChatByParticipants([myUserId, otherUserId]);
+    console.log('findChatByParticipants result:', existingChat);
+    
+    if (existingChat) {
+        console.log('Found existing chat:', existingChat);
+        await openChatById(existingChat.chatId);
+        return existingChat.chatId;
+    }
+    
+    // TODO: Need actual user ID for current user
+    // For now, return null - need backend or stored user ID
+    console.warn('Cannot create chat: current user ID not available');
+    return null;
 }
 
 /**
  * Appends message to local in-memory store and re-renders active dialog.
  *
- * @param {string} user - Conversation key.
+ * @param {number} chatId - Chat ID as conversation key.
  * @param {{id: number, from: string, to: string, text: string, createdAt: string, file?: Object}} message - Message payload.
  * @returns {void}
  */
-function appendMessage(user, message) {
-    const history = chatStore.get(user) || [];
+function appendMessage(chatId, message) {
+    const history = chatStore.get(chatId) || [];
 
     const exists = history.some(m => m.id === message.id);
     if (exists) {
@@ -754,7 +848,8 @@ function appendMessage(user, message) {
     };
 
     history.push(formattedMessage);
-    chatStore.set(user, history);
+    history.sort((a, b) => a.timestamp - b.timestamp); // Keep sorted by timestamp
+    chatStore.set(chatId, history);
 
     const myUsername = getCaller() || "me";
     const isIncomingMessage = Boolean(message && message.from && message.from !== myUsername);
@@ -762,9 +857,9 @@ function appendMessage(user, message) {
         playAppNotificationSound('new-chat-message');
     }
 
-    if (activeChatUser === user) {
+    if (activeChatId === chatId) {
         renderChatMessages(history);
-        const meta = chatMeta.get(user);
+        const meta = chatMeta.get(chatId);
         if (meta) {
             chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
         }
@@ -778,8 +873,8 @@ function appendMessage(user, message) {
  * @param {Array} messages - Older messages to prepend.
  * @returns {void}
  */
-function prependMessages(user, messages) {
-    const history = chatStore.get(user) || [];
+function prependMessages(chatId, messages) {
+    const history = chatStore.get(chatId) || [];
 
     const formattedMessages = messages.map(msg => ({
         id: msg.id,
@@ -792,11 +887,13 @@ function prependMessages(user, messages) {
 
     const existingIds = new Set(history.map(m => m.id));
     const newMessages = formattedMessages.filter(m => !existingIds.has(m.id));
+    
+    // Merge and sort by timestamp
+    const merged = [...newMessages, ...history].sort((a, b) => a.timestamp - b.timestamp);
+    chatStore.set(chatId, merged);
 
-    chatStore.set(user, [...newMessages, ...history]);
-
-    if (activeChatUser === user) {
-        renderChatMessages(chatStore.get(user), false);
+    if (activeChatId === chatId) {
+        renderChatMessages(chatStore.get(chatId), false);
     }
 }
 
@@ -806,19 +903,17 @@ function prependMessages(user, messages) {
  * @returns {Promise<void>}
  */
 async function loadMoreMessages() {
-    if (!activeChatUser || isLoadingHistory) {
+    if (!activeChatId || isLoadingHistory) {
         return;
     }
 
-    const meta = chatMeta.get(activeChatUser);
+    const meta = chatMeta.get(activeChatId);
     if (!meta || !meta.hasMore) {
         return;
     }
 
-    const offset = meta.offset + 100;
-    chatMeta.set(activeChatUser, {...meta, offset});
-
-    await loadChatHistory(activeChatUser, 100, offset);
+    // Use cursor for pagination (direction 0 = older messages)
+    await loadChatHistory(activeChatId, 50, meta.cursor, 0);
 }
 
 /**
@@ -827,7 +922,7 @@ async function loadMoreMessages() {
  * @returns {Promise<void>}
  */
 async function sendCurrentMessage() {
-    if (!activeChatUser) {
+    if (!activeChatId) {
         return;
     }
 
@@ -840,10 +935,10 @@ async function sendCurrentMessage() {
 
     // Handle editing
     if (editingMessageId !== null) {
-        editMessage(editingMessageId, text, activeChatUser);
+        editMessage(editingMessageId, text, activeChatId);
         
         // Update local store
-        const history = chatStore.get(activeChatUser) || [];
+        const history = chatStore.get(activeChatId) || [];
         const msg = history.find(m => m.id === editingMessageId);
         if (msg) {
             msg.text = text;
@@ -862,7 +957,7 @@ async function sendCurrentMessage() {
         try {
             for (const file of pendingFiles) {
                 const uploadedFile = await uploadFile(file);
-                sendChatMessage(activeChatUser, text, uploadedFile.id);
+                await sendMessageHttp(activeChatId, text, uploadedFile.id);
             }
             removeFilesPreview();
         } catch (error) {
@@ -872,7 +967,7 @@ async function sendCurrentMessage() {
         }
     } else {
         // Send message without file
-        sendChatMessage(activeChatUser, text, null);
+        await sendMessageHttp(activeChatId, text, null);
     }
     
     chatInput.value = '';
@@ -888,7 +983,7 @@ async function sendCurrentMessage() {
  */
 async function handleFileSelect(event) {
     const files = Array.from(event.target.files);
-    if (files.length === 0 || !activeChatUser) {
+    if (files.length === 0 || !activeChatId) {
         return;
     }
 
@@ -980,7 +1075,7 @@ function getFileIcon(mimeType) {
  * @returns {void}
  */
 function openFilePicker() {
-    if (!activeChatUser) return;
+    if (!activeChatId) return;
     
     let fileInput = document.getElementById('chat-file-input');
     if (!fileInput) {
@@ -1026,11 +1121,13 @@ export function handleIncomingChatMessage(message) {
 export function handleChatHistoryResponse(data) {
     console.log('Received chat history response:', data);
     
-    const {partner, messages, hasMore, offset, totalCount} = data;
+    // TODO: Update server to return chat_id instead of partner (username)
+    const {chat_id, partner, messages, hasMore, offset, totalCount} = data;
+    const chatId = chat_id || partner;
 
     isLoadingHistory = false;
 
-    chatMeta.set(partner, {
+    chatMeta.set(chatId, {
         offset: offset || 0,
         hasMore: hasMore || false,
         totalCount: totalCount || 0
@@ -1040,24 +1137,25 @@ export function handleChatHistoryResponse(data) {
         if (offset === 0) {
             const formattedMessages = messages.map(msg => ({
                 id: msg.id,
+                chat_id: chatId,
                 from: msg.sender,
                 to: msg.receiver,
                 text: msg.text,
                 timestamp: new Date(msg.createdAt).getTime(),
                 file: msg.file || null
             }));
-            chatStore.set(partner, formattedMessages.reverse());
+            chatStore.set(chatId, formattedMessages.reverse());
 
-            if (activeChatUser === partner) {
-                renderChatMessages(chatStore.get(partner));
+            if (activeChatId === chatId) {
+                renderChatMessages(chatStore.get(chatId));
                 chatStatus.textContent = t('chat.demoHistoryCount', {count: formattedMessages.length});
             }
         } else {
-            prependMessages(partner, messages);
+            prependMessages(chatId, messages);
         }
     } else {
-        if (activeChatUser === partner) {
-            chatStore.set(partner, []);
+        if (activeChatId === chatId) {
+            chatStore.set(chatId, []);
             renderChatMessages([]);
             chatStatus.textContent = t('chat.empty');
         }
@@ -1071,24 +1169,26 @@ export function handleChatHistoryResponse(data) {
  * @returns {void}
  */
 export function handleUnreadMessagesResponse(data) {
-    const {messages} = data;
+    const {messages, chat_id} = data;
 
     if (!messages || messages.length === 0) {
         return;
     }
 
-    const myUsername = getCaller() || 'me';
-
     messages.forEach(msg => {
-        const chatPartner = msg.sender === myUsername ? msg.receiver : msg.sender;
-        appendMessage(chatPartner, {
-            id: msg.id,
-            from: msg.sender,
-            to: msg.receiver,
-            text: msg.text,
-            createdAt: msg.createdAt,
-            file: msg.file || null
-        });
+        // TODO: Update server to always include chat_id
+        const msgChatId = msg.chat_id || chat_id;
+        if (msgChatId) {
+            appendMessage(msgChatId, {
+                id: msg.id,
+                chat_id: msgChatId,
+                from: msg.sender,
+                to: msg.receiver,
+                text: msg.text,
+                createdAt: msg.createdAt,
+                file: msg.file || null
+            });
+        }
     });
 }
 
@@ -1119,12 +1219,27 @@ chatInput.addEventListener('input', () => {
 
 /**
  * Handles user selection from users panel and opens related chat.
+ * Finds or creates a chat with the selected participant.
  *
- * @param {string|null} username - Selected username.
- * @returns {void}
+ * @param {string|null} username - Selected username (currently unused, kept for compatibility).
+ * @returns {Promise<void>}
  */
-function onCalleeSelected(username) {
-    openChatWithUser(username);
+async function onCalleeSelected(username) {
+    if (!username) {
+        return;
+    }
+    
+    // Get userId from username mapping (populated by GetOnliners)
+    const userId = resolveUserIdByUsername(username);
+    console.log('onCalleeSelected:', { username, userId });
+    
+    if (!userId) {
+        console.warn(`onCalleeSelected: userId not found for username ${username}. Make sure user is online.`);
+        console.log('Available username mappings:', Array.from(usernameToUserIdMap.entries()));
+        return;
+    }
+    
+    await openOrCreateChatByParticipant(userId);
 }
 
 /**
@@ -1149,16 +1264,21 @@ renderChatMessages([]);
 
 
 export function handleMessageEdited(data) {
-    const { messageId, text, editedAt } = data;
-    const myUsername = getCaller() || 'me';
+    const { messageId, text, editedAt, chat_id } = data;
     
-    // Find and update message in all conversations
-    for (const [partner, history] of chatStore.entries()) {
+    // Find and update message in the specified chat or all chats if chat_id not provided
+    const targetChatId = chat_id || null;
+    
+    const iterateChats = targetChatId 
+        ? [[targetChatId, chatStore.get(targetChatId) || []]]
+        : chatStore.entries();
+    
+    for (const [chatId, history] of iterateChats) {
         const msg = history.find(m => m.id === messageId);
         if (msg) {
             msg.text = text;
             msg.editedAt = editedAt;
-            if (activeChatUser === partner) {
+            if (activeChatId === chatId) {
                 renderChatMessages(history);
             }
             break;
@@ -1167,15 +1287,21 @@ export function handleMessageEdited(data) {
 }
 
 export function handleMessageDeleted(data) {
-    const { messageId } = data;
+    const { messageId, chat_id } = data;
     
-    // Find and remove message from all conversations
-    for (const [partner, history] of chatStore.entries()) {
+    // Find and remove message from the specified chat or all chats if chat_id not provided
+    const targetChatId = chat_id || null;
+    
+    const iterateChats = targetChatId 
+        ? [[targetChatId, chatStore.get(targetChatId) || []]]
+        : chatStore.entries();
+    
+    for (const [chatId, history] of iterateChats) {
         const index = history.findIndex(m => m.id === messageId);
         if (index !== -1) {
             history.splice(index, 1);
-            chatStore.set(partner, history);
-            if (activeChatUser === partner) {
+            chatStore.set(chatId, history);
+            if (activeChatId === chatId) {
                 renderChatMessages(history);
             }
             break;
@@ -1183,7 +1309,7 @@ export function handleMessageDeleted(data) {
     }
 }
 
-export {onCalleeSelected, openChatWithUser, appendMessage, openFilePicker};
+export {onCalleeSelected, openChatWithUser, openChatById, openOrCreateChatByParticipant, appendMessage, openFilePicker};
 
 // ========== Video Circle Recording ==========
 
@@ -1200,7 +1326,7 @@ function initRecordingButtons() {
 }
 
 async function startVideoRecording() {
-    if (!activeChatUser) return;
+    if (!activeChatId) return;
     
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ 
@@ -1219,7 +1345,7 @@ async function startVideoRecording() {
 }
 
 async function startVoiceRecording() {
-    if (!activeChatUser) return;
+    if (!activeChatId) return;
     
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1338,7 +1464,7 @@ window.stopAndSendRecording = async function() {
             try {
                 chatStatus.textContent = t('chat.uploading') || 'Uploading...';
                 const uploadedFile = await uploadFile(file);
-                sendChatMessage(activeChatUser, '', uploadedFile.id);
+                await sendMessageHttp(activeChatId, '', uploadedFile.id);
             } catch (error) {
                 console.error('Failed to upload recording:', error);
                 chatStatus.textContent = t('chat.uploadFailed') || 'Upload failed';
@@ -1370,3 +1496,4 @@ function stopRecordingPreview() {
     recordedChunks = [];
     mediaRecorder = null;
 }
+

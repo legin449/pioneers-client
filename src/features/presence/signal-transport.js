@@ -26,22 +26,51 @@ export function sendSignalPayload(type, data, to) {
     }
 }
 
-export function sendChatMessage(to, text, fileId = null) {
-    const data = { text };
+/**
+ * Sends a chat message to a chat by chat_id.
+ * 
+ * @param {number} chatId - Chat ID.
+ * @param {string} text - Message text.
+ * @param {number|null} fileId - Optional file ID.
+ * @returns {boolean}
+ */
+export function sendChatMessage(chatId, text, fileId = null) {
+    const data = { 
+        chat_id: chatId,
+        sender_id: null, // Will be determined by server from JWT
+        text 
+    };
     if (fileId !== null) {
-        data.fileId = fileId;
+        data.file_id = fileId;
     }
-    return sendSignalPayload('chat_message', data, to);
+    return sendSignalPayload('chat_message', data, null);
 }
 
-export function requestChatHistory(partner, limit = 100, offset = 0) {
-    const payload = { limit, offset };
-    console.log('Sending chat_history_request:', { to: partner, payload });
-    const result = sendSignalPayload('chat_history_request', payload, partner);
+/**
+ * Requests chat history for a specific chat.
+ * 
+ * @param {number} chatId - Chat ID.
+ * @param {number} limit - Number of messages.
+ * @param {number} offset - Pagination offset.
+ * @returns {boolean}
+ */
+export function requestChatHistory(chatId, limit = 100, offset = 0) {
+    const payload = { 
+        chat_id: chatId,
+        limit, 
+        offset 
+    };
+    console.log('Sending chat_history_request:', { payload });
+    const result = sendSignalPayload('chat_history_request', payload, null);
     console.log('sendSignalPayload result:', result);
     return result;
 }
 
+/**
+ * Requests unread messages across all chats.
+ * 
+ * @returns {boolean}
+ */
 export function requestUnreadMessages() {
     return sendSignalPayload('chat_unread_request', null, null);
 }
@@ -94,10 +123,25 @@ export function getFileUrl(filename) {
     return `${getApiBaseUrl()}/api/v1/files?filename=${encodeURIComponent(filename)}&token=${apiKey}`;
 }
 
-export function editMessage(messageId, text, to) {
-    return sendSignalPayload('edit_message', { messageId, text }, to);
+/**
+ * Edits a message in a chat.
+ * 
+ * @param {number} messageId - Message ID to edit.
+ * @param {string} text - New message text.
+ * @param {number} chatId - Chat ID.
+ * @returns {boolean}
+ */
+export function editMessage(messageId, text, chatId) {
+    return sendSignalPayload('edit_message', { messageId, text, chat_id: chatId }, null);
 }
 
-export function deleteMessage(messageId, to) {
-    return sendSignalPayload('delete_message', { messageId }, to);
+/**
+ * Deletes a message from a chat.
+ * 
+ * @param {number} messageId - Message ID to delete.
+ * @param {number} chatId - Chat ID.
+ * @returns {boolean}
+ */
+export function deleteMessage(messageId, chatId) {
+    return sendSignalPayload('delete_message', { messageId, chat_id: chatId }, null);
 }

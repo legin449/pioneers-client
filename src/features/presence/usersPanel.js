@@ -6,6 +6,7 @@ import { logger } from '../../ui/app-status.js';
 import { t } from '../../ui/i18n.js';
 import { updateCallActionButtonState } from '../../media/call-controls.js';
 import { onCalleeSelected } from '../chat/chat.js';
+import { updateUsernameMapping } from '../chat/chat-api.js';
 
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
@@ -203,6 +204,7 @@ export async function GetOnliners() {
         const data = await response.json();
         logger(data);
         onlineUsersCache = normalizeUsers(data);
+        updateUsernameMapping(data);
         renderUsersList();
     } catch (error) {
         console.error('Error loading online users:', error);
@@ -219,15 +221,16 @@ function normalizeUsers(data) {
     if (!Array.isArray(data)) {
         return [];
     }
-
     return data
         .map((entry) => {
+            console.log(entry.id)
             if (typeof entry === 'string') {
                 return { username: entry, online: true };
             }
 
             if (entry && typeof entry === 'object') {
                 return {
+                    user_id: entry.id,
                     username: entry.username || entry.name || '',
                     online: entry.online !== false
                 };

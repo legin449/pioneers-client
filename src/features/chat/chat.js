@@ -763,7 +763,7 @@ async function openChatWithUser(username) {
  * @returns {Promise<void>}
  */
 async function openChatById(chatId) {
-    activeChatId = chatId || null;
+    activeChatId = chatId ? Number(chatId) : null;
     console.log('openChatById:', { chatId, activeChatId });
 
     if (!activeChatId) {
@@ -1090,26 +1090,32 @@ function openFilePicker() {
     }
     fileInput.click();
 }
-
 /**
  * Handles incoming chat message from WebSocket.
- *
  * @param {Object} message - WebSocket message with chat data.
  * @returns {void}
  */
 export function handleIncomingChatMessage(message) {
     const {from, to, data} = message;
-    const myUsername = getCaller() || 'me';
-    const chatPartner = from === myUsername ? to : from;
-
-    appendMessage(chatPartner, {
+    console.log('handleIncomingChatMessage:', { from, to, data });
+    
+    // Server sends 'new_message' with: id, chat_id, sender_id, username, content, file_id, created_at
+    // Note: content can be null for file-only messages
+    const normalizedData = {
         id: data.id,
-        from: data.sender || from,
+        from: data.username || from,
         to: data.receiver || to,
-        text: data.text,
-        createdAt: data.createdAt,
+        text: data.content ?? data.text ?? '',
+        createdAt: data.created_at || data.createdAt,
         file: data.file || null
-    });
+    };
+    
+    // Use chat_id from data to identify the chat (ensure it's a number)
+    const chatId = Number(data.chat_id);
+    
+    console.log('Appending message to chat:', { chatId, normalizedData, activeChatId });
+    
+    appendMessage(chatId, normalizedData);
 }
 
 /**

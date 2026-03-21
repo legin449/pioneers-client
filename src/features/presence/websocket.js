@@ -518,6 +518,7 @@ async function handleWebSocketAppMessage(message) {
     case 'call_ended':
         await handlePeerCallTermination('ended-by-peer', message.from);
         break;
+    case 'new_message':
     case 'chat_message':
         await handleIncomingChatMessage(message);
         break;

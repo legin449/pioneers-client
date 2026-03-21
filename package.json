@@ -11,7 +11,8 @@
     "linux": "electron-forge make --platform=linux --arch=x64",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
-    "lint": "echo \"No linting configured\""
+    "lint": "npm run lint:unused",
+    "lint:unused": "npx --yes eslint \"src/**/*.js\" --no-eslintrc --env browser,es2022 --parser-options '{\"sourceType\":\"module\"}' --ignore-pattern src/main.js --ignore-pattern src/preload.js --rule 'no-unused-vars:error'"
   },
   "keywords": [],
   "author": {

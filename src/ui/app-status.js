@@ -1,5 +1,4 @@
 import {
-    app,
     peerStatus,
     peerStatusText,
     peerStatusIndicator,
@@ -11,6 +10,25 @@ import {
 import { getApiBaseUrl } from '../config/server-config.js';
 import { sendSignalPayload } from '../features/presence/signal-transport.js';
 import { t } from './i18n.js';
+
+let isPackagedApp = true;
+
+async function resolveAppMeta() {
+    if (
+        typeof window === 'undefined' ||
+        !window.appBridge ||
+        typeof window.appBridge.invoke !== 'function'
+    ) {
+        return;
+    }
+
+    try {
+        const meta = await window.appBridge.invoke('app-meta:get');
+        isPackagedApp = Boolean(meta && meta.isPackaged);
+    } catch (_) {
+        // Keep production-safe default when app meta is unavailable.
+    }
+}
 /**
  * Logs diagnostic messages to the browser console.
  *
@@ -18,7 +36,7 @@ import { t } from './i18n.js';
  * @returns {void}
  */
 export function logger(logMessage) {
-    if (!app.isPackaged) {
+    if (!isPackagedApp) {
         console.log(logMessage);
     }
     if (window.AppRuntime?.state?.ws?.socket != null) {
@@ -147,3 +165,4 @@ if (runtime && typeof runtime.on === 'function') {
 updateServerBadge(getApiBaseUrl());
 updateLiveKitStatus('disconnected');
 updateWebSocketStatus('disconnected');
+void resolveAppMeta();

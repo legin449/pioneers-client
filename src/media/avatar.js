@@ -2,6 +2,7 @@ import {getCaller, getCallee} from '../features/auth/auth-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 import { getLocalCameraDisplayTrack } from './camera-background.js';
+import { getCameraStream, getCameraTrack, getMicTrack, setCameraStream } from './media-runtime.js';
 
 const remoteAvatarNamesByStreamId = new Map();
 
@@ -66,6 +67,7 @@ export function syncLocalAvatarTile() {
         ensureVideoTrackForCameraTile();
     }
 
+    const cameraTrack = getCameraTrack();
     const name = (getCaller() || "").trim();
     const isCameraEnabled = Boolean(cameraTrack && cameraTrack.readyState === 'live');
     const hasLocalCameraTile = Boolean(
@@ -93,8 +95,10 @@ export function syncLocalAvatarTile() {
  * @returns {void}
  */
 export function ensureLocalCameraTile() {
+    let cameraStream = getCameraStream();
     if (!cameraStream) {
         cameraStream = new MediaStream();
+        setCameraStream(cameraStream);
     }
 
     if (!videoManager.streams.has("cameraVideo")) {
@@ -116,7 +120,9 @@ export function ensureLocalCameraTile() {
  * @returns {void}
  */
 export function recreateLocalCameraStream() {
-    const previousStream = cameraStream;
+    const cameraTrack = getCameraTrack();
+    const micTrack = getMicTrack();
+    const previousStream = getCameraStream();
     const nextStream = new MediaStream();
     const liveCameraTrack = getLocalCameraDisplayTrack(
         cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null
@@ -129,7 +135,7 @@ export function recreateLocalCameraStream() {
         nextStream.addTrack(liveCameraTrack);
     }
 
-    cameraStream = nextStream;
+    setCameraStream(nextStream);
 
     if (previousStream && previousStream !== nextStream) {
         previousStream.getTracks().forEach((track) => {
@@ -142,32 +148,20 @@ export function recreateLocalCameraStream() {
     }
 
     if (!videoManager.streams.has("cameraVideo")) {
-        videoManager.addStream(cameraStream, "cameraVideo", {
+        videoManager.addStream(nextStream, "cameraVideo", {
             muted: true
         });
         return;
     }
 
-    videoManager.streams.set("cameraVideo", cameraStream);
+    videoManager.streams.set("cameraVideo", nextStream);
     const videoElement = videoManager.videoElements.get("cameraVideo");
     if (videoElement) {
-        videoElement.srcObject = cameraStream;
+        videoElement.srcObject = nextStream;
         videoElement.volume = 0;
         videoElement.muted = true;
         videoElement.play().catch(() => {});
     }
-}
-
-/**
- * Checks whether there is an active or in-progress call session.
- *
- * @returns {boolean}
- */
-function hasCallSessionNow() {
-    return Boolean(
-        hasActiveLiveKitSession() ||
-        hasActiveCallRuntime()
-    );
 }
 
 /**
@@ -304,6 +298,12 @@ export function clearRemoteAvatarParticipant(streamId) {
 export function ensureVideoTrackForCameraTile() {
     ensureLocalCameraTile();
 
+    const cameraTrack = getCameraTrack();
+    const cameraStream = getCameraStream();
+    if (!cameraStream) {
+        return;
+    }
+
     const liveCameraTrack = getLocalCameraDisplayTrack(
         cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null
     );
@@ -324,12 +324,17 @@ export function ensureVideoTrackForCameraTile() {
  * @returns {void}
  */
 export function syncMicTrackToLocalTile() {
+    const micTrack = getMicTrack();
+    const cameraStream = getCameraStream();
     if (!micTrack || micTrack.readyState !== 'live') {
         logMicrophoneState('syncMicTrackToLocalTile', { stage: 'skip-no-live-track' });
         return;
     }
 
     ensureLocalCameraTile();
+    if (!cameraStream) {
+        return;
+    }
 
     if (!cameraStream.getAudioTracks().includes(micTrack)) {
         cameraStream.getAudioTracks().forEach((track) => {
@@ -347,6 +352,12 @@ export function syncMicTrackToLocalTile() {
  * @returns {void}
  */
 export function syncCameraTrackToLocalTile() {
+    const cameraTrack = getCameraTrack();
+    const cameraStream = getCameraStream();
+    if (!cameraStream) {
+        return;
+    }
+
     const trackToSend = getLocalCameraDisplayTrack(
         cameraTrack && cameraTrack.readyState === 'live' ? cameraTrack : null
     );

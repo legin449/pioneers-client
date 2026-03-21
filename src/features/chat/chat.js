@@ -1,8 +1,15 @@
 import {getCaller, getUserId} from '../auth/auth-state.js';
-import {sendChatMessage, requestChatHistory, requestUnreadMessages, uploadFile, getFileUrl, editMessage, deleteMessage} from '../presence/signal-transport.js';
+import {requestUnreadMessages, uploadFile, getFileUrl, editMessage, deleteMessage} from '../presence/signal-transport.js';
 import {sendMessageHttp} from './chat-api.js';
-import {getChats, createChat, chatMapping, findChatByParticipants, getChatById, updateUnreadCount, resolveUserIdByUsername, loadChatsList, usernameToUserIdMap, getMessagesCursor} from './chat-api.js';
+import {findChatByParticipants, getChatById, resolveUserIdByUsername, getMessagesCursor} from './chat-api.js';
 import {t} from '../../ui/i18n.js';
+import {playAppNotificationSound} from '../../ui/audio-notifications.js';
+import {parseMarkdown, formatTime, formatFileSize, getFileIcon} from './chat-utils.js';
+import {createContextMenu, attachCopyButtons} from './chat-dom-utils.js';
+import {createChatFileManager} from './chat-file-preview.js';
+import {createChatRecordingManager} from './chat-recording.js';
+import {createFileAttachmentRenderer} from './chat-attachments.js';
+import {createChatEventHandlers} from './chat-events.js';
 
 const chatTitle = document.getElementById('chat-title');
 const chatStatus = document.getElementById('chat-status');
@@ -17,305 +24,86 @@ let activeChatId = null;
 let isLoadingHistory = false;
 
 let editingMessageId = null;
-let messageContextMenu = null;
-let videoRecordBtn = null;
-let voiceRecordBtn = null;
-let mediaRecorder = null;
-let recordedChunks = [];
-let recordingType = null;
-let recordingStream = null;
-let recordingTimer = null;
-let recordingSeconds = 0;
+let chatInitialized = false;
+let pendingFiles = [];
 
-/**
- * Simple markdown parser.
- *
- * @param {string} text - Text with markdown.
- * @returns {string} HTML string.
- */
-function parseMarkdown(text) {
-    if (!text) return '';
-    
-    let html = text;
-    
-    // Escape HTML first
-    html = html.replace(/&/g, '&amp;');
-    html = html.replace(/</g, '&lt;');
-    html = html.replace(/>/g, '&gt;');
-    
-    // Code blocks: ```code``` - store raw code in data attribute
-    html = html.replace(/```([\s\S]*?)```/g, function(match, code) {
-        // Create unique ID for this code block
-        const id = 'code-' + Math.random().toString(36).substr(2, 9);
-        // Store raw code (already HTML-escaped) in a way that preserves newlines
-        const rawCode = code.trim();
-        return '<pre class="code-pre" data-raw="' + encodeURIComponent(rawCode) + '"><code>' + rawCode + '</code></pre>';
-    });
-    
-    // Inline code: `text`
-    html = html.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
-    
-    // Bold: **text**
-    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    
-    // Italic: *text*
-    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    
-    // Strikethrough: ~~text~~
-    html = html.replace(/~~([^~]+)~~/g, '<del>$1</del>');
-    
-    // Links: [text](url)
-    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    
-    // Newlines
-    html = html.replace(/\n/g, '<br>');
-    
-    return html;
-}
-
-/**
- * Formats timestamp to HH:mm string for chat message metadata.
- *
- * @param {number|string|Date} timestamp - Input timestamp.
- * @returns {string}
- */
-function formatTime(timestamp) {
-    const date = new Date(timestamp);
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
-}
-
-/**
- * Formats file size to human readable string.
- *
- * @param {number} bytes - File size in bytes.
- * @returns {string}
- */
-function formatFileSize(bytes) {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-    return (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
-}
-
-/**
- * Checks if a mime type is an image.
- *
- * @param {string} mimeType - The mime type.
- * @returns {boolean}
- */
-function isImageType(mimeType) {
-    return mimeType && mimeType.startsWith('image/');
-}
-
-/**
- * Checks if a mime type is a video.
- *
- * @param {string} mimeType - The mime type.
- * @returns {boolean}
- */
-function isVideoType(mimeType) {
-    return mimeType && mimeType.startsWith('video/');
-}
-
-/**
- * Checks if a mime type is audio.
- *
- * @param {string} mimeType - The mime type.
- * @returns {boolean}
- */
-function isAudioType(mimeType) {
-    return mimeType && mimeType.startsWith('audio/');
-}
-
-/**
- * Renders a file attachment in a message.
- *
- * @param {Object} file - File data.
- * @returns {HTMLElement}
- */
-function renderFileAttachment(file) {
-    const container = document.createElement('div');
-    container.className = 'chat-message-file';
-
-    if (isImageType(file.mimeType)) {
-        const img = document.createElement('img');
-        img.className = 'chat-message-image';
-        img.src = getFileUrl(file.filename);
-        img.alt = file.originalName;
-        img.loading = 'lazy';
-        img.addEventListener('contextmenu', (e) => showImageContextMenu(e, file));
-        container.appendChild(img);
-    } else if (file.mimeType === 'video/webm' || file.originalName.endsWith('.webm')) {
-        // Video circle (like Telegram)
-        const videoContainer = document.createElement('div');
-        videoContainer.className = 'video-circle-container';
-        
-        const video = document.createElement('video');
-        video.className = 'video-circle';
-        video.src = getFileUrl(file.filename);
-        video.muted = true;
-        video.loop = true;
-        video.playsInline = true;
-        
-        // Auto-play on hover
-        videoContainer.addEventListener('mouseenter', () => {
-            video.play().catch(() => {});
-        });
-        videoContainer.addEventListener('mouseleave', () => {
-            video.pause();
-            video.currentTime = 0;
-        });
-        
-        // Click to expand
-        videoContainer.addEventListener('click', () => {
-            if (video.classList.contains('video-circle-playing')) {
-                video.classList.remove('video-circle-playing');
-                video.pause();
-            } else {
-                video.classList.add('video-circle-playing');
-                video.muted = false;
-                video.play().catch(() => {});
-            }
-        });
-        
-        const overlay = document.createElement('div');
-        overlay.className = 'video-circle-overlay';
-        overlay.innerHTML = '<svg class="video-circle-play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
-        
-        videoContainer.appendChild(video);
-        videoContainer.appendChild(overlay);
-        container.appendChild(videoContainer);
-    } else if (isVideoType(file.mimeType)) {
-        const video = document.createElement('video');
-        video.className = 'chat-message-video';
-        video.src = getFileUrl(file.filename);
-        video.controls = true;
-        container.appendChild(video);
-    } else if (file.mimeType === 'audio/webm' || file.mimeType === 'audio/ogg' || file.originalName.endsWith('.webm') || file.originalName.endsWith('.ogg')) {
-        // Voice message
-        const voiceContainer = document.createElement('div');
-        voiceContainer.className = 'voice-message';
-        
-        const playBtn = document.createElement('button');
-        playBtn.className = 'voice-play-btn';
-        playBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
-        
-        const waveform = document.createElement('div');
-        waveform.className = 'voice-waveform';
-        // Generate fake waveform
-        for (let i = 0; i < 20; i++) {
-            const bar = document.createElement('div');
-            bar.className = 'voice-waveform-bar';
-            bar.style.height = `${4 + Math.random() * 12}px`;
-            bar.style.animationDelay = `${i * 0.05}s`;
-            waveform.appendChild(bar);
-        }
-        
-        const audio = document.createElement('audio');
-        audio.src = getFileUrl(file.filename);
-        audio.style.display = 'none';
-        
-        const duration = document.createElement('span');
-        duration.className = 'voice-duration';
-        duration.textContent = '0:00';
-        
-        audio.addEventListener('loadedmetadata', () => {
-            const mins = Math.floor(audio.duration / 60);
-            const secs = Math.floor(audio.duration % 60);
-            duration.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
-        });
-        
-        audio.addEventListener('timeupdate', () => {
-            const mins = Math.floor(audio.currentTime / 60);
-            const secs = Math.floor(audio.currentTime % 60);
-            duration.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
-        });
-        
-        playBtn.addEventListener('click', () => {
-            if (audio.paused) {
-                audio.play().catch(() => {});
-                playBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" fill="currentColor"/></svg>';
-            } else {
-                audio.pause();
-                playBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
-            }
-        });
-        
-        voiceContainer.appendChild(playBtn);
-        voiceContainer.appendChild(waveform);
-        voiceContainer.appendChild(duration);
-        voiceContainer.appendChild(audio);
-        container.appendChild(voiceContainer);
-    } else if (isAudioType(file.mimeType)) {
-        const audio = document.createElement('audio');
-        audio.className = 'chat-message-audio';
-        audio.src = getFileUrl(file.filename);
-        audio.controls = true;
-        container.appendChild(audio);
-    } else {
-        const link = document.createElement('a');
-        link.className = 'chat-message-file-link';
-        link.href = getFileUrl(file.filename);
-        link.download = file.originalName;
-        link.textContent = `📎 ${file.originalName} (${formatFileSize(file.size)})`;
-        container.appendChild(link);
+const fileManager = createChatFileManager({
+    chatInput,
+    t,
+    formatFileSize,
+    getFileIcon,
+    isChatActive: () => Boolean(activeChatId),
+    onFilesChanged: (files) => {
+        pendingFiles = files;
+        updateSendButtonState();
+    },
+    onUserRemovedAllFiles: () => {
+        if (!activeChatId) return;
+        const history = chatStore.get(activeChatId) || [];
+        chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
+    },
+    setStatus: (text) => {
+        chatStatus.textContent = text;
     }
+});
 
-    return container;
-}
+const recordingManager = createChatRecordingManager({
+    getActiveChatId: () => activeChatId,
+    uploadFile,
+    sendRecordingMessage: (chatId, fileId) => sendMessageHttp(chatId, '', fileId),
+    t,
+    setStatus: (text) => {
+        chatStatus.textContent = text;
+    }
+});
 
-/**
- * Shows context menu for image.
- *
- * @param {MouseEvent} e - Context menu event.
- * @param {Object} file - File data.
- */
+const {
+    appendMessage,
+    handleIncomingChatMessage: handleIncomingChatMessageInternal,
+    handleChatHistoryResponse: handleChatHistoryResponseInternal,
+    handleUnreadMessagesResponse: handleUnreadMessagesResponseInternal,
+    handleMessageEdited: handleMessageEditedInternal,
+    handleMessageDeleted: handleMessageDeletedInternal
+} = createChatEventHandlers({
+    chatStore,
+    chatMeta,
+    getActiveChatId: () => activeChatId,
+    setLoadingHistory: (isLoading) => {
+        isLoadingHistory = isLoading;
+    },
+    renderChatMessages,
+    setStatus: (text) => {
+        chatStatus.textContent = text;
+    },
+    getCaller,
+    playAppNotificationSound,
+    t
+});
+
+const renderFileAttachment = createFileAttachmentRenderer({
+    getFileUrl,
+    formatFileSize,
+    onImageContextMenu: showImageContextMenu
+});
+
 function showMessageContextMenu(e, message) {
     e.preventDefault();
-    
-    // Remove any existing context menu
-    const existingMenu = document.querySelector('.message-context-menu');
-    if (existingMenu) {
-        existingMenu.remove();
-    }
-    const existingImageMenu = document.querySelector('.image-context-menu');
-    if (existingImageMenu) {
-        existingImageMenu.remove();
-    }
-    
-    const menu = document.createElement('div');
-    menu.className = 'message-context-menu';
-    menu.innerHTML = `
-        <div class="context-menu-item" data-action="edit">Edit</div>
-        <div class="context-menu-item" data-action="delete">Delete</div>
-    `;
-    
-    menu.style.left = `${e.pageX}px`;
-    menu.style.top = `${e.pageY}px`;
-    
-    document.body.appendChild(menu);
-    
-    menu.querySelector('[data-action="edit"]').addEventListener('click', () => {
-        startEditingMessage(message);
-        menu.remove();
-    });
-    
-    menu.querySelector('[data-action="delete"]').addEventListener('click', () => {
-        if (confirm('Delete this message?')) {
-            deleteMessageFromChat(message.id, activeChatId);
+    createContextMenu(e, 'message-context-menu', [
+        {
+            action: 'edit',
+            label: 'Edit',
+            onClick: () => startEditingMessage(message)
+        },
+        {
+            action: 'delete',
+            label: 'Delete',
+            onClick: () => {
+                if (confirm('Delete this message?')) {
+                    deleteMessageFromChat(message.id, activeChatId);
+                }
+            }
         }
-        menu.remove();
-    });
-    
-    // Close menu on click outside
-    setTimeout(() => {
-        document.addEventListener('click', function closeMenu() {
-            menu.remove();
-            document.removeEventListener('click', closeMenu);
-        });
-    }, 0);
+    ]);
 }
 
 function startEditingMessage(message) {
@@ -323,10 +111,8 @@ function startEditingMessage(message) {
     chatInput.value = message.text;
     chatInput.focus();
     
-    // Update send button to show edit mode
     chatSend.innerHTML = '<span>Edit</span>';
     
-    // Add cancel button if not exists
     if (!document.getElementById('cancel-edit-btn')) {
         const cancelBtn = document.createElement('button');
         cancelBtn.id = 'cancel-edit-btn';
@@ -351,15 +137,14 @@ function cancelEditing() {
 function deleteMessageFromChat(messageId, chatId) {
     deleteMessage(messageId, chatId);
     
-    // Remove from local store
-    const history = chatStore.get(partner) || [];
+    const history = chatStore.get(chatId) || [];
     const index = history.findIndex(m => m.id === messageId);
     if (index !== -1) {
         history.splice(index, 1);
-        chatStore.set(partner, history);
+        chatStore.set(chatId, history);
     }
     
-    if (activeChatId === partner) {
+    if (activeChatId === chatId) {
         renderChatMessages(history);
     }
 }
@@ -367,48 +152,15 @@ function deleteMessageFromChat(messageId, chatId) {
 function showImageContextMenu(e, file) {
     e.preventDefault();
     e.stopPropagation();
-    
-    // Remove any existing context menu
-    const existingMenu = document.querySelector('.image-context-menu');
-    if (existingMenu) {
-        existingMenu.remove();
-    }
-    const existingMsgMenu = document.querySelector('.message-context-menu');
-    if (existingMsgMenu) {
-        existingMsgMenu.remove();
-    }
-    
-    const menu = document.createElement('div');
-    menu.className = 'image-context-menu';
-    menu.innerHTML = `
-        <div class="context-menu-item" data-action="download">Download image</div>
-    `;
-    
-    menu.style.left = `${e.pageX}px`;
-    menu.style.top = `${e.pageY}px`;
-    
-    document.body.appendChild(menu);
-    
-    menu.querySelector('[data-action="download"]').addEventListener('click', () => {
-        downloadFile(file.filename, file.originalName);
-        menu.remove();
-    });
-    
-    // Close menu on click outside
-    setTimeout(() => {
-        document.addEventListener('click', function closeMenu() {
-            menu.remove();
-            document.removeEventListener('click', closeMenu);
-        });
-    }, 0);
+    createContextMenu(e, 'image-context-menu', [
+        {
+            action: 'download',
+            label: 'Download image',
+            onClick: () => downloadFile(file.filename, file.originalName)
+        }
+    ]);
 }
 
-/**
- * Downloads a file.
- *
- * @param {string} filename - Stored filename.
- * @param {string} originalName - Original filename.
- */
 function downloadFile(filename, originalName) {
     const link = document.createElement('a');
     link.href = getFileUrl(filename);
@@ -419,13 +171,6 @@ function downloadFile(filename, originalName) {
     document.body.removeChild(link);
 }
 
-/**
- * Renders chat message list or empty state into chat container.
- *
- * @param {Array<{id: string, from: string, to: string, text: string, timestamp: number, file?: Object}>} messages - Messages to render.
- * @param {boolean} scrollToBottom - Whether to scroll to bottom after rendering.
- * @returns {void}
- */
 function renderChatMessages(messages, scrollToBottom = true) {
     const previousScrollHeight = chatMessages.scrollHeight;
     const previousScrollTop = chatMessages.scrollTop;
@@ -466,7 +211,6 @@ function renderChatMessages(messages, scrollToBottom = true) {
             const fileAttachment = renderFileAttachment(message.file);
             content.appendChild(fileAttachment);
             
-            // Add media class for video circles and voice messages (no bubble)
             const isVideoCircle = message.file.mimeType === 'video/webm' || message.file.originalName?.endsWith('.webm');
             const isVoice = message.file.mimeType === 'audio/webm' || message.file.mimeType === 'audio/ogg' || 
                            message.file.originalName?.endsWith('.webm') || message.file.originalName?.endsWith('.ogg');
@@ -480,7 +224,6 @@ function renderChatMessages(messages, scrollToBottom = true) {
         item.appendChild(meta);
         item.appendChild(content);
         
-        // Add right-click context menu for own messages
         if (isOutgoing) {
             item.addEventListener('contextmenu', (e) => showMessageContextMenu(e, message));
         }
@@ -493,148 +236,15 @@ function renderChatMessages(messages, scrollToBottom = true) {
         chatMessages.scrollTop = chatMessages.scrollHeight - previousScrollHeight + previousScrollTop;
     }
     
-    // Attach copy button handlers - use event delegation
-    chatMessages.querySelectorAll('.code-pre').forEach(pre => {
-        const btn = document.createElement('button');
-        btn.className = 'code-copy-btn';
-        btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
-        btn.title = 'Copy code';
-        btn.onclick = function() {
-            // Get raw code from data attribute
-            const rawCode = pre.getAttribute('data-raw');
-            let code;
-            if (rawCode) {
-                code = decodeURIComponent(rawCode);
-            } else {
-                // Fallback to textContent
-                code = pre.querySelector('code').textContent;
-            }
-            navigator.clipboard.writeText(code).then(() => {
-                this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-                this.classList.add('copied');
-                const btnEl = this;
-                setTimeout(() => {
-                    btnEl.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
-                    btnEl.classList.remove('copied');
-                }, 2000);
-            });
-        };
-        
-        const wrapper = document.createElement('div');
-        wrapper.className = 'code-block';
-        pre.parentNode.insertBefore(wrapper, pre);
-        wrapper.appendChild(btn);
-        wrapper.appendChild(pre);
-    });
-    
-    // Old copy button handlers (for backward compatibility)
-    chatMessages.querySelectorAll('.code-copy-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const codeId = this.getAttribute('data-code-id');
-            const codeElement = document.getElementById(codeId);
-            if (codeElement) {
-                // Get code from base64 data attribute to preserve newlines
-                const codeBase64 = this.getAttribute('data-code-base64');
-                let code;
-                try {
-                    code = decodeURIComponent(escape(atob(codeBase64)));
-                } catch (e) {
-                    // Fallback to textContent
-                    code = codeElement.textContent;
-                }
-                navigator.clipboard.writeText(code).then(() => {
-                    this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-                    this.classList.add('copied');
-                    setTimeout(() => {
-                        this.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
-                        this.classList.remove('copied');
-                    }, 2000);
-                });
-            }
-        });
-    });
+    attachCopyButtons(chatMessages);
 }
 
-/**
- * Shows file preview before sending.
- *
- * @param {File} file - Selected file.
- */
-function showFilePreview(file) {
-    pendingFiles = [file];
-    
-    // Remove existing preview
-    const existingPreview = document.querySelector('.file-preview');
-    if (existingPreview) {
-        existingPreview.remove();
-    }
-    
-    const preview = document.createElement('div');
-    preview.className = 'file-preview';
-    
-    if (file.type.startsWith('image/')) {
-        const img = document.createElement('img');
-        img.className = 'file-preview-image';
-        img.src = URL.createObjectURL(file);
-        preview.appendChild(img);
-    }
-    
-    const info = document.createElement('div');
-    info.className = 'file-preview-info';
-    info.innerHTML = `
-        <span class="file-preview-name">${file.name}</span>
-        <span class="file-preview-size">(${formatFileSize(file.size)})</span>
-        <button class="file-preview-remove" title="Remove file">×</button>
-    `;
-    
-    info.querySelector('.file-preview-remove').addEventListener('click', () => {
-        removeFilePreview();
-    });
-    
-    preview.appendChild(info);
-    
-    // Insert before input
-    const messenger = document.querySelector('.messenger');
-    if (messenger) {
-        messenger.insertBefore(preview, chatInput);
-    }
-    
-    chatStatus.textContent = t('chat.fileReady') || 'File ready to send';
-    updateSendButtonState();
-}
-
-/**
- * Removes file preview and clears pending file.
- */
-function removeFilePreview() {
-    pendingFiles = [];
-    const preview = document.querySelector('.file-preview');
-    if (preview) {
-        preview.remove();
-    }
-    removeFilesPreview();
-    updateSendButtonState();
-    if (activeChatId) {
-        const history = chatStore.get(activeChatId) || [];
-        chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
-    }
-}
-
-/**
- * Updates send button state based on input and pending file.
- */
 function updateSendButtonState() {
     const hasText = chatInput.value.trim().length > 0;
     const hasFiles = pendingFiles.length > 0;
     chatSend.disabled = !hasText && !hasFiles;
 }
 
-/**
- * Enables/disables chat input controls based on selected conversation.
- *
- * @param {boolean} enabled - Whether controls should be interactive.
- * @returns {void}
- */
 function autoResizeTextarea() {
     chatInput.style.height = 'auto';
     chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
@@ -645,12 +255,7 @@ function setChatInputState(enabled) {
     if (chatAttach) {
         chatAttach.disabled = !enabled;
     }
-    if (videoRecordBtn) {
-        videoRecordBtn.disabled = !enabled;
-    }
-    if (voiceRecordBtn) {
-        voiceRecordBtn.disabled = !enabled;
-    }
+    recordingManager.setControlsDisabled(!enabled);
     
     if (enabled) {
         chatInput.placeholder = t('chat.messageForUser', {user: activeChatId});
@@ -661,17 +266,29 @@ function setChatInputState(enabled) {
     updateSendButtonState();
 }
 
-/**
- * Loads chat history from server.
- *
- * @param {string} user - Chat participant username.
- * @param {number} limit - Number of messages to load.
- * @param {number} offset - Offset for pagination.
- * @returns {Promise<void>}
- */
+function toCursorStoredMessage(msg) {
+    return {
+        id: msg.id,
+        chat_id: msg.chat_id,
+        from: msg.username || msg.sender,
+        sender: msg.username || msg.sender,
+        text: msg.content,
+        timestamp: new Date(msg.created_at).getTime(),
+        fileId: msg.file_id || null
+    };
+}
+
+function mergeHistory(chatId, messages, mode) {
+    const existing = chatStore.get(chatId) || [];
+    if (mode === 'replace') {
+        chatStore.set(chatId, messages);
+        return;
+    }
+    chatStore.set(chatId, mode === 'prepend' ? [...messages, ...existing] : [...existing, ...messages]);
+}
+
 async function loadChatHistory(chatId, limit = 50, cursor = null, direction = 0) {
     if (isLoadingHistory) {
-        console.log('Already loading history, skipping');
         return;
     }
 
@@ -679,7 +296,6 @@ async function loadChatHistory(chatId, limit = 50, cursor = null, direction = 0)
     chatStatus.textContent = t('chat.loadingHistory') || 'Loading...';
 
     try {
-        console.log('Fetching messages for chat:', chatId, 'cursor:', cursor, 'limit:', limit, 'direction:', direction);
         const result = await getMessagesCursor(chatId, cursor, limit, direction);
         
         isLoadingHistory = false;
@@ -687,33 +303,12 @@ async function loadChatHistory(chatId, limit = 50, cursor = null, direction = 0)
         const messages = result.messages || [];
         const newCursor = result.cursor;
         
-        console.log('Received messages:', messages.length, 'newCursor:', newCursor);
 
         if (messages.length > 0) {
-            const formattedMessages = messages.map(msg => ({
-                id: msg.id,
-                chat_id: msg.chat_id,
-                from: msg.username || msg.sender,
-                sender: msg.username || msg.sender,
-                text: msg.content,
-                timestamp: new Date(msg.created_at).getTime(),
-                fileId: msg.file_id || null
-            })).sort((a, b) => a.timestamp - b.timestamp); // Sort by timestamp ascending
+            const formattedMessages = messages.map(toCursorStoredMessage).sort((a, b) => a.timestamp - b.timestamp);
+            const mergeMode = cursor === null ? 'replace' : (direction === 0 ? 'prepend' : 'append');
+            mergeHistory(chatId, formattedMessages, mergeMode);
 
-            if (cursor === null) {
-                // First load - replace messages
-                chatStore.set(chatId, formattedMessages);
-            } else if (direction === 0) {
-                // Loading older - prepend
-                const existing = chatStore.get(chatId) || [];
-                chatStore.set(chatId, [...formattedMessages, ...existing]);
-            } else {
-                // Loading newer - append
-                const existing = chatStore.get(chatId) || [];
-                chatStore.set(chatId, [...existing, ...formattedMessages]);
-            }
-
-            // Update meta with new cursor
             const meta = chatMeta.get(chatId) || { offset: 0, hasMore: true, totalCount: 0 };
             chatMeta.set(chatId, {
                 ...meta,
@@ -739,32 +334,15 @@ async function loadChatHistory(chatId, limit = 50, cursor = null, direction = 0)
     }
 }
 
-/**
- * Opens chat with target user and loads history.
- * @deprecated Use openChatById or openOrCreateChatByParticipant instead.
- *
- * @param {string|null} username - Selected username (kept for backward compatibility).
- * @returns {Promise<void>}
- */
 async function openChatWithUser(username) {
-    // For backward compatibility - find chat by participant if we have the username
-    // This is a simplified version that just clears the chat
     if (!username) {
         return;
     }
-    // TODO: Resolve username to userId and call openOrCreateChatByParticipant
     console.warn('openChatWithUser is deprecated. Use openChatById or openOrCreateChatByParticipant.');
 }
 
-/**
- * Opens chat by chat_id and loads history.
- *
- * @param {number|null} chatId - Chat ID to open.
- * @returns {Promise<void>}
- */
 async function openChatById(chatId) {
     activeChatId = chatId ? Number(chatId) : null;
-    console.log('openChatById:', { chatId, activeChatId });
 
     if (!activeChatId) {
         chatTitle.textContent = t('chat.selectFriend');
@@ -774,9 +352,7 @@ async function openChatById(chatId) {
         return;
     }
 
-    // Get chat info for title
     const chatInfo = getChatById(activeChatId);
-    console.log('Chat info:', chatInfo);
     const chatTitleText = chatInfo?.title || `Chat ${activeChatId}`;
     
     chatTitle.textContent = chatTitleText;
@@ -796,112 +372,20 @@ async function openChatById(chatId) {
     await loadChatHistory(activeChatId);
 }
 
-/**
- * Opens or creates a 1:1 chat with a user based on participants.
- * Uses participant mapping to find existing chat or create new one.
- *
- * @param {number} otherUserId - User ID of the other participant.
- * @returns {Promise<number|null>} - Chat ID that was opened.
- */
 async function openOrCreateChatByParticipant(otherUserId) {
     const myUserId = getUserId();
-    console.log('openOrCreateChatByParticipant:', { myUserId, otherUserId });
     
-    // Try to find existing chat
     const existingChat = findChatByParticipants([myUserId, otherUserId]);
-    console.log('findChatByParticipants result:', existingChat);
     
     if (existingChat) {
-        console.log('Found existing chat:', existingChat);
         await openChatById(existingChat.chatId);
         return existingChat.chatId;
     }
     
-    // TODO: Need actual user ID for current user
-    // For now, return null - need backend or stored user ID
     console.warn('Cannot create chat: current user ID not available');
     return null;
 }
 
-/**
- * Appends message to local in-memory store and re-renders active dialog.
- *
- * @param {number} chatId - Chat ID as conversation key.
- * @param {{id: number, from: string, to: string, text: string, createdAt: string, file?: Object}} message - Message payload.
- * @returns {void}
- */
-function appendMessage(chatId, message) {
-    const history = chatStore.get(chatId) || [];
-
-    const exists = history.some(m => m.id === message.id);
-    if (exists) {
-        return;
-    }
-
-    const formattedMessage = {
-        id: message.id,
-        from: message.from || message.sender,
-        to: message.to || message.receiver,
-        text: message.text,
-        timestamp: new Date(message.createdAt || message.timestamp).getTime(),
-        file: message.file || null
-    };
-
-    history.push(formattedMessage);
-    history.sort((a, b) => a.timestamp - b.timestamp); // Keep sorted by timestamp
-    chatStore.set(chatId, history);
-
-    const myUsername = getCaller() || "me";
-    const isIncomingMessage = Boolean(message && message.from && message.from !== myUsername);
-    if (isIncomingMessage && typeof playAppNotificationSound === "function") {
-        playAppNotificationSound('new-chat-message');
-    }
-
-    if (activeChatId === chatId) {
-        renderChatMessages(history);
-        const meta = chatMeta.get(chatId);
-        if (meta) {
-            chatStatus.textContent = t('chat.demoHistoryCount', {count: history.length});
-        }
-    }
-}
-
-/**
- * Prepends older messages to the beginning of history (for infinite scroll).
- *
- * @param {string} user - Conversation key.
- * @param {Array} messages - Older messages to prepend.
- * @returns {void}
- */
-function prependMessages(chatId, messages) {
-    const history = chatStore.get(chatId) || [];
-
-    const formattedMessages = messages.map(msg => ({
-        id: msg.id,
-        from: msg.sender,
-        to: msg.receiver,
-        text: msg.text,
-        timestamp: new Date(msg.createdAt).getTime(),
-        file: msg.file || null
-    }));
-
-    const existingIds = new Set(history.map(m => m.id));
-    const newMessages = formattedMessages.filter(m => !existingIds.has(m.id));
-    
-    // Merge and sort by timestamp
-    const merged = [...newMessages, ...history].sort((a, b) => a.timestamp - b.timestamp);
-    chatStore.set(chatId, merged);
-
-    if (activeChatId === chatId) {
-        renderChatMessages(chatStore.get(chatId), false);
-    }
-}
-
-/**
- * Loads more messages when scrolling to top.
- *
- * @returns {Promise<void>}
- */
 async function loadMoreMessages() {
     if (!activeChatId || isLoadingHistory) {
         return;
@@ -912,15 +396,42 @@ async function loadMoreMessages() {
         return;
     }
 
-    // Use cursor for pagination (direction 0 = older messages)
     await loadChatHistory(activeChatId, 50, meta.cursor, 0);
 }
 
-/**
- * Sends message with optional file attachment.
- *
- * @returns {Promise<void>}
- */
+function resetComposer() {
+    chatInput.value = '';
+    autoResizeTextarea();
+    updateSendButtonState();
+}
+
+function applyLocalEdit(text) {
+    const history = chatStore.get(activeChatId) || [];
+    const msg = history.find(m => m.id === editingMessageId);
+    if (msg) {
+        msg.text = text;
+        msg.editedAt = new Date().toISOString();
+    }
+    renderChatMessages(history);
+    cancelEditing();
+}
+
+async function sendPendingFiles(text) {
+    chatStatus.textContent = t('chat.uploading') || 'Uploading...';
+    try {
+        for (const file of pendingFiles) {
+            const uploadedFile = await uploadFile(file);
+            await sendMessageHttp(activeChatId, text, uploadedFile.id);
+        }
+        fileManager.clearPendingFiles();
+        return true;
+    } catch (error) {
+        console.error('Failed to upload files:', error);
+        chatStatus.textContent = t('chat.uploadFailed') || 'Upload failed';
+        return false;
+    }
+}
+
 async function sendCurrentMessage() {
     if (!activeChatId) {
         return;
@@ -933,573 +444,92 @@ async function sendCurrentMessage() {
         return;
     }
 
-    // Handle editing
     if (editingMessageId !== null) {
         editMessage(editingMessageId, text, activeChatId);
-        
-        // Update local store
-        const history = chatStore.get(activeChatId) || [];
-        const msg = history.find(m => m.id === editingMessageId);
-        if (msg) {
-            msg.text = text;
-            msg.editedAt = new Date().toISOString();
-        }
-        renderChatMessages(history);
-        
-        cancelEditing();
+        applyLocalEdit(text);
         return;
     }
 
-    // Upload files first if present
-    if (hasFiles) {
-        chatStatus.textContent = t('chat.uploading') || 'Uploading...';
-        
-        try {
-            for (const file of pendingFiles) {
-                const uploadedFile = await uploadFile(file);
-                await sendMessageHttp(activeChatId, text, uploadedFile.id);
-            }
-            removeFilesPreview();
-        } catch (error) {
-            console.error('Failed to upload files:', error);
-            chatStatus.textContent = t('chat.uploadFailed') || 'Upload failed';
-            return;
-        }
-    } else {
-        // Send message without file
+    if (!hasFiles) {
         await sendMessageHttp(activeChatId, text, null);
-    }
-    
-    chatInput.value = '';
-    autoResizeTextarea();
-    updateSendButtonState();
-}
-
-/**
- * Handles file selection and shows preview.
- *
- * @param {Event} event - File input change event.
- * @returns {void}
- */
-async function handleFileSelect(event) {
-    const files = Array.from(event.target.files);
-    if (files.length === 0 || !activeChatId) {
+        resetComposer();
         return;
     }
 
-    // Show preview for all files
-    pendingFiles = files;
-    showFilesPreview(files);
-    updateSendButtonState();
-    event.target.value = '';
-}
-
-let pendingFiles = [];
-
-function showFilesPreview(files) {
-    // Remove existing preview
-    removeFilesPreview();
-    
-    if (files.length === 1) {
-        showFilePreview(files[0]);
-        return;
+    if (await sendPendingFiles(text)) {
+        resetComposer();
     }
-    
-    // Create container for multiple files
-    const container = document.createElement('div');
-    container.className = 'pending-files-container';
-    container.id = 'pending-files-preview';
-    
-    files.forEach((file, index) => {
-        const thumb = document.createElement('div');
-        thumb.className = 'pending-file-thumb';
-        
-        if (file.type.startsWith('image/')) {
-            const img = document.createElement('img');
-            img.src = URL.createObjectURL(file);
-            thumb.appendChild(img);
-        } else {
-            const icon = document.createElement('div');
-            icon.className = 'file-icon';
-            icon.textContent = getFileIcon(file.type);
-            thumb.appendChild(icon);
-        }
-        
-        // Remove button
-        const removeBtn = document.createElement('div');
-        removeBtn.className = 'pending-file-remove';
-        removeBtn.textContent = '×';
-        removeBtn.onclick = () => {
-            pendingFiles.splice(index, 1);
-            if (pendingFiles.length === 0) {
-                removeFilesPreview();
-            } else {
-                showFilesPreview(pendingFiles);
-            }
-        };
-        thumb.appendChild(removeBtn);
-        
-        container.appendChild(thumb);
-    });
-    
-    // Insert before input
-    const messenger = document.querySelector('.messenger');
-    if (messenger) {
-        messenger.insertBefore(container, chatInput);
-    }
-    
-    chatStatus.textContent = t('chat.filesReady') || `${files.length} files ready to send`;
-    updateSendButtonState();
 }
 
-function removeFilesPreview() {
-    const preview = document.getElementById('pending-files-preview');
-    if (preview) {
-        preview.remove();
-    }
-    pendingFiles = [];
-}
-
-function getFileIcon(mimeType) {
-    if (mimeType.startsWith('image/')) return '🖼️';
-    if (mimeType.startsWith('video/')) return '🎬';
-    if (mimeType.startsWith('audio/')) return '🎵';
-    if (mimeType.includes('pdf')) return '📄';
-    if (mimeType.includes('zip') || mimeType.includes('rar')) return '📦';
-    return '📎';
-}
-
-/**
- * Opens file picker dialog.
- *
- * @returns {void}
- */
 function openFilePicker() {
-    if (!activeChatId) return;
-    
-    let fileInput = document.getElementById('chat-file-input');
-    if (!fileInput) {
-        fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.id = 'chat-file-input';
-        fileInput.accept = 'image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip,.rar';
-        fileInput.multiple = true;
-        fileInput.style.display = 'none';
-        fileInput.addEventListener('change', handleFileSelect);
-        document.body.appendChild(fileInput);
-    }
-    fileInput.click();
+    fileManager.openFilePicker();
 }
-/**
- * Handles incoming chat message from WebSocket.
- * @param {Object} message - WebSocket message with chat data.
- * @returns {void}
- */
-export function handleIncomingChatMessage(message) {
-    const {from, to, data} = message;
-    console.log('handleIncomingChatMessage:', { from, to, data });
-    
-    // Server sends 'new_message' with: id, chat_id, sender_id, username, content, file_id, created_at
-    // Note: content can be null for file-only messages
-    const normalizedData = {
-        id: data.id,
-        from: data.username || from,
-        to: data.receiver || to,
-        text: data.content ?? data.text ?? '',
-        createdAt: data.created_at || data.createdAt,
-        file: data.file || null
-    };
-    
-    // Use chat_id from data to identify the chat (ensure it's a number)
-    const chatId = Number(data.chat_id);
-    
-    console.log('Appending message to chat:', { chatId, normalizedData, activeChatId });
-    
-    appendMessage(chatId, normalizedData);
-}
+export const handleIncomingChatMessage = handleIncomingChatMessageInternal;
+export const handleChatHistoryResponse = handleChatHistoryResponseInternal;
+export const handleUnreadMessagesResponse = handleUnreadMessagesResponseInternal;
 
-/**
- * Handles chat history response from server.
- *
- * @param {Object} data - Chat history data.
- * @returns {void}
- */
-export function handleChatHistoryResponse(data) {
-    console.log('Received chat history response:', data);
-    
-    // TODO: Update server to return chat_id instead of partner (username)
-    const {chat_id, partner, messages, hasMore, offset, totalCount} = data;
-    const chatId = chat_id || partner;
-
-    isLoadingHistory = false;
-
-    chatMeta.set(chatId, {
-        offset: offset || 0,
-        hasMore: hasMore || false,
-        totalCount: totalCount || 0
-    });
-
-    if (messages && messages.length > 0) {
-        if (offset === 0) {
-            const formattedMessages = messages.map(msg => ({
-                id: msg.id,
-                chat_id: chatId,
-                from: msg.sender,
-                to: msg.receiver,
-                text: msg.text,
-                timestamp: new Date(msg.createdAt).getTime(),
-                file: msg.file || null
-            }));
-            chatStore.set(chatId, formattedMessages.reverse());
-
-            if (activeChatId === chatId) {
-                renderChatMessages(chatStore.get(chatId));
-                chatStatus.textContent = t('chat.demoHistoryCount', {count: formattedMessages.length});
-            }
-        } else {
-            prependMessages(chatId, messages);
-        }
-    } else {
-        if (activeChatId === chatId) {
-            chatStore.set(chatId, []);
-            renderChatMessages([]);
-            chatStatus.textContent = t('chat.empty');
-        }
-    }
-}
-
-/**
- * Handles unread messages response from server.
- *
- * @param {Object} data - Unread messages data.
- * @returns {void}
- */
-export function handleUnreadMessagesResponse(data) {
-    const {messages, chat_id} = data;
-
-    if (!messages || messages.length === 0) {
-        return;
-    }
-
-    messages.forEach(msg => {
-        // TODO: Update server to always include chat_id
-        const msgChatId = msg.chat_id || chat_id;
-        if (msgChatId) {
-            appendMessage(msgChatId, {
-                id: msg.id,
-                chat_id: msgChatId,
-                from: msg.sender,
-                to: msg.receiver,
-                text: msg.text,
-                createdAt: msg.createdAt,
-                file: msg.file || null
-            });
-        }
-    });
-}
-
-// Infinite scroll handler
-chatMessages.addEventListener('scroll', () => {
+function onChatMessagesScroll() {
     if (chatMessages.scrollTop < 50 && !isLoadingHistory) {
         loadMoreMessages();
     }
-});
+}
 
-// Send button click
-chatSend.addEventListener('click', sendCurrentMessage);
-
-// Handle Enter key: Enter = send, Shift+Enter = newline
-chatInput.addEventListener('keydown', (event) => {
+function onChatInputKeydown(event) {
     if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
         sendCurrentMessage();
     }
-    // Shift+Enter allows newline (default behavior)
-});
+}
 
-// Update send button on input and auto-resize
-chatInput.addEventListener('input', () => {
+function onChatInputInput() {
     updateSendButtonState();
     autoResizeTextarea();
-});
+}
 
-/**
- * Handles user selection from users panel and opens related chat.
- * Finds or creates a chat with the selected participant.
- *
- * @param {string|null} username - Selected username (currently unused, kept for compatibility).
- * @returns {Promise<void>}
- */
 async function onCalleeSelected(username) {
     if (!username) {
         return;
     }
     
-    // Get userId from username mapping (populated by GetOnliners)
     const userId = resolveUserIdByUsername(username);
-    console.log('onCalleeSelected:', { username, userId });
     
     if (!userId) {
         console.warn(`onCalleeSelected: userId not found for username ${username}. Make sure user is online.`);
-        console.log('Available username mappings:', Array.from(usernameToUserIdMap.entries()));
         return;
     }
     
     await openOrCreateChatByParticipant(userId);
 }
 
-/**
- * Request unread messages on module load.
- *
- * @returns {void}
- */
 export function requestInitialUnreadMessages() {
     requestUnreadMessages();
 }
 
-// Initialize attach button
-if (chatAttach) {
-    chatAttach.addEventListener('click', openFilePicker);
-}
-
-// Initialize recording buttons
-initRecordingButtons();
-
-setChatInputState(false);
-renderChatMessages([]);
-
-
-export function handleMessageEdited(data) {
-    const { messageId, text, editedAt, chat_id } = data;
-    
-    // Find and update message in the specified chat or all chats if chat_id not provided
-    const targetChatId = chat_id || null;
-    
-    const iterateChats = targetChatId 
-        ? [[targetChatId, chatStore.get(targetChatId) || []]]
-        : chatStore.entries();
-    
-    for (const [chatId, history] of iterateChats) {
-        const msg = history.find(m => m.id === messageId);
-        if (msg) {
-            msg.text = text;
-            msg.editedAt = editedAt;
-            if (activeChatId === chatId) {
-                renderChatMessages(history);
-            }
-            break;
-        }
+export function initChatModule() {
+    if (chatInitialized) {
+        return;
     }
+
+    chatMessages.addEventListener('scroll', onChatMessagesScroll);
+    chatSend.addEventListener('click', sendCurrentMessage);
+    chatInput.addEventListener('keydown', onChatInputKeydown);
+    chatInput.addEventListener('input', onChatInputInput);
+
+    if (chatAttach) {
+        chatAttach.addEventListener('click', openFilePicker);
+    }
+
+    recordingManager.initRecordingButtons();
+    window.cancelMediaRecording = recordingManager.stopRecordingPreview;
+    window.stopAndSendRecording = recordingManager.stopAndSendRecording;
+
+    setChatInputState(false);
+    renderChatMessages([]);
+    chatInitialized = true;
 }
 
-export function handleMessageDeleted(data) {
-    const { messageId, chat_id } = data;
-    
-    // Find and remove message from the specified chat or all chats if chat_id not provided
-    const targetChatId = chat_id || null;
-    
-    const iterateChats = targetChatId 
-        ? [[targetChatId, chatStore.get(targetChatId) || []]]
-        : chatStore.entries();
-    
-    for (const [chatId, history] of iterateChats) {
-        const index = history.findIndex(m => m.id === messageId);
-        if (index !== -1) {
-            history.splice(index, 1);
-            chatStore.set(chatId, history);
-            if (activeChatId === chatId) {
-                renderChatMessages(history);
-            }
-            break;
-        }
-    }
-}
+
+export const handleMessageEdited = handleMessageEditedInternal;
+export const handleMessageDeleted = handleMessageDeletedInternal;
 
 export {onCalleeSelected, openChatWithUser, openChatById, openOrCreateChatByParticipant, appendMessage, openFilePicker};
-
-// ========== Video Circle Recording ==========
-
-function initRecordingButtons() {
-    videoRecordBtn = document.getElementById('video-record-btn');
-    voiceRecordBtn = document.getElementById('voice-record-btn');
-    
-    if (videoRecordBtn) {
-        videoRecordBtn.addEventListener('click', startVideoRecording);
-    }
-    if (voiceRecordBtn) {
-        voiceRecordBtn.addEventListener('click', startVoiceRecording);
-    }
-}
-
-async function startVideoRecording() {
-    if (!activeChatId) return;
-    
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ 
-            video: { width: 640, height: 640, facingMode: 'user' }, 
-            audio: true 
-        });
-        
-        recordingStream = stream;
-        recordingType = 'video';
-        showRecordingPreview(stream, 'video');
-        
-    } catch (error) {
-        console.error('Failed to start video recording:', error);
-        alert('Could not access camera. Please allow camera permissions.');
-    }
-}
-
-async function startVoiceRecording() {
-    if (!activeChatId) return;
-    
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        
-        recordingStream = stream;
-        recordingType = 'audio';
-        showRecordingPreview(stream, 'audio');
-        
-    } catch (error) {
-        console.error('Failed to start voice recording:', error);
-        alert('Could not access microphone. Please allow microphone permissions.');
-    }
-}
-
-function showRecordingPreview(stream, type) {
-    // Create preview container
-    const container = document.createElement('div');
-    container.className = 'video-preview-container';
-    container.id = 'recording-preview';
-    
-    if (type === 'video') {
-        container.innerHTML = `
-            <div class="video-preview-circle">
-                <video id="recording-video" autoplay muted playsinline></video>
-            </div>
-            <div class="recording-actions">
-                <span class="recording-indicator"></span>
-                <span class="recording-timer" id="recording-timer">0:00</span>
-            </div>
-            <div class="recording-actions">
-                <button class="cancel" onclick="window.cancelMediaRecording()">Cancel</button>
-                <button class="send" id="send-recording-btn" onclick="window.stopAndSendRecording()" disabled>Send</button>
-            </div>
-        `;
-        
-        document.body.appendChild(container);
-        
-        const video = document.getElementById('recording-video');
-        video.srcObject = stream;
-        
-    } else {
-        container.innerHTML = `
-            <div style="text-align: center; color: white;">
-                <svg width="80" height="80" viewBox="0 0 24 24" fill="white">
-                    <path d="M12 14C13.66 14 15 12.66 15 11V5C15 3.34 13.66 2 12 2C10.34 2 9 3.34 9 5V11C9 12.66 10.34 14 12 14Z"/>
-                    <path d="M17 11C17 14.53 14.28 17.43 10.77 17.92V21H8.23V17.92C4.72 17.43 2 14.53 2 11H4.23C4.23 13.76 6.49 16 9.38 16H14.62C17.51 16 19.77 13.76 19.77 11H17Z"/>
-                </svg>
-                <div class="recording-indicator" style="margin: 20px auto;"></div>
-                <div class="recording-timer" id="recording-timer" style="font-size: 1.5rem; margin-top: 10px;">0:00</div>
-            </div>
-            <div class="recording-actions" style="margin-top: 30px;">
-                <button class="cancel" onclick="window.cancelMediaRecording()">Cancel</button>
-                <button class="send" id="send-recording-btn" onclick="window.stopAndSendRecording()" disabled>Send</button>
-            </div>
-        `;
-        
-        document.body.appendChild(container);
-    }
-    
-    // Start recording
-    recordedChunks = [];
-    const mimeType = type === 'video' ? 'video/webm;codecs=vp9' : 'audio/webm';
-    
-    try {
-        mediaRecorder = new MediaRecorder(stream, { mimeType });
-    } catch (e) {
-        mediaRecorder = new MediaRecorder(stream);
-    }
-    
-    mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-            recordedChunks.push(e.data);
-        }
-    };
-    
-    mediaRecorder.start(100);
-    
-    // Enable send button after 1 second
-    setTimeout(() => {
-        const sendBtn = document.getElementById('send-recording-btn');
-        if (sendBtn) sendBtn.disabled = false;
-    }, 1000);
-    
-    // Start timer
-    recordingSeconds = 0;
-    recordingTimer = setInterval(() => {
-        recordingSeconds++;
-        const timerEl = document.getElementById('recording-timer');
-        if (timerEl) {
-            const mins = Math.floor(recordingSeconds / 60);
-            const secs = recordingSeconds % 60;
-            timerEl.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
-        }
-    }, 1000);
-}
-
-window.cancelMediaRecording = function() {
-    stopRecordingPreview();
-};
-
-window.stopAndSendRecording = async function() {
-    if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
-    
-    return new Promise((resolve) => {
-        mediaRecorder.onstop = async () => {
-            const blob = new Blob(recordedChunks, { 
-                type: recordingType === 'video' ? 'video/webm' : 'audio/webm' 
-            });
-            
-            const ext = recordingType === 'video' ? 'webm' : 'ogg';
-            const mimeExt = recordingType === 'video' ? 'video/webm' : 'audio/ogg';
-            const file = new File([blob], `recording.${ext}`, { type: mimeExt });
-            
-            stopRecordingPreview();
-            
-            try {
-                chatStatus.textContent = t('chat.uploading') || 'Uploading...';
-                const uploadedFile = await uploadFile(file);
-                await sendMessageHttp(activeChatId, '', uploadedFile.id);
-            } catch (error) {
-                console.error('Failed to upload recording:', error);
-                chatStatus.textContent = t('chat.uploadFailed') || 'Upload failed';
-            }
-            
-            resolve();
-        };
-        
-        mediaRecorder.stop();
-    });
-};
-
-function stopRecordingPreview() {
-    if (recordingTimer) {
-        clearInterval(recordingTimer);
-        recordingTimer = null;
-    }
-    
-    if (recordingStream) {
-        recordingStream.getTracks().forEach(track => track.stop());
-        recordingStream = null;
-    }
-    
-    const preview = document.getElementById('recording-preview');
-    if (preview) {
-        preview.remove();
-    }
-    
-    recordedChunks = [];
-    mediaRecorder = null;
-}
-

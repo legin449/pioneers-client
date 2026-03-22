@@ -49,29 +49,58 @@ export function requestUnreadMessages() {
     return sendSignalPayload('chat_unread_request', null, null);
 }
 
-export async function uploadFile(file) {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-        throw new Error('Not authenticated');
-    }
+/**
+ * Uploads a file to the server with optional progress callback.
+ * 
+ * @param {File} file - File to upload
+ * @param {(progress: number) => void} [onProgress] - Progress callback (0-100)
+ * @returns {Promise<{id: string, filename: string, originalName: string, mimeType: string, size: number}>}
+ */
+export function uploadFile(file, onProgress) {
+    return new Promise((resolve, reject) => {
+        const apiKey = getApiKey();
+        if (!apiKey) {
+            reject(new Error('Not authenticated'));
+            return;
+        }
 
-    const formData = new FormData();
-    formData.append('file', file);
+        const formData = new FormData();
+        formData.append('file', file);
 
-    const response = await fetch(`${getApiBaseUrl()}/api/v1/upload`, {
-        method: 'POST',
-        headers: {
-            'Authorization': `Bearer ${apiKey}`
-        },
-        body: formData
+        const xhr = new XMLHttpRequest();
+        
+        xhr.upload.addEventListener('progress', (event) => {
+            if (event.lengthComputable && typeof onProgress === 'function') {
+                const progress = Math.round((event.loaded / event.total) * 100);
+                onProgress(progress);
+            }
+        });
+
+        xhr.addEventListener('load', () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    resolve(response);
+                } catch (error) {
+                    reject(new Error(`Failed to parse response: ${error.message}`));
+                }
+            } else {
+                reject(new Error(`Upload failed: ${xhr.status} ${xhr.statusText}`));
+            }
+        });
+
+        xhr.addEventListener('error', () => {
+            reject(new Error('Upload failed: network error'));
+        });
+
+        xhr.addEventListener('abort', () => {
+            reject(new Error('Upload aborted'));
+        });
+
+        xhr.open('POST', `${getApiBaseUrl()}/api/v1/upload`);
+        xhr.setRequestHeader('Authorization', `Bearer ${apiKey}`);
+        xhr.send(formData);
     });
-
-    if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Upload failed: ${errorText}`);
-    }
-
-    return response.json();
 }
 
 export function getFileUrl(filename) {

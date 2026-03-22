@@ -55,7 +55,9 @@ const recordingManager = createChatRecordingManager({
     t,
     setStatus: (text) => {
         chatStatus.textContent = text;
-    }
+    },
+    showUploadProgress: fileManager.showUploadProgress,
+    hideUploadProgress: fileManager.hideUploadProgress
 });
 
 const {
@@ -454,16 +456,31 @@ function applyLocalEdit(text) {
 }
 
 async function sendPendingFiles(text) {
-    chatStatus.textContent = t('chat.uploading') || 'Uploading...';
     try {
-        for (const file of pendingFiles) {
-            const uploadedFile = await uploadFile(file);
+        for (let i = 0; i < pendingFiles.length; i++) {
+            const file = pendingFiles[i];
+            const fileNum = i + 1;
+            const totalFiles = pendingFiles.length;
+            
+            // Show progress for this file
+            fileManager.showUploadProgress(file.name, 0);
+            chatStatus.textContent = totalFiles > 1 
+                ? t('chat.uploadingFileOf')?.replace('{current}', fileNum).replace('{total}', totalFiles) || `Uploading file ${fileNum}/${totalFiles}...`
+                : t('chat.uploading') || 'Uploading...';
+            
+            const uploadedFile = await uploadFile(file, (progress) => {
+                fileManager.showUploadProgress(file.name, progress);
+            });
+            
             await sendMessageHttp(activeChatId, text, uploadedFile.id);
         }
+        
+        fileManager.hideUploadProgress();
         fileManager.clearPendingFiles();
         return true;
     } catch (error) {
         console.error('Failed to upload files:', error);
+        fileManager.hideUploadProgress();
         chatStatus.textContent = t('chat.uploadFailed') || 'Upload failed';
         return false;
     }
@@ -584,6 +601,8 @@ export function initChatModule() {
     recordingManager.initRecordingButtons();
     window.cancelMediaRecording = recordingManager.stopRecordingPreview;
     window.stopAndSendRecording = recordingManager.stopAndSendRecording;
+
+    fileManager.initDragAndDrop();
 
     setChatInputState(false);
     renderChatMessages([]);

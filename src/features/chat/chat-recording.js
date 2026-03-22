@@ -3,7 +3,9 @@ export function createChatRecordingManager({
     uploadFile,
     sendRecordingMessage,
     t,
-    setStatus
+    setStatus,
+    showUploadProgress,
+    hideUploadProgress
 }) {
     let videoRecordBtn = null;
     let voiceRecordBtn = null;
@@ -135,11 +137,28 @@ export function createChatRecordingManager({
                 stopRecordingPreview();
 
                 try {
+                    const fileName = isVideo ? 'video.webm' : 'audio.ogg';
+                    if (typeof showUploadProgress === 'function') {
+                        showUploadProgress(fileName, 0);
+                    }
                     setStatus(t('chat.uploading') || 'Uploading...');
-                    const uploadedFile = await uploadFile(file);
+                    
+                    const uploadedFile = await uploadFile(file, (progress) => {
+                        if (typeof showUploadProgress === 'function') {
+                            showUploadProgress(fileName, progress);
+                        }
+                    });
+                    
+                    if (typeof hideUploadProgress === 'function') {
+                        hideUploadProgress();
+                    }
+                    
                     await sendRecordingMessage(getActiveChatId(), uploadedFile.id);
                 } catch (error) {
                     console.error('Failed to upload recording:', error);
+                    if (typeof hideUploadProgress === 'function') {
+                        hideUploadProgress();
+                    }
                     setStatus(t('chat.uploadFailed') || 'Upload failed');
                 }
 

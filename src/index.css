@@ -766,6 +766,7 @@ body.app-video-only .video-panel {
   margin-bottom: 8px;
   word-wrap: break-word;
   overflow-wrap: break-word;
+  box-sizing: border-box;
 }
 
 .chat-message.outgoing {
@@ -813,6 +814,14 @@ body.app-video-only .video-panel {
 .chat-message-text {
   color: var(--color-light);
   word-break: break-word;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+/* Long links and URLs */
+.chat-message-text a {
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .chat-input {
@@ -2029,6 +2038,12 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   accent-color: var(--color-primary);
 }
 
+/* Volume slider in context menu - always visible */
+.video-volume-menu .video-volume-slider {
+  width: 100%;
+  opacity: 1;
+}
+
 .video-volume-container:hover .video-volume-slider {
   width: 80px;
   opacity: 1;
@@ -2697,12 +2712,19 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   font-size: 0.88em;
   line-height: 1.5;
   color: #d4d4d4;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 .chat-message-text pre code {
   background: transparent;
   padding: 0;
   color: inherit;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* Video circle message */
@@ -3010,6 +3032,89 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 
 .pending-file-remove:hover {
   background: #f44336;
+}
+
+/* Upload progress container */
+.upload-progress-container {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: rgba(238, 106, 89, 0.12);
+  border: 1px solid rgba(238, 106, 89, 0.35);
+  border-radius: 10px;
+}
+
+.upload-progress-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.upload-progress-icon {
+  font-size: 1.1rem;
+}
+
+.upload-progress-name {
+  flex: 1;
+  color: var(--color-light);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upload-progress-percent {
+  color: var(--color-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  min-width: 36px;
+  text-align: right;
+}
+
+.upload-progress-bar-container {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.upload-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  border-radius: 2px;
+  transition: width 0.15s ease-out;
+}
+
+/* Drag and drop for file upload */
+.chat-input.drag-over {
+  position: relative;
+  border: 2px dashed var(--color-primary) !important;
+  background: rgba(238, 106, 89, 0.1) !important;
+  border-radius: 12px;
+}
+
+.chat-input.drag-over::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(238, 106, 89, 0.05);
+  border-radius: 12px;
+  pointer-events: none;
+  animation: drag-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes drag-pulse {
+  0%, 100% {
+    background: rgba(238, 106, 89, 0.05);
+  }
+  50% {
+    background: rgba(238, 106, 89, 0.1);
+  }
+}
+
+.chat-input.drag-over #chat-input {
+  background: transparent;
 }
 
 /* Code block with copy button */

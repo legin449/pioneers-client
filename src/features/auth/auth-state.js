@@ -44,3 +44,15 @@ export function setApiKey(value) {
 
     runtimeState.auth.apiKey = value;
 }
+
+export function getUserId() {
+    return getRuntimeState()?.call?.userId || null;
+}
+
+export function setUserId(value) {
+    const runtimeState = getRuntimeState();
+    if (!runtimeState?.call) {
+        return;
+    }
+    runtimeState.call.userId = value;
+}

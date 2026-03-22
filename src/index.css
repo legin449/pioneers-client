@@ -719,6 +719,36 @@ body.app-video-only .video-panel {
   overflow-y: auto;
   overflow-x: hidden;
   padding: 14px 16px;
+  position: relative;
+}
+
+.scroll-to-bottom-btn {
+  position: sticky;
+  bottom: 16px;
+  float: right;
+  margin-right: 8px;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(238, 106, 89, 0.9);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: all 0.2s ease;
+  z-index: 10;
+}
+
+.scroll-to-bottom-btn:hover {
+  background: var(--color-primary);
+  transform: scale(1.1);
+}
+
+.scroll-to-bottom-btn.hidden {
+  display: none;
 }
 
 .chat-empty {
@@ -1866,6 +1896,189 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   transform: scale(1.02);
 }
 
+/* Chat video player - Modern controls */
+.chat-video-player {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1a1a1a;
+}
+
+.chat-video-player video {
+  width: 100%;
+  max-height: 280px;
+  display: block;
+  cursor: pointer;
+}
+
+.video-controls {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 12px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.chat-video-player:hover .video-controls,
+.video-controls.visible {
+  opacity: 1;
+}
+
+.video-progress {
+  width: 100%;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.video-progress-bar {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  transition: height 0.15s ease;
+}
+
+.video-progress:hover .video-progress-bar {
+  height: 6px;
+}
+
+.video-progress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.video-progress-handle {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s ease;
+  pointer-events: none;
+}
+
+.video-progress:hover .video-progress-handle {
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.video-time {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.8);
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.video-buttons-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.video-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.video-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.05);
+}
+
+.video-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.video-volume-container {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.video-volume-slider {
+  width: 0;
+  opacity: 0;
+  transition: all 0.3s ease;
+  accent-color: var(--color-primary);
+}
+
+.video-volume-container:hover .video-volume-slider {
+  width: 80px;
+  opacity: 1;
+}
+
+.video-volume-slider {
+  -webkit-appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.video-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+  cursor: pointer;
+}
+
+.video-speed-btn {
+  width: auto;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.video-fullscreen-btn {
+  margin-left: auto;
+}
+
+.video-filename {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.7);
+  max-width: 200px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.chat-video-player:hover .video-filename {
+  opacity: 1;
+}
+
 .chat-message-video {
   max-width: 100%;
   max-height: 300px;
@@ -1911,6 +2124,403 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   max-height: 90vh;
   border-radius: 8px;
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+}
+
+/* Media Viewer - Fullscreen image/video viewer */
+.media-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.media-viewer.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.media-viewer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(8px);
+}
+
+.media-viewer-content {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Fullscreen video controls */
+.media-viewer-video-wrapper {
+  position: relative;
+  max-width: 90vw;
+  max-height: 85vh;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.media-viewer-video-wrapper video {
+  width: 100%;
+  max-height: calc(85vh - 60px);
+  display: block;
+  background: #000;
+  cursor: pointer;
+}
+
+.media-viewer-video-controls {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 16px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.9));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.media-viewer-video-controls.visible {
+  opacity: 1;
+}
+
+.mv-progress {
+  width: 100%;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+
+.mv-progress-bar {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  transition: height 0.15s ease;
+}
+
+.mv-progress:hover .mv-progress-bar {
+  height: 8px;
+}
+
+.mv-progress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.mv-progress-handle {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  width: 16px;
+  height: 16px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s ease;
+  pointer-events: none;
+}
+
+.mv-progress:hover .mv-progress-handle {
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.mv-time {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mv-buttons-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mv-btn {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.mv-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.08);
+}
+
+.mv-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.mv-volume-container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mv-volume-slider {
+  width: 0;
+  opacity: 0;
+  transition: all 0.3s ease;
+  accent-color: var(--color-primary);
+}
+
+.mv-volume-container:hover .mv-volume-slider {
+  width: 100px;
+  opacity: 1;
+}
+
+.mv-volume-slider {
+  -webkit-appearance: none;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.mv-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+  cursor: pointer;
+}
+
+.mv-speed-btn {
+  width: auto;
+  padding: 0 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.mv-fullscreen-btn {
+  margin-left: auto;
+  background: rgba(238, 106, 89, 0.3);
+}
+
+.mv-fullscreen-btn:hover {
+  background: rgba(238, 106, 89, 0.5);
+}
+
+.media-viewer-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 10;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.media-viewer-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.1);
+}
+
+.media-viewer-close svg {
+  width: 24px;
+  height: 24px;
+}
+
+.media-viewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  width: 50px;
+  height: 50px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.media-viewer-nav:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-50%) scale(1.1);
+}
+
+.media-viewer-prev {
+  left: 20px;
+}
+
+.media-viewer-next {
+  right: 20px;
+}
+
+.media-viewer-nav svg {
+  width: 28px;
+  height: 28px;
+}
+
+.media-viewer-container {
+  max-width: 90vw;
+  max-height: 85vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.media-viewer-container img {
+  max-width: 100%;
+  max-height: 85vh;
+  border-radius: 8px;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
+  animation: media-zoom-in 0.3s ease;
+}
+
+.media-viewer-container video {
+  max-width: 90vw;
+  max-height: 85vh;
+  border-radius: 8px;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes media-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.media-viewer-info {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 8px;
+  color: white;
+  font-size: 0.9rem;
+  max-width: 80vw;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Zoom controls */
+.zoom-controls {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  border-radius: 12px;
+  z-index: 10;
+}
+
+.zoom-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.05);
+}
+
+.zoom-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.zoom-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.zoom-indicator {
+  min-width: 50px;
+  text-align: center;
+  color: white;
+  font-size: 0.85rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Image viewer wrapper */
+.image-viewer-wrapper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  cursor: zoom-in;
+}
+
+.media-viewer-image {
+  max-width: 90vw;
+  max-height: 85vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform 0.1s ease-out;
+  will-change: transform;
 }
 
 /* File preview before sending */
@@ -2109,20 +2719,7 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.video-circle-playing {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 80vw;
-  max-width: 400px;
-  height: 80vw;
-  max-height: 400px;
-  border-radius: 50%;
-  z-index: 2000;
-  background: #000;
+  transition: all 0.3s ease;
 }
 
 .video-circle-overlay {

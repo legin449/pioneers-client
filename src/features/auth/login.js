@@ -1,13 +1,21 @@
-import { loginButton, logoutButton, loginField, passwordField, serverUrlField, loginPanel, app } from '../../ui/dom-elements.js';
+import { loginButton, logoutButton, loginField, passwordField, serverUrlField, loginPanel, app, welcome } from '../../ui/dom-elements.js';
 import { getApiUrl, getApiBaseUrl, setServerBaseUrl } from '../../config/server-config.js';
 // socket imported dynamically to avoid circular dependency
 import { saveAuthSession, clearAuthSession, loadAuthSession } from './session-storage.js';
 import { resetCallSession } from '../../core/call-session-runtime.js';
-import { connectWS, clearWsReconnectTimer, setManualWsReconnectVisibility } from '../presence/websocket.js';
 import { getApiKey, setCaller, setCallee, setApiKey } from './auth-state.js';
 import { t } from '../../ui/i18n.js';
 
 const runtimeState = window.AppRuntime.state;
+let websocketModulePromise = null;
+
+function getWebSocketModule() {
+    if (!websocketModulePromise) {
+        websocketModulePromise = import('../presence/websocket.js');
+    }
+
+    return websocketModulePromise;
+}
 
 function getAuthStateStore() {
     if (!runtimeState.auth.authState || typeof runtimeState.auth.authState !== 'object') {
@@ -31,6 +39,13 @@ function setTokenRefreshPromise(promise) {
 
 function getWsRuntimeState() {
     return runtimeState.ws;
+}
+
+function registerAuthRuntimeActions() {
+    runtimeState.auth.actions = {
+        refreshAuthToken,
+        performLogout
+    };
 }
 
 if (serverUrlField) {
@@ -282,7 +297,10 @@ async function finalizeAuthorizedSession(username, client) {
  */
 async function safeConnectWS() {
     try {
-        await connectWS();
+        const module = await getWebSocketModule();
+        if (typeof module.connectWS === 'function') {
+            await module.connectWS();
+        }
     } catch (error) {
         console.error('connectWS failed:', error);
     }
@@ -301,8 +319,17 @@ export async function performLogout(options = {}) {
     wsRuntimeState.wsShouldReconnect = false;
     wsRuntimeState.wsManualReconnectRequired = false;
     wsRuntimeState.wsReconnectStartedAt = null;
-    clearWsReconnectTimer();
-    setManualWsReconnectVisibility(false);
+    try {
+        const wsModule = await getWebSocketModule();
+        if (typeof wsModule.clearWsReconnectTimer === 'function') {
+            wsModule.clearWsReconnectTimer();
+        }
+        if (typeof wsModule.setManualWsReconnectVisibility === 'function') {
+            wsModule.setManualWsReconnectVisibility(false);
+        }
+    } catch (_) {
+        // Continue with logout even if websocket module is unavailable.
+    }
 
     const currentSocket = runtimeState.ws.socket || null;
     if (currentSocket && (currentSocket.readyState === WebSocket.OPEN || currentSocket.readyState === WebSocket.CONNECTING)) {
@@ -333,6 +360,8 @@ export async function performLogout(options = {}) {
 
     resetAuthPlaceholders();
 }
+
+registerAuthRuntimeActions();
 
 /**
  * Handles login button click.

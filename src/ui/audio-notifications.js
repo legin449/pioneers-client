@@ -120,7 +120,7 @@ export function stopOutgoingCallMelody() {
     appAudioNotificationsState.outgoingCallActiveOscillators.clear();
 }
 
-function playAppNotificationSound(kind) {
+export function playAppNotificationSound(kind) {
     if (!appAudioNotificationsState.enabled) {
         return;
     }

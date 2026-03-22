@@ -5,6 +5,7 @@ import { leaveLiveKitCall } from '../call/livekit.js';
 import {getWsUrl} from '../../config/server-config.js';
 import { logger, updateWebSocketStatus } from '../../ui/app-status.js';
 import { sendSignalPayload, requestUnreadMessages } from './signal-transport.js';
+import { loadChatsList } from '../chat/chat-api.js';
 
 const WS_RECONNECT_BASE_DELAY_MS = 1000;
 const WS_RECONNECT_MAX_DELAY_MS = 10000;
@@ -135,23 +136,21 @@ function publishWebSocketStatus(state) {
 }
 
 async function callRefreshAuthToken(options = {}) {
-    // Loaded on demand to keep websocket bootstrap independent from auth module init order.
-    const module = await import('../auth/login.js');
-    if (typeof module.refreshAuthToken !== 'function') {
+    const refreshAuthToken = getRuntimeState()?.auth?.actions?.refreshAuthToken;
+    if (typeof refreshAuthToken !== 'function') {
         return false;
     }
 
-    return module.refreshAuthToken(options);
+    return refreshAuthToken(options);
 }
 
 async function callPerformLogout(options = {}) {
-    // Loaded on demand to keep websocket close handling out of the login module's startup path.
-    const module = await import('../auth/login.js');
-    if (typeof module.performLogout !== 'function') {
+    const performLogout = getRuntimeState()?.auth?.actions?.performLogout;
+    if (typeof performLogout !== 'function') {
         return false;
     }
 
-    return module.performLogout(options);
+    return performLogout(options);
 }
 
 function notifyCallSessionSignalingReconnected(context = {}) {
@@ -175,11 +174,6 @@ function resetCallSessionRuntime(reason) {
         .catch(() => {});
 }
 
-/**
- * Registers current user in signaling backend after WebSocket connection opens.
- *
- * @returns {Promise<void>}
- */
 async function registerWebSocketSession() {
     try {
         sendCallSignal('connect', getCaller());
@@ -191,14 +185,6 @@ async function registerWebSocketSession() {
     }
 }
 
-/**
- * Sends signaling payload through active WebSocket connection.
- *
- * @param {string} type - App-level signal type (`call`, `reject`, `call_ended`, `connect`, `log`).
- * @param {unknown} data - Signal data payload.
- * @param {string|undefined} to - Target username.
- * @returns {void}
- */
 export function sendCallSignal(type, data, to) {
     return sendSignalPayload(type, data, to);
 }
@@ -222,11 +208,6 @@ async function handlePeerCallTermination(reason, peerUsername) {
     await resetCallSessionRuntime('ended-by-peer');
 }
 
-/**
- * Clears pending websocket reconnect timer.
- *
- * @returns {void}
- */
 export function clearWsReconnectTimer() {
     if (!wsState.reconnectTimeoutId) {
         return;
@@ -237,12 +218,6 @@ export function clearWsReconnectTimer() {
     syncWsStateRuntime();
 }
 
-/**
- * Shows/hides manual websocket reconnect button.
- *
- * @param {boolean} visible - Whether button should be visible.
- * @returns {void}
- */
 export function setManualWsReconnectVisibility(visible) {
     if (!wsReconnectButton) {
         return;
@@ -251,11 +226,6 @@ export function setManualWsReconnectVisibility(visible) {
     wsReconnectButton.hidden = !visible;
 }
 
-/**
- * Binds manual websocket reconnect click handler once.
- *
- * @returns {void}
- */
 function initManualWsReconnectButton() {
     if (!wsReconnectButton || wsState.reconnectButtonBound) {
         return;
@@ -274,35 +244,17 @@ function initManualWsReconnectButton() {
     syncWsStateRuntime();
 }
 
-/**
- * Resets heartbeat timestamps for current websocket session.
- *
- * @returns {void}
- */
 function resetWsHeartbeatState() {
     wsState.lastHeartbeatAt = null;
     wsState.lastPingSentAt = null;
     syncWsStateRuntime();
 }
 
-/**
- * Marks websocket heartbeat as received.
- *
- * @returns {void}
- */
 function markWsHeartbeatReceived() {
     wsState.lastHeartbeatAt = Date.now();
     syncWsStateRuntime();
 }
 
-/**
- * Sends heartbeat event to signaling backend.
- *
- * @param {WebSocket} targetSocket - Socket that should send heartbeat.
- * @param {"ping"|"pong"} type - Heartbeat message type.
- * @param {unknown} data - Optional heartbeat payload.
- * @returns {boolean}
- */
 function sendWsHeartbeat(targetSocket, type, data) {
     if (!targetSocket || targetSocket.readyState !== WebSocket.OPEN) {
         return false;
@@ -324,11 +276,6 @@ function sendWsHeartbeat(targetSocket, type, data) {
     }
 }
 
-/**
- * Runs periodic websocket heartbeat check and triggers reconnect when socket is unavailable.
- *
- * @returns {void}
- */
 function runWsPingCheck() {
     if (!wsState.shouldReconnect || !getCaller() || wsState.manualReconnectRequired) {
         return;
@@ -396,11 +343,6 @@ function runWsPingCheck() {
     scheduleWsReconnect();
 }
 
-/**
- * Starts websocket heartbeat loop once.
- *
- * @returns {void}
- */
 function ensureWsPingCheck() {
     if (wsState.pingCheckIntervalId) {
         return;
@@ -410,11 +352,6 @@ function ensureWsPingCheck() {
     syncWsStateRuntime();
 }
 
-/**
- * Schedules websocket reconnect with exponential backoff.
- *
- * @returns {void}
- */
 function scheduleWsReconnect() {
     if (!wsState.shouldReconnect || !getCaller() || wsState.reconnectTimeoutId || wsState.manualReconnectRequired) {
         return;
@@ -454,12 +391,6 @@ function scheduleWsReconnect() {
     syncWsStateRuntime();
 }
 
-/**
- * Detects websocket close caused by authentication/token problems.
- *
- * @param {CloseEvent} event
- * @returns {boolean}
- */
 function isWebSocketAuthFailure(event) {
     const authCodes = [4001, 4003, 4401, 4403];
     const reason = String(event?.reason || '').toLowerCase();
@@ -493,9 +424,6 @@ async function handleWebSocketAppMessage(message) {
     if (!message || typeof message !== 'object') {
         return;
     }
-
-    console.log('Received WebSocket message:', message.type, message);
-
     switch (message.type) {
     case 'ping':
         sendWsHeartbeat(socket, 'pong', message.data);
@@ -517,6 +445,7 @@ async function handleWebSocketAppMessage(message) {
     case 'call_ended':
         await handlePeerCallTermination('ended-by-peer', message.from);
         break;
+    case 'new_message':
     case 'chat_message':
         await handleIncomingChatMessage(message);
         break;
@@ -537,11 +466,6 @@ async function handleWebSocketAppMessage(message) {
     }
 }
 
-/**
- * Creates signaling WebSocket and subscribes to server events.
- *
- * @returns {Promise<void>}
- */
 export async function connectWS() {
     if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
         return true;
@@ -588,6 +512,7 @@ export async function connectWS() {
         publishWebSocketStatus('connected');
         registerWebSocketSession();
         loadUnreadMessagesOnConnect();
+        loadChatsList().catch(err => console.error('Failed to load chats:', err));
         void notifyCallSessionSignalingReconnected({
             recoveredAfterWebSocketBlink: shouldRecoverCallAfterWsReconnect
         });
@@ -665,64 +590,29 @@ export async function connectWS() {
 
 setSocket(null);
 
-/**
- * Handles incoming chat message from server.
- *
- * @param {Object} message - WebSocket message with chat data.
- * @returns {Promise<void>}
- */
-async function handleIncomingChatMessage(message) {
+async function relayToChatModule(handlerName, payload, errorLabel) {
     try {
         const chatModule = await import('../chat/chat.js');
-        if (typeof chatModule.handleIncomingChatMessage === 'function') {
-            chatModule.handleIncomingChatMessage(message);
+        if (typeof chatModule[handlerName] === 'function') {
+            chatModule[handlerName](payload);
         }
     } catch (error) {
-        console.error('Failed to handle incoming chat message:', error);
+        console.error(errorLabel, error);
     }
 }
 
-/**
- * Handles chat history response from server.
- *
- * @param {Object} data - Chat history data.
- * @returns {void}
- */
+function handleIncomingChatMessage(message) {
+    return relayToChatModule('handleIncomingChatMessage', message, 'Failed to handle incoming chat message:');
+}
+
 function handleChatHistoryResponse(data) {
-    import('../chat/chat.js')
-        .then((chatModule) => {
-            if (typeof chatModule.handleChatHistoryResponse === 'function') {
-                chatModule.handleChatHistoryResponse(data);
-            }
-        })
-        .catch((error) => {
-            console.error('Failed to handle chat history response:', error);
-        });
+    return relayToChatModule('handleChatHistoryResponse', data, 'Failed to handle chat history response:');
 }
 
-/**
- * Handles unread messages response from server.
- *
- * @param {Object} data - Unread messages data.
- * @returns {void}
- */
 function handleUnreadMessagesResponse(data) {
-    import('../chat/chat.js')
-        .then((chatModule) => {
-            if (typeof chatModule.handleUnreadMessagesResponse === 'function') {
-                chatModule.handleUnreadMessagesResponse(data);
-            }
-        })
-        .catch((error) => {
-            console.error('Failed to handle unread messages response:', error);
-        });
+    return relayToChatModule('handleUnreadMessagesResponse', data, 'Failed to handle unread messages response:');
 }
 
-/**
- * Loads unread messages after WebSocket connection is established.
- *
- * @returns {void}
- */
 function loadUnreadMessagesOnConnect() {
     requestUnreadMessages();
 }
@@ -730,25 +620,9 @@ function loadUnreadMessagesOnConnect() {
 export { handleIncomingChatMessage, handleChatHistoryResponse, handleUnreadMessagesResponse };
 
 function handleMessageEdited(data) {
-    import('../chat/chat.js')
-        .then((chatModule) => {
-            if (typeof chatModule.handleMessageEdited === 'function') {
-                chatModule.handleMessageEdited(data);
-            }
-        })
-        .catch((error) => {
-            console.error('Failed to handle message edited:', error);
-        });
+    return relayToChatModule('handleMessageEdited', data, 'Failed to handle message edited:');
 }
 
 function handleMessageDeleted(data) {
-    import('../chat/chat.js')
-        .then((chatModule) => {
-            if (typeof chatModule.handleMessageDeleted === 'function') {
-                chatModule.handleMessageDeleted(data);
-            }
-        })
-        .catch((error) => {
-            console.error('Failed to handle message deleted:', error);
-        });
+    return relayToChatModule('handleMessageDeleted', data, 'Failed to handle message deleted:');
 }

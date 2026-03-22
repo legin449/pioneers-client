@@ -366,6 +366,18 @@ function createMediaViewer() {
             <button class="media-viewer-nav media-viewer-next">
                 <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" fill="currentColor"/></svg>
             </button>
+            <div class="zoom-controls">
+                <button class="zoom-btn zoom-out-btn" title="Уменьшить">
+                    <svg viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z" fill="currentColor"/></svg>
+                </button>
+                <span class="zoom-indicator">100%</span>
+                <button class="zoom-btn zoom-in-btn" title="Увеличить">
+                    <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" fill="currentColor"/></svg>
+                </button>
+                <button class="zoom-btn zoom-reset-btn" title="Сбросить">
+                    <svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" fill="currentColor"/></svg>
+                </button>
+            </div>
             <div class="media-viewer-container"></div>
             <div class="media-viewer-info"></div>
         </div>
@@ -430,12 +442,12 @@ function showMediaItem(index) {
     if (item.type === 'image') {
         const imgWrapper = document.createElement('div');
         imgWrapper.className = 'image-viewer-wrapper';
-        imgWrapper.style.cssText = 'display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; cursor: zoom-in;';
         
         const img = document.createElement('img');
+        img.className = 'media-viewer-image';
         img.src = item.src;
         img.alt = item.name;
-        img.style.cssText = 'max-width: 90vw; max-height: 85vh; object-fit: contain; transition: transform 0.2s ease; border-radius: 8px;';
+        img.draggable = false;
         
         let scale = 1;
         let isDragging = false;
@@ -445,27 +457,73 @@ function showMediaItem(index) {
         const updateTransform = () => {
             img.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
             imgWrapper.style.cursor = scale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in';
+            imgWrapper.style.overflow = scale > 1 ? 'visible' : 'hidden';
+            
+            // Update zoom indicator
+            const zoomIndicator = mediaViewerInstance.querySelector('.zoom-indicator');
+            if (zoomIndicator) {
+                zoomIndicator.textContent = `${Math.round(scale * 100)}%`;
+            }
+            
+            // Update zoom buttons state
+            const zoomOutBtn = mediaViewerInstance.querySelector('.zoom-out-btn');
+            const zoomInBtn = mediaViewerInstance.querySelector('.zoom-in-btn');
+            if (zoomOutBtn) zoomOutBtn.disabled = scale <= 0.5;
+            if (zoomInBtn) zoomInBtn.disabled = scale >= 5;
         };
+        
+        const zoomToScale = (newScale, centerX, centerY) => {
+            if (newScale !== scale) {
+                const rect = img.getBoundingClientRect();
+                const mouseX = centerX !== undefined ? centerX - rect.left - rect.width / 2 : 0;
+                const mouseY = centerY !== undefined ? centerY - rect.top - rect.height / 2 : 0;
+                
+                translateX -= mouseX * (newScale / scale - 1);
+                translateY -= mouseY * (newScale / scale - 1);
+                scale = newScale;
+            }
+            updateTransform();
+            container.dataset.zoom = scale.toString();
+        };
+        
+        // Zoom buttons
+        const zoomControls = mediaViewerInstance.querySelector('.zoom-controls');
+        if (zoomControls) {
+            const zoomInBtn = zoomControls.querySelector('.zoom-in-btn');
+            const zoomOutBtn = zoomControls.querySelector('.zoom-out-btn');
+            const resetBtn = zoomControls.querySelector('.zoom-reset-btn');
+            
+            if (zoomInBtn) {
+                zoomInBtn.onclick = () => {
+                    const newScale = Math.min(scale * 1.25, 5);
+                    zoomToScale(newScale);
+                };
+            }
+            
+            if (zoomOutBtn) {
+                zoomOutBtn.onclick = () => {
+                    const newScale = Math.max(scale * 0.8, 0.5);
+                    zoomToScale(newScale);
+                };
+            }
+            
+            if (resetBtn) {
+                resetBtn.onclick = () => {
+                    scale = 1;
+                    translateX = 0;
+                    translateY = 0;
+                    updateTransform();
+                    container.dataset.zoom = '1';
+                };
+            }
+        }
         
         // Wheel zoom
         imgWrapper.addEventListener('wheel', (e) => {
             e.preventDefault();
             const delta = e.deltaY > 0 ? 0.9 : 1.1;
             const newScale = Math.min(Math.max(scale * delta, 0.5), 5);
-            
-            // Zoom towards mouse position
-            if (newScale !== scale) {
-                const rect = img.getBoundingClientRect();
-                const mouseX = e.clientX - rect.left - rect.width / 2;
-                const mouseY = e.clientY - rect.top - rect.height / 2;
-                
-                translateX -= mouseX * (newScale / scale - 1);
-                translateY -= mouseY * (newScale / scale - 1);
-                scale = newScale;
-            }
-            
-            updateTransform();
-            container.dataset.zoom = scale.toString();
+            zoomToScale(newScale, e.clientX, e.clientY);
         });
         
         // Drag when zoomed
@@ -475,21 +533,28 @@ function showMediaItem(index) {
                 startX = e.clientX - translateX;
                 startY = e.clientY - translateY;
                 imgWrapper.style.cursor = 'grabbing';
+                img.style.transition = 'none'; // Disable transition during drag for smooth movement
             }
         });
         
-        document.addEventListener('mousemove', (e) => {
+        const handleMouseMove = (e) => {
             if (isDragging) {
                 translateX = e.clientX - startX;
                 translateY = e.clientY - startY;
+                img.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+            }
+        };
+        
+        const handleMouseUp = () => {
+            if (isDragging) {
+                isDragging = false;
+                img.style.transition = ''; // Re-enable transition
                 updateTransform();
             }
-        });
+        };
         
-        document.addEventListener('mouseup', () => {
-            isDragging = false;
-            updateTransform();
-        });
+        document.addEventListener('mousemove', handleMouseMove);
+        document.addEventListener('mouseup', handleMouseUp);
         
         // Double click to reset zoom
         imgWrapper.addEventListener('dblclick', () => {
@@ -752,6 +817,9 @@ export function createFileAttachmentRenderer({getFileUrl, formatFileSize, onImag
             img.src = fileUrl;
             img.alt = file.originalName;
             img.loading = 'lazy';
+            
+            // Reserve space while loading to prevent scroll jumps
+            img.style.minHeight = '100px';
             
             // Click to open in fullscreen viewer
             img.addEventListener('click', (e) => {

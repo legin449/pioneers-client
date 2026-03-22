@@ -17,6 +17,7 @@ const chatMessages = document.getElementById('chat-messages');
 const chatInput = document.getElementById('chat-input');
 const chatSend = document.getElementById('chat-send');
 const chatAttach = document.getElementById('chat-attach');
+const scrollToBottomBtn = document.getElementById('scroll-to-bottom');
 
 const chatStore = new Map();
 const chatMeta = new Map();
@@ -145,7 +146,7 @@ function deleteMessageFromChat(messageId, chatId) {
     }
     
     if (activeChatId === chatId) {
-        renderChatMessages(history);
+        renderChatMessages(history, false);
     }
 }
 
@@ -230,13 +231,27 @@ function renderChatMessages(messages, scrollToBottom = true) {
         chatMessages.appendChild(item);
     });
 
-    if (scrollToBottom) {
-        chatMessages.scrollTop = chatMessages.scrollHeight;
-    } else {
-        chatMessages.scrollTop = chatMessages.scrollHeight - previousScrollHeight + previousScrollTop;
-    }
-    
     attachCopyButtons(chatMessages);
+    
+    // Scroll after DOM has fully updated and layout recalculated
+    if (scrollToBottom) {
+        // Scroll to the last message element directly
+        setTimeout(() => {
+            const lastMessage = chatMessages.lastElementChild;
+            if (lastMessage) {
+                lastMessage.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            } else {
+                chatMessages.scrollTo({
+                    top: chatMessages.scrollHeight,
+                    behavior: 'smooth'
+                });
+            }
+        }, 0);
+    } else {
+        requestAnimationFrame(() => {
+            chatMessages.scrollTop = chatMessages.scrollHeight - previousScrollHeight + previousScrollTop;
+        });
+    }
 }
 
 function updateSendButtonState() {
@@ -434,7 +449,7 @@ function applyLocalEdit(text) {
         msg.text = text;
         msg.editedAt = new Date().toISOString();
     }
-    renderChatMessages(history);
+    renderChatMessages(history, false);
     cancelEditing();
 }
 
@@ -490,10 +505,31 @@ export const handleIncomingChatMessage = handleIncomingChatMessageInternal;
 export const handleChatHistoryResponse = handleChatHistoryResponseInternal;
 export const handleUnreadMessagesResponse = handleUnreadMessagesResponseInternal;
 
+function updateScrollToBottomButton() {
+    if (!scrollToBottomBtn) return;
+    
+    const isNearBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 100;
+    
+    if (isNearBottom) {
+        scrollToBottomBtn.classList.add('hidden');
+    } else {
+        scrollToBottomBtn.classList.remove('hidden');
+    }
+}
+
 function onChatMessagesScroll() {
     if (chatMessages.scrollTop < 50 && !isLoadingHistory) {
         loadMoreMessages();
     }
+    
+    updateScrollToBottomButton();
+}
+
+function scrollToBottom() {
+    chatMessages.scrollTo({
+        top: chatMessages.scrollHeight,
+        behavior: 'smooth'
+    });
 }
 
 function onChatInputKeydown(event) {
@@ -539,6 +575,10 @@ export function initChatModule() {
 
     if (chatAttach) {
         chatAttach.addEventListener('click', openFilePicker);
+    }
+
+    if (scrollToBottomBtn) {
+        scrollToBottomBtn.addEventListener('click', scrollToBottom);
     }
 
     recordingManager.initRecordingButtons();

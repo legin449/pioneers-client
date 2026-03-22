@@ -56,14 +56,14 @@ export function createChatEventHandlers({
         };
     }
 
-    function rerenderIfActive(chatId, history, keepScroll = true) {
+    function rerenderIfActive(chatId, history, scrollToBottom = false) {
         if (getActiveChatId() !== chatId) {
             return;
         }
-        renderChatMessages(history, keepScroll);
+        renderChatMessages(history, scrollToBottom);
     }
 
-    function appendMessage(chatId, message) {
+    function appendMessage(chatId, message, shouldScrollToBottom = false) {
         const history = chatStore.get(chatId) || [];
         if (history.some(m => m.id === message.id)) {
             return;
@@ -78,7 +78,7 @@ export function createChatEventHandlers({
             playAppNotificationSound('new-chat-message');
         }
 
-        rerenderIfActive(chatId, history);
+        rerenderIfActive(chatId, history, shouldScrollToBottom);
         if (chatMeta.get(chatId) && getActiveChatId() === chatId) {
             setStatus(t('chat.demoHistoryCount', {count: history.length}));
         }
@@ -114,7 +114,8 @@ export function createChatEventHandlers({
             createdAt: data.created_at || data.createdAt,
             file: fileInfo
         };
-        appendMessage(Number(data.chat_id), normalizedData);
+        // Scroll to bottom when receiving new message via socket
+        appendMessage(Number(data.chat_id), normalizedData, true);
     }
 
     async function handleChatHistoryResponse(data) {
@@ -198,7 +199,7 @@ export function createChatEventHandlers({
             msg.text = text;
             msg.editedAt = editedAt;
             if (getActiveChatId() === chatId) {
-                renderChatMessages(history);
+                renderChatMessages(history, false);
             }
             break;
         }
@@ -212,7 +213,7 @@ export function createChatEventHandlers({
             history.splice(index, 1);
             chatStore.set(chatId, history);
             if (getActiveChatId() === chatId) {
-                renderChatMessages(history);
+                renderChatMessages(history, false);
             }
             break;
         }

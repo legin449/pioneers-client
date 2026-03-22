@@ -137,6 +137,12 @@
                       <div class="dropdown-header" data-i18n="call.fpsHeader">FPS</div>
                     </div>
                   </div>
+                  <div class="media-control-group">
+                    <button class="device-select-trigger preset-select-trigger" id="streamDegradationTrigger" title="Screen share degradation mode" aria-label="Screen share degradation mode" data-i18n-title="call.screenShareDegradation" data-i18n-aria-label="call.screenShareDegradation">Quality</button>
+                    <div class="device-select-dropdown" id="streamDegradationDropdown">
+                      <div class="dropdown-header" data-i18n="call.degradationHeader">Quality</div>
+                    </div>
+                  </div>
                   <button id="screenShareAudioMuteButton" class="video-control-btn stream-audio-mute-btn is-active" title="Unmute screen share audio" aria-label="Mute or unmute screen share audio" data-i18n-title="call.unmuteScreenShareAudio" data-i18n-aria-label="call.muteOrUnmuteScreenShareAudio">
                     <span class="btn-icon">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -214,7 +220,13 @@
             <div id="chat-status" class="chat-status" data-i18n="chat.historyPlaceholder">Chat history will be shown here</div>
           </div>
 
-          <div class="chat-messages" id="chat-messages"></div>
+          <div class="chat-messages" id="chat-messages">
+            <button id="scroll-to-bottom" class="scroll-to-bottom-btn hidden" title="Scroll to bottom">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M7.41 8.59L12 13.17L16.59 8.59L18 10L12 16L6 10L7.41 8.59Z" fill="currentColor"/>
+              </svg>
+            </button>
+          </div>
 
           <div id="messenger" class="chat-input">
             <div class="messenger">

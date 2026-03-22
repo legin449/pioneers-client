@@ -6,9 +6,6 @@ function isSelfPreviewStream(streamId) {
 
 export const VIDEO_MANAGER_LAYOUT_EVENT_NAME = 'video-manager:layout-changed';
 
-/**
- * Manages video stream tiles and layout modes in the call panel.
- */
 export class VideoStreamManager {
     /**
      * @param {string} containerId - DOM id of video container element.
@@ -128,10 +125,7 @@ export class VideoStreamManager {
             videoElement.volume = 0;
             videoElement.muted = true;
         }
-        if (typeof quickMuteSnapshot !== 'undefined' && quickMuteSnapshot) {
-            if (typeof registerQuickMuteVideoState === 'function') {
-                registerQuickMuteVideoState(streamId, videoElement);
-            }
+        if (window.AppRuntime?.state?.media?.quickMuteSnapshot) {
             videoElement.muted = true;
         }
 

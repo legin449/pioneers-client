@@ -1,6 +1,5 @@
 import { buttons, callButton2, setVideoPanelVisible } from '../ui/dom-elements.js';
 import { logger } from '../ui/app-status.js';
-import { stopIncomingCallMelody } from '../features/call/incoming.js';
 import { stopOutgoingCallMelody } from '../ui/audio-notifications.js';
 import { resetRemoteAvatarState, syncLocalAvatarTile } from '../media/avatar.js';
 import { cleanupLocalMedia } from '../media/local-tracks.js';
@@ -29,6 +28,26 @@ function hideIncomingCallBanner() {
     }
 }
 
+function stopIncomingCallMelodyViaRuntime() {
+    const runtime = window.AppRuntime;
+    if (!runtime || typeof runtime.emit !== 'function') {
+        return;
+    }
+
+    runtime.emit('incoming:stop-melody');
+}
+
+const runtime = window.AppRuntime;
+if (runtime && typeof runtime.on === 'function') {
+    runtime.on('call-session:reset-request', (payload) => {
+        const reason = payload && typeof payload.reason === 'string'
+            ? payload.reason
+            : 'unknown';
+        const skipLeave = Boolean(payload && payload.skipLeave);
+        resetCallSession(reason, { skipLeave });
+    });
+}
+
 function exitDocumentFullscreen() {
     if (typeof document === 'undefined' || !document.fullscreenElement || typeof document.exitFullscreen !== 'function') {
         return;
@@ -45,18 +64,14 @@ function leaveActiveLiveKitRoom(reason) {
         return;
     }
 
-    // Lazy import avoids turning generic call cleanup into a hard dependency cycle with livekit.js.
-    import('../features/call/livekit.js')
-        .then((module) => {
-            if (typeof module.leaveLiveKitCall === 'function') {
-                return module.leaveLiveKitCall(reason, { notifyPeer: false });
-            }
+    const runtime = window.AppRuntime;
+    if (!runtime || typeof runtime.emit !== 'function') {
+        return;
+    }
 
-            return null;
-        })
-        .catch((error) => {
-            console.error('Failed to leave LiveKit room during call reset:', error);
-        });
+    runtime.emit('livekit:leave-request', {
+        reason
+    });
 }
 
 export function handleCallSessionSignalingReconnected(context = {}) {
@@ -87,7 +102,7 @@ export function resetCallSession(reason = 'unknown', options = {}) {
     if (callButton2) {
         callButton2.hidden = false;
     }
-    stopIncomingCallMelody();
+    stopIncomingCallMelodyViaRuntime();
     stopOutgoingCallMelody();
     hideIncomingCallBanner();
     updateCallActionButtonState();

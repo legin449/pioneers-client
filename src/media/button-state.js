@@ -1,8 +1,9 @@
-import { callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton } from '../ui/dom-elements.js';
+import { streamButton, cameraButton, quickMuteAllButton, micButton, screenShareAudioMuteButton } from '../ui/dom-elements.js';
 import { videoManager } from '../core/video-manager-runtime.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { hasScreenShareAudioTrack, isScreenShareAudioMuted, isScreenShareTransmissionPaused } from './screen-share-runtime.js';
 import { t } from '../ui/i18n.js';
+import { getCameraTrack, getMicTrack, getQuickMuteSnapshot } from './media-runtime.js';
 
 function hasActiveCallSessionRuntime() {
     return Boolean(
@@ -11,12 +12,8 @@ function hasActiveCallSessionRuntime() {
     );
 }
 
-/**
- * Synchronizes microphone button appearance with current mic track state.
- *
- * @returns {void}
- */
 export function updateMicButtonState() {
+    const micTrack = getMicTrack();
     const hasMicTrack = Boolean(micTrack && micTrack.readyState === 'live');
     const micEnabled = Boolean(micTrack && micTrack.readyState === 'live' && micTrack.enabled);
     const inCall = hasActiveCallSessionRuntime();
@@ -38,12 +35,8 @@ export function updateMicButtonState() {
     logMicrophoneState('updateMicButtonState', { micEnabled });
 }
 
-/**
- * Synchronizes camera button appearance with current camera track state.
- *
- * @returns {void}
- */
 export function updateCameraButtonState() {
+    const cameraTrack = getCameraTrack();
     const cameraEnabled = Boolean(cameraTrack && cameraTrack.readyState === 'live');
     const cameraOff = hasActiveCallSessionRuntime() && !cameraEnabled;
 
@@ -62,11 +55,6 @@ export function updateCameraButtonState() {
     cameraButton.setAttribute('aria-label', cameraButton.title);
 }
 
-/**
- * Synchronizes screen share button appearance with current screen share state.
- *
- * @returns {void}
- */
 export function updateStreamButtonState() {
     const sharing = videoManager.streams.has("displayVideo");
     const transmissionPaused = Boolean(sharing && isScreenShareTransmissionPaused());
@@ -95,11 +83,6 @@ export function updateStreamButtonState() {
     updateScreenShareAudioMuteButtonState();
 }
 
-/**
- * Synchronizes screen share audio mute button with current stream audio state.
- *
- * @returns {void}
- */
 export function updateScreenShareAudioMuteButtonState() {
     if (!screenShareAudioMuteButton) {
         return;
@@ -156,11 +139,6 @@ function clearScreenShareStartUnlockTimer() {
     screenShareUiState.startUnlockTimeoutId = null;
 }
 
-/**
- * Marks screen share start operation as pending and auto-unlocks button after timeout.
- *
- * @returns {number} Current start attempt id.
- */
 export function beginScreenShareStartPending() {
     screenShareUiState.startAttemptId += 1;
     const attemptId = screenShareUiState.startAttemptId;
@@ -180,22 +158,10 @@ export function beginScreenShareStartPending() {
     return attemptId;
 }
 
-/**
- * Checks whether provided id matches current screen share start attempt.
- *
- * @param {number} attemptId
- * @returns {boolean}
- */
 export function isCurrentScreenShareStartAttempt(attemptId) {
     return attemptId === screenShareUiState.startAttemptId;
 }
 
-/**
- * Clears pending state for screen share start operation.
- *
- * @param {number} [attemptId]
- * @returns {void}
- */
 export function finishScreenShareStartPending(attemptId) {
     if (
         typeof attemptId === 'number' &&
@@ -209,17 +175,12 @@ export function finishScreenShareStartPending(attemptId) {
     updateStreamButtonState();
 }
 
-/**
- * Synchronizes quick mute button appearance with current quick mute mode state.
- *
- * @returns {void}
- */
 export function updateQuickMuteAllButtonState() {
     if (!quickMuteAllButton) {
         return;
     }
 
-    const quickMuted = Boolean(quickMuteSnapshot);
+    const quickMuted = Boolean(getQuickMuteSnapshot());
     quickMuteAllButton.classList.toggle('is-active', quickMuted);
 
     const icon = quickMuteAllButton.querySelector('.btn-icon');
@@ -297,7 +258,12 @@ const SCREEN_SHARE_RESOLUTION_PRESETS = [
 const SCREEN_SHARE_FPS_PRESETS = [30, 60, 90, 120];
 const DEFAULT_SCREEN_SHARE_SYSTEM_AUDIO = 'include';
 const DEFAULT_SCREEN_SHARE_CONTENT_HINT = 'motion';
-const DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE = 'maintain-framerate';
+const DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE = 'maintain-resolution';
+
+const SCREEN_SHARE_DEGRADATION_PRESETS = [
+    { id: 'maintain-resolution', labelKey: 'quality.maintainResolution' },
+    { id: 'maintain-framerate', labelKey: 'quality.maintainFramerate' }
+];
 const CUSTOM_SCREEN_SHARE_QUALITY_PROFILE_ID = 'custom';
 const SCREEN_SHARE_QUALITY_PROFILES = [
     {
@@ -329,61 +295,47 @@ const SCREEN_SHARE_QUALITY_PROFILES = [
 const screenShareSettingsState = {
     selectedResolutionId: '1080p',
     selectedFps: 60,
-    selectedQualityProfileId: 'sharp'
+    selectedQualityProfileId: 'sharp',
+    selectedDegradationPreference: DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE
 };
 
-/**
- * Returns supported screen share resolution presets.
- *
- * @returns {{id: string, width: number, height: number}[]}
- */
 export function getScreenShareResolutionPresets() {
     return SCREEN_SHARE_RESOLUTION_PRESETS;
 }
 
-/**
- * Returns supported screen share FPS presets.
- *
- * @returns {number[]}
- */
 export function getScreenShareFpsPresets() {
     return SCREEN_SHARE_FPS_PRESETS;
 }
 
-/**
- * Returns available named quality profiles for screen share.
- *
- * @returns {{id: string, labelKey: string, resolutionId: string, fps: number}[]}
- */
 export function getScreenShareQualityProfiles() {
     return SCREEN_SHARE_QUALITY_PROFILES;
 }
 
-/**
- * Returns currently selected screen share resolution id.
- *
- * @returns {string}
- */
 export function getSelectedScreenShareResolutionId() {
     return screenShareSettingsState.selectedResolutionId;
 }
 
-/**
- * Returns currently selected screen share fps.
- *
- * @returns {number}
- */
 export function getSelectedScreenShareFps() {
     return screenShareSettingsState.selectedFps;
 }
 
-/**
- * Returns currently selected quality profile id or `custom`.
- *
- * @returns {string}
- */
 export function getSelectedScreenShareQualityProfileId() {
     return screenShareSettingsState.selectedQualityProfileId;
+}
+
+export function getScreenShareDegradationPresets() {
+    return SCREEN_SHARE_DEGRADATION_PRESETS;
+}
+
+export function getSelectedScreenShareDegradationPreference() {
+    return screenShareSettingsState.selectedDegradationPreference;
+}
+
+export function setSelectedScreenShareDegradationPreference(preference) {
+    const exists = SCREEN_SHARE_DEGRADATION_PRESETS.some((preset) => preset.id === preference);
+    if (exists) {
+        screenShareSettingsState.selectedDegradationPreference = preference;
+    }
 }
 
 function findScreenShareQualityProfileById(profileId) {
@@ -407,12 +359,6 @@ function syncScreenShareQualityProfileSelection() {
         : CUSTOM_SCREEN_SHARE_QUALITY_PROFILE_ID;
 }
 
-/**
- * Updates selected screen share resolution id if preset exists.
- *
- * @param {string} resolutionId
- * @returns {void}
- */
 export function setSelectedScreenShareResolutionId(resolutionId) {
     const exists = SCREEN_SHARE_RESOLUTION_PRESETS.some((preset) => preset.id === resolutionId);
     if (exists) {
@@ -421,12 +367,6 @@ export function setSelectedScreenShareResolutionId(resolutionId) {
     }
 }
 
-/**
- * Updates selected screen share fps if preset exists.
- *
- * @param {number|string} fps
- * @returns {void}
- */
 export function setSelectedScreenShareFps(fps) {
     const nextFps = Number(fps);
     if (SCREEN_SHARE_FPS_PRESETS.includes(nextFps)) {
@@ -435,12 +375,6 @@ export function setSelectedScreenShareFps(fps) {
     }
 }
 
-/**
- * Applies a named quality profile to current screen share settings.
- *
- * @param {string} profileId
- * @returns {void}
- */
 export function setSelectedScreenShareQualityProfileId(profileId) {
     const profile = findScreenShareQualityProfileById(profileId);
     if (!profile) {
@@ -452,11 +386,6 @@ export function setSelectedScreenShareQualityProfileId(profileId) {
     screenShareSettingsState.selectedQualityProfileId = profile.id;
 }
 
-/**
- * Returns user-facing label for the selected quality profile.
- *
- * @returns {string}
- */
 export function getSelectedScreenShareQualityProfileLabel() {
     const profile = findScreenShareQualityProfileById(
         screenShareSettingsState.selectedQualityProfileId
@@ -465,11 +394,6 @@ export function getSelectedScreenShareQualityProfileLabel() {
     return profile ? t(profile.labelKey) : t('quality.custom');
 }
 
-/**
- * Builds screen share constraints based on UI fields and defaults.
- *
- * @returns {{width: number, height: number, fps: number}}
- */
 function resolveScreenShareMaxBitrate(resolutionPreset, fps) {
     if (!resolutionPreset?.maxBitrateByFps) {
         return 20_000_000;
@@ -496,6 +420,10 @@ export function getScreenShareSettings() {
         ? screenShareSettingsState.selectedFps
         : 60;
 
+    const degradationPreference = SCREEN_SHARE_DEGRADATION_PRESETS.some((preset) => preset.id === screenShareSettingsState.selectedDegradationPreference)
+        ? screenShareSettingsState.selectedDegradationPreference
+        : DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE;
+
     return {
         width: resolutionPreset.width,
         height: resolutionPreset.height,
@@ -503,7 +431,7 @@ export function getScreenShareSettings() {
         livekit: {
             systemAudio: DEFAULT_SCREEN_SHARE_SYSTEM_AUDIO,
             contentHint: DEFAULT_SCREEN_SHARE_CONTENT_HINT,
-            degradationPreference: DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE,
+            degradationPreference,
             screenShareEncoding: {
                 maxFramerate: fps,
                 maxBitrate: resolveScreenShareMaxBitrate(resolutionPreset, fps)

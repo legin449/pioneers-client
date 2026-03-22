@@ -1,8 +1,6 @@
 import { getApiKey, getCaller } from '../auth/auth-state.js';
 import { getApiBaseUrl } from '../../config/server-config.js';
 
-
-
 export function sendSignalPayload(type, data, to) {
     // All signaling writes go through runtime state so feature modules do not keep their own socket globals.
     const socket = window.AppRuntime?.state?.ws?.socket || null;
@@ -26,32 +24,31 @@ export function sendSignalPayload(type, data, to) {
     }
 }
 
-export function sendChatMessage(to, text, fileId = null) {
-    const data = { text };
+export function sendChatMessage(chatId, text, fileId = null) {
+    const data = { 
+        chat_id: chatId,
+        sender_id: null, // Will be determined by server from JWT
+        text 
+    };
     if (fileId !== null) {
-        data.fileId = fileId;
+        data.file_id = fileId;
     }
-    return sendSignalPayload('chat_message', data, to);
+    return sendSignalPayload('chat_message', data, null);
 }
 
-export function requestChatHistory(partner, limit = 100, offset = 0) {
-    const payload = { limit, offset };
-    console.log('Sending chat_history_request:', { to: partner, payload });
-    const result = sendSignalPayload('chat_history_request', payload, partner);
-    console.log('sendSignalPayload result:', result);
-    return result;
+export function requestChatHistory(chatId, limit = 100, offset = 0) {
+    const payload = { 
+        chat_id: chatId,
+        limit, 
+        offset 
+    };
+    return sendSignalPayload('chat_history_request', payload, null);
 }
 
 export function requestUnreadMessages() {
     return sendSignalPayload('chat_unread_request', null, null);
 }
 
-/**
- * Uploads a file to the server.
- *
- * @param {File} file - The file to upload.
- * @returns {Promise<{id: number, filename: string, originalName: string, mimeType: string, size: number, url: string}>}
- */
 export async function uploadFile(file) {
     const apiKey = getApiKey();
     if (!apiKey) {
@@ -61,8 +58,6 @@ export async function uploadFile(file) {
     const formData = new FormData();
     formData.append('file', file);
 
-    
-
     const response = await fetch(`${getApiBaseUrl()}/api/v1/upload`, {
         method: 'POST',
         headers: {
@@ -71,33 +66,44 @@ export async function uploadFile(file) {
         body: formData
     });
 
-    
-
     if (!response.ok) {
         const errorText = await response.text();
-        
         throw new Error(`Upload failed: ${errorText}`);
     }
 
     return response.json();
 }
 
-/**
- * Gets the URL for downloading a file.
- *
- * @param {string} filename - The stored filename.
- * @param {string} apiKey - The API key for authentication.
- * @returns {string}
- */
 export function getFileUrl(filename) {
     const apiKey = getApiKey();
     return `${getApiBaseUrl()}/api/v1/files?filename=${encodeURIComponent(filename)}&token=${apiKey}`;
 }
 
-export function editMessage(messageId, text, to) {
-    return sendSignalPayload('edit_message', { messageId, text }, to);
+export async function getFileInfoById(fileId) {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+        throw new Error('Not authenticated');
+    }
+
+    const response = await fetch(`${getApiBaseUrl()}/api/v1/file?id=${fileId}`, {
+        method: 'GET',
+        headers: {
+            'Authorization': `Bearer ${apiKey}`
+        }
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to get file info: ${errorText}`);
+    }
+
+    return response.json();
 }
 
-export function deleteMessage(messageId, to) {
-    return sendSignalPayload('delete_message', { messageId }, to);
+export function editMessage(messageId, text, chatId) {
+    return sendSignalPayload('edit_message', { messageId, text, chat_id: chatId }, null);
+}
+
+export function deleteMessage(messageId, chatId) {
+    return sendSignalPayload('delete_message', { messageId, chat_id: chatId }, null);
 }

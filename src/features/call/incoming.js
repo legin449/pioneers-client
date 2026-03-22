@@ -17,6 +17,8 @@ const incomingState = {
     pendingCall: null
 };
 
+let incomingRuntimeInitialized = false;
+
 function hasActiveLiveKitSession() {
     return Boolean(window.AppRuntime?.state?.livekit?.room);
 }
@@ -120,6 +122,7 @@ function getIncomingCallElements() {
 let incomingUiInitialized = false;
 
 export function initIncomingCallUI() {
+    initIncomingCallRuntime();
     if (incomingUiInitialized) {
         return;
     }
@@ -133,6 +136,21 @@ export function initIncomingCallUI() {
     }
 
     incomingUiInitialized = true;
+}
+
+export function initIncomingCallRuntime() {
+    if (incomingRuntimeInitialized) {
+        return;
+    }
+
+    const runtime = window.AppRuntime;
+    if (runtime && typeof runtime.on === 'function') {
+        runtime.on('incoming:stop-melody', () => {
+            stopIncomingCallMelody();
+        });
+    }
+
+    incomingRuntimeInitialized = true;
 }
 
 function hideIncomingCall() {

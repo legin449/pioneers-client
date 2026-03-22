@@ -14,6 +14,15 @@ import {
     supportsLocalCameraBackground,
     syncLocalCameraTrackPipeline
 } from './camera-background.js';
+import {
+    getCameraStream,
+    getCameraTrack,
+    getMicStream,
+    getMicTrack,
+    setCameraTrack,
+    setMicStream,
+    setMicTrack
+} from './media-runtime.js';
 
 const DEFAULT_MIC_CONSTRAINTS = {
     echoCancellation: true,
@@ -33,6 +42,25 @@ const mediaDeviceState = {
 
 let cameraBackgroundMenu = null;
 let cameraBackgroundFileInput = null;
+let cameraTrack = getCameraTrack();
+let micTrack = getMicTrack();
+let cameraStream = getCameraStream();
+let micStream = getMicStream();
+
+function setCameraTrackRef(track) {
+    cameraTrack = track || null;
+    setCameraTrack(cameraTrack);
+}
+
+function setMicTrackRef(track) {
+    micTrack = track || null;
+    setMicTrack(micTrack);
+}
+
+function setMicStreamRef(stream) {
+    micStream = stream || null;
+    setMicStream(micStream);
+}
 
 function closeCameraBackgroundMenu() {
     if (!cameraBackgroundMenu) {
@@ -188,11 +216,6 @@ function openLocalCameraContextMenu(x, y) {
     menu.style.top = `${Math.min(y, maxTop)}px`;
 }
 
-/**
- * Returns active microphone device id from current track settings.
- *
- * @returns {string}
- */
 export function getCurrentMicDeviceId() {
     if (!micTrack || micTrack.readyState !== 'live') {
         return '';
@@ -202,11 +225,6 @@ export function getCurrentMicDeviceId() {
     return settings && settings.deviceId ? settings.deviceId : '';
 }
 
-/**
- * Returns active camera device id from current track settings.
- *
- * @returns {string}
- */
 export function getCurrentCameraDeviceId() {
     if (!cameraTrack || cameraTrack.readyState !== 'live') {
         return '';
@@ -216,47 +234,25 @@ export function getCurrentCameraDeviceId() {
     return settings && settings.deviceId ? settings.deviceId : '';
 }
 
-/**
- * Returns preferred microphone device selected in UI.
- *
- * @returns {string}
- */
 export function getPreferredMicDeviceId() {
     return mediaDeviceState.preferredMicDeviceId;
 }
 
-/**
- * Returns preferred camera device selected in UI.
- *
- * @returns {string}
- */
 export function getPreferredCameraDeviceId() {
     return mediaDeviceState.preferredCameraDeviceId;
 }
 
-/**
- * Triggers UI refresh for media device dropdowns if controls are mounted.
- *
- * @returns {void}
- */
 function notifyMediaDeviceDropdownsUpdated() {
-    import('./call-controls.js')
-        .then((module) => {
-            if (typeof module.refreshMediaDeviceDropdowns === 'function') {
-                return module.refreshMediaDeviceDropdowns();
-            }
+    const runtime = window.AppRuntime;
+    if (!runtime || typeof runtime.emit !== 'function') {
+        return;
+    }
 
-            return null;
-        })
-        .catch(() => {});
+    runtime.emit('media:devices-changed', {
+        updatedAt: Date.now()
+    });
 }
 
-/**
- * Binds mic track end event and updates state when track is disposed.
- *
- * @param {MediaStreamTrack} track
- * @returns {void}
- */
 function bindMicTrackEnded(track) {
     track.addEventListener('ended', () => {
         if (micTrack !== track) {
@@ -267,7 +263,7 @@ function bindMicTrackEnded(track) {
             cameraStream.removeTrack(track);
         }
 
-        micTrack = null;
+        setMicTrackRef(null);
         updateMicButtonState();
         notifyMediaDeviceDropdownsUpdated();
         void syncLiveKitLocalAudioTrack(null);
@@ -275,11 +271,6 @@ function bindMicTrackEnded(track) {
     });
 }
 
-/**
- * Acquires microphone stream honoring preferred device and fallback.
- *
- * @returns {Promise<MediaStream>}
- */
 async function acquireMicStream() {
     const audioConstraints = {
         ...DEFAULT_MIC_CONSTRAINTS
@@ -310,11 +301,6 @@ async function acquireMicStream() {
     }
 }
 
-/**
- * Acquires camera stream honoring preferred device and fallback.
- *
- * @returns {Promise<MediaStream>}
- */
 async function acquireCameraStream() {
     const videoConstraints = {
         ...DEFAULT_CAMERA_CONSTRAINTS
@@ -345,12 +331,6 @@ async function acquireCameraStream() {
     }
 }
 
-/**
- * Ensures microphone track exists and is connected to the local tile stream.
- *
- * @param {boolean} [startMuted=true] - Whether to keep the track muted after acquisition.
- * @returns {Promise<MediaStreamTrack>}
- */
 export async function ensureMicTrack(startMuted = true) {
     logMicrophoneState('ensureMicTrack', { stage: 'start', startMuted });
     if (micTrack && micTrack.readyState === 'live') {
@@ -369,8 +349,8 @@ export async function ensureMicTrack(startMuted = true) {
     if (micStream && micStream !== stream) {
         micStream.getTracks().forEach((track) => track.stop());
     }
-    micStream = stream;
-    micTrack = stream.getAudioTracks()[0];
+    setMicStreamRef(stream);
+    setMicTrackRef(stream.getAudioTracks()[0]);
     micTrack.enabled = !startMuted;
     mediaDeviceState.preferredMicDeviceId = getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
     syncMicTrackToLocalTile();
@@ -384,11 +364,6 @@ export async function ensureMicTrack(startMuted = true) {
     return micTrack;
 }
 
-/**
- * Forces current microphone track into muted state and syncs it to LiveKit/UI.
- *
- * @returns {Promise<void>}
- */
 export async function ensureMicStartsMuted() {
     if (!micTrack || micTrack.readyState !== 'live') {
         return;
@@ -402,11 +377,6 @@ export async function ensureMicStartsMuted() {
     logMicrophoneState('ensureMicStartsMuted', { stage: 'done' });
 }
 
-/**
- * Starts local camera track and binds it to the local tile and LiveKit sync.
- *
- * @returns {Promise<void>}
- */
 export async function startCameraTrack(forceRestart = false) {
     if (!forceRestart && cameraTrack && cameraTrack.readyState === 'live') {
         updateCameraButtonState();
@@ -417,7 +387,7 @@ export async function startCameraTrack(forceRestart = false) {
     const stream = await acquireCameraStream();
 
     const [track] = stream.getVideoTracks();
-    cameraTrack = track;
+    setCameraTrackRef(track);
     mediaDeviceState.preferredCameraDeviceId = getCurrentCameraDeviceId() || mediaDeviceState.preferredCameraDeviceId;
     const liveKitCameraTrack = await syncLocalCameraTrackPipeline(cameraTrack);
     ensureLocalCameraTile();
@@ -443,16 +413,11 @@ export async function startCameraTrack(forceRestart = false) {
     });
 }
 
-/**
- * Stops current camera track and switches local tile back to fallback state.
- *
- * @returns {void}
- */
 export function stopCameraTrack() {
     if (cameraTrack && cameraTrack.readyState === 'live') {
         cameraTrack.stop();
     }
-    cameraTrack = null;
+    setCameraTrackRef(null);
     void disposeLocalCameraTrackPipeline();
     recreateLocalCameraStream();
     syncMicTrackToLocalTile();
@@ -463,20 +428,15 @@ export function stopCameraTrack() {
     void syncLiveKitLocalVideoTrack(null);
 }
 
-/**
- * Stops and cleans up all local media resources.
- *
- * @returns {void}
- */
 export function cleanupLocalMedia() {
     logMicrophoneState('cleanupLocalMedia', { stage: 'start' });
     if (cameraTrack) {
         cameraTrack.stop();
-        cameraTrack = null;
+        setCameraTrackRef(null);
     }
     if (micTrack) {
         micTrack.stop();
-        micTrack = null;
+        setMicTrackRef(null);
     }
 
     stopAvatarVideoTrack();
@@ -487,7 +447,7 @@ export function cleanupLocalMedia() {
     }
     if (micStream) {
         micStream.getTracks().forEach((track) => track.stop());
-        micStream = null;
+        setMicStreamRef(null);
     }
 
     updateMicButtonState();
@@ -499,11 +459,6 @@ export function cleanupLocalMedia() {
     logMicrophoneState('cleanupLocalMedia', { stage: 'done' });
 }
 
-/**
- * Toggles local camera track on/off.
- *
- * @returns {Promise<void>}
- */
 export async function toggleCam() {
     ensureLocalCameraTile();
     if (cameraTrack && cameraTrack.readyState === 'live') {
@@ -517,11 +472,6 @@ export async function toggleCam() {
     }
 }
 
-/**
- * Toggles local microphone track enabled state.
- *
- * @returns {Promise<void>}
- */
 export async function toggleMic() {
     logMicrophoneState('toggleMic', { stage: 'start' });
     try {
@@ -541,11 +491,6 @@ export async function toggleMic() {
     }
 }
 
-/**
- * Returns current audio/video input devices.
- *
- * @returns {Promise<{audioInputs: MediaDeviceInfo[], videoInputs: MediaDeviceInfo[]}>}
- */
 export async function listInputDevices() {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
         return {
@@ -561,12 +506,6 @@ export async function listInputDevices() {
     };
 }
 
-/**
- * Persists preferred microphone device and applies it to live track if needed.
- *
- * @param {string} deviceId
- * @returns {Promise<void>}
- */
 export async function setPreferredMicDevice(deviceId) {
     mediaDeviceState.preferredMicDeviceId = deviceId || '';
 
@@ -580,8 +519,8 @@ export async function setPreferredMicDevice(deviceId) {
     const stream = await acquireMicStream();
     const [track] = stream.getAudioTracks();
 
-    micStream = stream;
-    micTrack = track;
+    setMicStreamRef(stream);
+    setMicTrackRef(track);
     micTrack.enabled = wasEnabled;
     mediaDeviceState.preferredMicDeviceId = getCurrentMicDeviceId() || mediaDeviceState.preferredMicDeviceId;
     bindMicTrackEnded(micTrack);
@@ -599,12 +538,6 @@ export async function setPreferredMicDevice(deviceId) {
     }
 }
 
-/**
- * Persists preferred camera device and applies it to live track if needed.
- *
- * @param {string} deviceId
- * @returns {Promise<void>}
- */
 export async function setPreferredCameraDevice(deviceId) {
     mediaDeviceState.preferredCameraDeviceId = deviceId || '';
 

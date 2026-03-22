@@ -5,6 +5,7 @@ import { getLiveKitTokenUrl, getLiveKitUrl } from '../../config/server-config.js
 import { videoManager } from '../../core/video-manager-runtime.js';
 import { buttons, callButton2, setVideoPanelVisible } from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
+import { playAppNotificationSound } from '../../ui/audio-notifications.js';
 import { bindRemoteAvatarSync, clearRemoteAvatarParticipant, setRemoteAvatarParticipant } from '../../media/avatar.js';
 import { getLiveKitLocalCameraTrack } from '../../media/camera-background.js';
 
@@ -36,6 +37,16 @@ const publishedLocalPublications = {
     screenShare: null,
     screenShareAudio: null
 };
+
+const runtime = window.AppRuntime;
+if (runtime && typeof runtime.on === 'function') {
+    runtime.on('livekit:leave-request', (payload) => {
+        const reason = payload && typeof payload.reason === 'string'
+            ? payload.reason
+            : 'ended-by-runtime';
+        void leaveLiveKitCall(reason, { notifyPeer: false });
+    });
+}
 
 function setPublishedLocalTrackState(trackKey, publication = null, track = undefined) {
     publishedLocalPublications[trackKey] = publication || null;
@@ -746,8 +757,7 @@ function handleTrackSubscribed(track, publication, participant) {
     videoManager.addStream(mediaStream, streamId);
     if (
         isNewRemoteStream &&
-        (source === Track.Source.Camera || source === Track.Source.ScreenShare) &&
-        typeof playAppNotificationSound === 'function'
+        (source === Track.Source.Camera || source === Track.Source.ScreenShare)
     ) {
         playAppNotificationSound('new-remote-stream');
     }
@@ -1492,13 +1502,11 @@ export async function leaveLiveKitCall(reason = 'ended-by-user', options = {}) {
     }
 
     cleanupLiveKitUi();
-
-    try {
-        const module = await import('../../core/call-session-runtime.js');
-        if (typeof module.resetCallSession === 'function') {
-            module.resetCallSession(reason, { skipLeave: true });
-        }
-    } catch (_) {
-        // resetCallSession is best-effort cleanup after room disconnect
+    const runtime = window.AppRuntime;
+    if (runtime && typeof runtime.emit === 'function') {
+        runtime.emit('call-session:reset-request', {
+            reason,
+            skipLeave: true
+        });
     }
 }

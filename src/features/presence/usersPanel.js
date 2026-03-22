@@ -1,16 +1,18 @@
-import { getCallee, getCaller, setCallee } from '../auth/auth-state.js';
-import { authFetch } from '../auth/login.js';
+import { getApiKey, getCallee, getCaller, setCallee } from '../auth/auth-state.js';
 import { inviteUserToActiveLiveKitRoom } from '../call/livekit.js';
 import { callButton, userList } from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
 import { t } from '../../ui/i18n.js';
 import { updateCallActionButtonState } from '../../media/call-controls.js';
 import { onCalleeSelected } from '../chat/chat.js';
+import { updateUsernameMapping } from '../chat/chat-api.js';
+import { getApiUrl } from '../../config/server-config.js';
 
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
 let userInviteMenu = null;
 let userInviteMenuTarget = null;
+let usersPanelInitialized = false;
 
 function getCurrentUsernames() {
     const runtimeAuth = window.AppRuntime?.state?.auth?.authState || null;
@@ -41,6 +43,37 @@ function getCurrentCallee() {
 
 function setCurrentCallee(value) {
     setCallee(value);
+}
+
+async function authFetch(path, init = {}, options = {}) {
+    const { retryOnUnauthorized = true } = options;
+    const token = getApiKey() || '';
+
+    let response = await fetch(getApiUrl(path), {
+        ...init,
+        headers: {
+            ...(init.headers || {}),
+            'Authorization': `Bearer ${token}`
+        }
+    });
+
+    if (response.status === 401 && retryOnUnauthorized) {
+        const refreshAuthToken = window.AppRuntime?.state?.auth?.actions?.refreshAuthToken;
+        if (typeof refreshAuthToken === 'function') {
+            const refreshed = await refreshAuthToken({ silent: true });
+            if (refreshed) {
+                response = await fetch(getApiUrl(path), {
+                    ...init,
+                    headers: {
+                        ...(init.headers || {}),
+                        'Authorization': `Bearer ${getApiKey() || ''}`
+                    }
+                });
+            }
+        }
+    }
+
+    return response;
 }
 
 function hasActiveLiveKitRoom() {
@@ -162,11 +195,6 @@ function selectUser(username) {
     notifyCalleeSelected(username);
 }
 
-/**
- * Enables call button only when a valid callee is selected.
- *
- * @returns {void}
- */
 function updateCallButtonAvailability() {
     updateCallActionButtonState();
 
@@ -176,17 +204,10 @@ function updateCallButtonAvailability() {
     callButton.disabled = !hasCallee;
 }
 
-if (userSearchInput) {
-    userSearchInput.addEventListener('input', () => {
-        renderUsersList();
-    });
+function onUserSearchInput() {
+    renderUsersList();
 }
 
-/**
- * Fetches online users list from backend and refreshes users panel cache.
- *
- * @returns {void}
- */
 export async function GetOnliners() {
     try {
         const response = await authFetch('/api/v1/getOnline', {
@@ -203,23 +224,17 @@ export async function GetOnliners() {
         const data = await response.json();
         logger(data);
         onlineUsersCache = normalizeUsers(data);
+        updateUsernameMapping(data);
         renderUsersList();
     } catch (error) {
         console.error('Error loading online users:', error);
     }
 }
 
-/**
- * Normalizes raw backend users payload to unified shape.
- *
- * @param {unknown} data - Raw API response.
- * @returns {Array<{username: string, online: boolean}>}
- */
 function normalizeUsers(data) {
     if (!Array.isArray(data)) {
         return [];
     }
-
     return data
         .map((entry) => {
             if (typeof entry === 'string') {
@@ -228,6 +243,7 @@ function normalizeUsers(data) {
 
             if (entry && typeof entry === 'object') {
                 return {
+                    user_id: entry.id,
                     username: entry.username || entry.name || '',
                     online: entry.online !== false
                 };
@@ -295,11 +311,6 @@ function createUserItem(user, selectedUsername) {
     return item;
 }
 
-/**
- * Renders users list with filtering and selected user highlighting.
- *
- * @returns {void}
- */
 function renderUsersList() {
     const selectedUsername = getCurrentCallee();
     const selectedUserStillOnline = onlineUsersCache.some((user) => user.username === selectedUsername);
@@ -319,4 +330,15 @@ function renderUsersList() {
     updateCallButtonAvailability();
 }
 
-updateCallButtonAvailability();
+export function initUsersPanel() {
+    if (usersPanelInitialized) {
+        return;
+    }
+
+    if (userSearchInput) {
+        userSearchInput.addEventListener('input', onUserSearchInput);
+    }
+
+    updateCallButtonAvailability();
+    usersPanelInitialized = true;
+}

@@ -110,7 +110,11 @@ const dictionaries = {
         'quality.smooth': 'Smooth',
         'quality.sharp': 'Sharp',
         'quality.ultra': 'Ultra',
-        'quality.custom': 'Custom'
+        'quality.custom': 'Custom',
+        'quality.maintainResolution': 'Keep Resolution',
+        'quality.maintainFramerate': 'Keep FPS',
+        'call.screenShareDegradation': 'Screen share degradation mode',
+        'call.degradationHeader': 'Quality'
     },
     ru: {
         'app.title': 'Electroneers Pioneers',
@@ -223,7 +227,11 @@ const dictionaries = {
         'quality.smooth': 'Плавный',
         'quality.sharp': 'Четкий',
         'quality.ultra': 'Ультра',
-        'quality.custom': 'Пользовательский'
+        'quality.custom': 'Пользовательский',
+        'quality.maintainResolution': 'Сохранять разрешение',
+        'quality.maintainFramerate': 'Сохранять FPS',
+        'call.screenShareDegradation': 'Режим деградации трансляции экрана',
+        'call.degradationHeader': 'Качество'
     }
 };
 

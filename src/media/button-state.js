@@ -258,7 +258,12 @@ const SCREEN_SHARE_RESOLUTION_PRESETS = [
 const SCREEN_SHARE_FPS_PRESETS = [30, 60, 90, 120];
 const DEFAULT_SCREEN_SHARE_SYSTEM_AUDIO = 'include';
 const DEFAULT_SCREEN_SHARE_CONTENT_HINT = 'motion';
-const DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE = 'maintain-framerate';
+const DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE = 'maintain-resolution';
+
+const SCREEN_SHARE_DEGRADATION_PRESETS = [
+    { id: 'maintain-resolution', labelKey: 'quality.maintainResolution' },
+    { id: 'maintain-framerate', labelKey: 'quality.maintainFramerate' }
+];
 const CUSTOM_SCREEN_SHARE_QUALITY_PROFILE_ID = 'custom';
 const SCREEN_SHARE_QUALITY_PROFILES = [
     {
@@ -290,7 +295,8 @@ const SCREEN_SHARE_QUALITY_PROFILES = [
 const screenShareSettingsState = {
     selectedResolutionId: '1080p',
     selectedFps: 60,
-    selectedQualityProfileId: 'sharp'
+    selectedQualityProfileId: 'sharp',
+    selectedDegradationPreference: DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE
 };
 
 export function getScreenShareResolutionPresets() {
@@ -315,6 +321,21 @@ export function getSelectedScreenShareFps() {
 
 export function getSelectedScreenShareQualityProfileId() {
     return screenShareSettingsState.selectedQualityProfileId;
+}
+
+export function getScreenShareDegradationPresets() {
+    return SCREEN_SHARE_DEGRADATION_PRESETS;
+}
+
+export function getSelectedScreenShareDegradationPreference() {
+    return screenShareSettingsState.selectedDegradationPreference;
+}
+
+export function setSelectedScreenShareDegradationPreference(preference) {
+    const exists = SCREEN_SHARE_DEGRADATION_PRESETS.some((preset) => preset.id === preference);
+    if (exists) {
+        screenShareSettingsState.selectedDegradationPreference = preference;
+    }
 }
 
 function findScreenShareQualityProfileById(profileId) {
@@ -399,6 +420,10 @@ export function getScreenShareSettings() {
         ? screenShareSettingsState.selectedFps
         : 60;
 
+    const degradationPreference = SCREEN_SHARE_DEGRADATION_PRESETS.some((preset) => preset.id === screenShareSettingsState.selectedDegradationPreference)
+        ? screenShareSettingsState.selectedDegradationPreference
+        : DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE;
+
     return {
         width: resolutionPreset.width,
         height: resolutionPreset.height,
@@ -406,7 +431,7 @@ export function getScreenShareSettings() {
         livekit: {
             systemAudio: DEFAULT_SCREEN_SHARE_SYSTEM_AUDIO,
             contentHint: DEFAULT_SCREEN_SHARE_CONTENT_HINT,
-            degradationPreference: DEFAULT_SCREEN_SHARE_DEGRADATION_PREFERENCE,
+            degradationPreference,
             screenShareEncoding: {
                 maxFramerate: fps,
                 maxBitrate: resolveScreenShareMaxBitrate(resolutionPreset, fps)

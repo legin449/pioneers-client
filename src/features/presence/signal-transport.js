@@ -79,6 +79,27 @@ export function getFileUrl(filename) {
     return `${getApiBaseUrl()}/api/v1/files?filename=${encodeURIComponent(filename)}&token=${apiKey}`;
 }
 
+export async function getFileInfoById(fileId) {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+        throw new Error('Not authenticated');
+    }
+
+    const response = await fetch(`${getApiBaseUrl()}/api/v1/file?id=${fileId}`, {
+        method: 'GET',
+        headers: {
+            'Authorization': `Bearer ${apiKey}`
+        }
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Failed to get file info: ${errorText}`);
+    }
+
+    return response.json();
+}
+
 export function editMessage(messageId, text, chatId) {
     return sendSignalPayload('edit_message', { messageId, text, chat_id: chatId }, null);
 }

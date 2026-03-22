@@ -1,3 +1,5 @@
+import {getFileInfoById} from '../presence/signal-transport.js';
+
 export function createChatEventHandlers({
     chatStore,
     chatMeta,
@@ -11,6 +13,23 @@ export function createChatEventHandlers({
 }) {
     function toTimestamp(value) {
         return new Date(value).getTime();
+    }
+
+    async function loadFileInfo(fileId) {
+        if (!fileId) return null;
+        try {
+            const fileInfo = await getFileInfoById(fileId);
+            return {
+                id: fileInfo.id,
+                filename: fileInfo.filename,
+                originalName: fileInfo.originalName,
+                mimeType: fileInfo.mimeType,
+                size: fileInfo.size
+            };
+        } catch (error) {
+            console.error('Failed to load file info:', error);
+            return null;
+        }
     }
 
     function toStoredMessage(message) {
@@ -32,7 +51,8 @@ export function createChatEventHandlers({
             to: msg.receiver,
             text: msg.text,
             timestamp: toTimestamp(msg.createdAt),
-            file: msg.file || null
+            file: msg.file || null,
+            fileId: msg.file_id || null
         };
     }
 
@@ -75,20 +95,29 @@ export function createChatEventHandlers({
         rerenderIfActive(chatId, chatStore.get(chatId), false);
     }
 
-    function handleIncomingChatMessage(message) {
+    async function handleIncomingChatMessage(message) {
         const {from, to, data} = message;
+        const file = data.file || null;
+        const fileId = data.file_id || null;
+        
+        // Load file info if file_id is present but file object is missing
+        let fileInfo = file;
+        if (!fileInfo && fileId) {
+            fileInfo = await loadFileInfo(fileId);
+        }
+        
         const normalizedData = {
             id: data.id,
             from: data.username || from,
             to: data.receiver || to,
             text: data.content ?? data.text ?? '',
             createdAt: data.created_at || data.createdAt,
-            file: data.file || null
+            file: fileInfo
         };
         appendMessage(Number(data.chat_id), normalizedData);
     }
 
-    function handleChatHistoryResponse(data) {
+    async function handleChatHistoryResponse(data) {
         const {chat_id, partner, messages, hasMore, offset, totalCount} = data;
         const chatId = chat_id || partner;
         setLoadingHistory(false);
@@ -109,11 +138,20 @@ export function createChatEventHandlers({
         }
 
         if (offset === 0) {
-            const formattedMessages = messages.map(msg => toHistoryMessage(msg, chatId));
-            chatStore.set(chatId, formattedMessages.reverse());
+            // Load file info for messages with file_id
+            const messagesWithFiles = await Promise.all(
+                messages.map(async (msg) => {
+                    const formatted = toHistoryMessage(msg, chatId);
+                    if (formatted.fileId && !formatted.file) {
+                        formatted.file = await loadFileInfo(formatted.fileId);
+                    }
+                    return formatted;
+                })
+            );
+            chatStore.set(chatId, messagesWithFiles.reverse());
             if (getActiveChatId() === chatId) {
                 rerenderIfActive(chatId, chatStore.get(chatId));
-                setStatus(t('chat.demoHistoryCount', {count: formattedMessages.length}));
+                setStatus(t('chat.demoHistoryCount', {count: messagesWithFiles.length}));
             }
             return;
         }
@@ -121,16 +159,16 @@ export function createChatEventHandlers({
         prependMessages(chatId, messages);
     }
 
-    function handleUnreadMessagesResponse(data) {
+    async function handleUnreadMessagesResponse(data) {
         const {messages, chat_id} = data;
         if (!messages || messages.length === 0) {
             return;
         }
 
-        messages.forEach(msg => {
+        for (const msg of messages) {
             const msgChatId = msg.chat_id || chat_id;
             if (msgChatId) {
-                appendMessage(msgChatId, {
+                const message = {
                     id: msg.id,
                     chat_id: msgChatId,
                     from: msg.sender,
@@ -138,9 +176,14 @@ export function createChatEventHandlers({
                     text: msg.text,
                     createdAt: msg.createdAt,
                     file: msg.file || null
-                });
+                };
+                // Load file info if file_id is present but file object is missing
+                if (msg.file_id && !msg.file) {
+                    message.file = await loadFileInfo(msg.file_id);
+                }
+                appendMessage(msgChatId, message);
             }
-        });
+        }
     }
 
     function forTargetChats(chatId) {

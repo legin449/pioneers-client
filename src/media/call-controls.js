@@ -1,9 +1,9 @@
-import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton, buttons, streamProfileTrigger, streamProfileDropdown, streamPresetTrigger, streamPresetDropdown, streamFpsTrigger, streamFpsDropdown, micDeviceTrigger, micDeviceDropdown, cameraDeviceTrigger, cameraDeviceDropdown} from '../ui/dom-elements.js';
+import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton, buttons, streamProfileTrigger, streamProfileDropdown, streamPresetTrigger, streamPresetDropdown, streamFpsTrigger, streamFpsDropdown, streamDegradationTrigger, streamDegradationDropdown, micDeviceTrigger, micDeviceDropdown, cameraDeviceTrigger, cameraDeviceDropdown} from '../ui/dom-elements.js';
 import { setVideoPanelVisible } from '../ui/dom-elements.js';
 import {beginScreenShareStartPending, finishScreenShareStartPending, isCurrentScreenShareStartAttempt, updateMicButtonState, updateCameraButtonState, updateStreamButtonState, updateScreenShareAudioMuteButtonState, updateQuickMuteAllButtonState} from './button-state.js';
 import {syncLocalAvatarTile, ensureLocalCameraTile} from './avatar.js';
 import {listInputDevices, getCurrentMicDeviceId, getCurrentCameraDeviceId, getPreferredMicDeviceId, getPreferredCameraDeviceId, ensureMicTrack, ensureMicStartsMuted, setPreferredMicDevice, setPreferredCameraDevice, toggleMic, toggleCam, startCameraTrack, stopCameraTrack} from './local-tracks.js';
-import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getScreenShareQualityProfiles, getSelectedScreenShareQualityProfileId, getSelectedScreenShareQualityProfileLabel, getSelectedScreenShareResolutionId, getSelectedScreenShareFps, getScreenShareSettings, setSelectedScreenShareQualityProfileId, setSelectedScreenShareResolutionId, setSelectedScreenShareFps} from './button-state.js';
+import {getScreenShareResolutionPresets, getScreenShareFpsPresets, getScreenShareDegradationPresets, getScreenShareQualityProfiles, getSelectedScreenShareQualityProfileId, getSelectedScreenShareQualityProfileLabel, getSelectedScreenShareResolutionId, getSelectedScreenShareFps, getSelectedScreenShareDegradationPreference, getScreenShareSettings, setSelectedScreenShareQualityProfileId, setSelectedScreenShareResolutionId, setSelectedScreenShareFps, setSelectedScreenShareDegradationPreference} from './button-state.js';
 import { logMicrophoneState } from '../ui/app-status.js';
 import { getActiveScreenShareAudioTracks, getScreenShareAudioStream, isScreenShareAudioMuted, setScreenShareAudioMutedState, setScreenShareAudioStream, setScreenShareTransmissionPausedState } from './screen-share-runtime.js';
 import { VIDEO_MANAGER_LAYOUT_EVENT_NAME } from '../features/call/videoManager.js';
@@ -150,6 +150,33 @@ function stopDisplayStreamTracks(stream) {
             track.stop();
         }
     });
+}
+
+async function applyScreenShareConstraints() {
+    const currentStream = getCurrentDisplayStream();
+    if (!currentStream) {
+        return;
+    }
+
+    const settings = getScreenShareSettings();
+    const videoTracks = currentStream.getVideoTracks();
+
+    for (const track of videoTracks) {
+        if (track.readyState !== 'live') {
+            continue;
+        }
+
+        try {
+            const constraints = {
+                frameRate: { ideal: settings.fps }
+            };
+
+            await track.applyConstraints(constraints);
+            console.log(`Applied screen share constraints: fps=${settings.fps}, degradation=${settings.livekit.degradationPreference}`);
+        } catch (error) {
+            console.warn('Failed to apply screen share constraints:', error);
+        }
+    }
 }
 
 function isScreenShareFocused() {
@@ -704,12 +731,12 @@ function formatDeviceLabel(device, index, fallbackPrefix) {
 }
 
 function closeDeviceDropdowns() {
-    [micDeviceDropdown, cameraDeviceDropdown, streamProfileDropdown, streamPresetDropdown, streamFpsDropdown].forEach((dropdown) => {
+    [micDeviceDropdown, cameraDeviceDropdown, streamProfileDropdown, streamPresetDropdown, streamFpsDropdown, streamDegradationDropdown].forEach((dropdown) => {
         if (dropdown) {
             dropdown.classList.remove('show');
         }
     });
-    [micDeviceTrigger, cameraDeviceTrigger, streamProfileTrigger, streamPresetTrigger, streamFpsTrigger].forEach((trigger) => {
+    [micDeviceTrigger, cameraDeviceTrigger, streamProfileTrigger, streamPresetTrigger, streamFpsTrigger, streamDegradationTrigger].forEach((trigger) => {
         if (trigger) {
             trigger.classList.remove('active');
         }
@@ -786,7 +813,9 @@ function refreshScreenSharePresetDropdowns() {
         !streamPresetTrigger ||
         !streamPresetDropdown ||
         !streamFpsTrigger ||
-        !streamFpsDropdown
+        !streamFpsDropdown ||
+        !streamDegradationTrigger ||
+        !streamDegradationDropdown
     ) {
         return;
     }
@@ -796,12 +825,15 @@ function refreshScreenSharePresetDropdowns() {
     const selectedQualityProfileLabel = getSelectedScreenShareQualityProfileLabel();
     const resolutionPresets = getScreenShareResolutionPresets();
     const fpsPresets = getScreenShareFpsPresets();
+    const degradationPresets = getScreenShareDegradationPresets();
     const selectedResolutionId = getSelectedScreenShareResolutionId();
     const selectedFps = getSelectedScreenShareFps();
+    const selectedDegradation = getSelectedScreenShareDegradationPreference();
 
     streamProfileTrigger.textContent = selectedQualityProfileLabel;
     streamPresetTrigger.textContent = selectedResolutionId;
     streamFpsTrigger.textContent = `${selectedFps} fps`;
+    streamDegradationTrigger.textContent = t(selectedDegradation === 'maintain-resolution' ? 'quality.maintainResolution' : 'quality.maintainFramerate');
 
     fillPresetDropdown(
         streamProfileDropdown,
@@ -836,6 +868,20 @@ function refreshScreenSharePresetDropdowns() {
         (nextFps) => {
             setSelectedScreenShareFps(Number(nextFps));
             refreshScreenSharePresetDropdowns();
+            void applyScreenShareConstraints();
+        }
+    );
+
+    fillPresetDropdown(
+        streamDegradationDropdown,
+        degradationPresets,
+        selectedDegradation,
+        (preset) => preset.id,
+        (preset) => t(preset.labelKey),
+        (nextDegradation) => {
+            setSelectedScreenShareDegradationPreference(nextDegradation);
+            refreshScreenSharePresetDropdowns();
+            void applyScreenShareConstraints();
         }
     );
 }
@@ -1113,8 +1159,9 @@ function initMediaDeviceControls() {
     bindDropdownToggle(streamProfileTrigger, streamProfileDropdown);
     bindDropdownToggle(streamPresetTrigger, streamPresetDropdown);
     bindDropdownToggle(streamFpsTrigger, streamFpsDropdown);
+    bindDropdownToggle(streamDegradationTrigger, streamDegradationDropdown);
 
-    [micDeviceDropdown, cameraDeviceDropdown, streamProfileDropdown, streamPresetDropdown, streamFpsDropdown]
+    [micDeviceDropdown, cameraDeviceDropdown, streamProfileDropdown, streamPresetDropdown, streamFpsDropdown, streamDegradationDropdown]
         .filter(Boolean)
         .forEach((dropdown) => {
             dropdown.addEventListener('click', (event) => {

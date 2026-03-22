@@ -1,5 +1,5 @@
 import {getCaller, getUserId} from '../auth/auth-state.js';
-import {requestUnreadMessages, uploadFile, getFileUrl, editMessage, deleteMessage} from '../presence/signal-transport.js';
+import {requestUnreadMessages, uploadFile, getFileUrl, editMessage, deleteMessage, getFileInfoById} from '../presence/signal-transport.js';
 import {sendMessageHttp} from './chat-api.js';
 import {findChatByParticipants, getChatById, resolveUserIdByUsername, getMessagesCursor} from './chat-api.js';
 import {t} from '../../ui/i18n.js';
@@ -305,7 +305,29 @@ async function loadChatHistory(chatId, limit = 50, cursor = null, direction = 0)
         
 
         if (messages.length > 0) {
-            const formattedMessages = messages.map(toCursorStoredMessage).sort((a, b) => a.timestamp - b.timestamp);
+            // Load file info for messages with file_id
+            const messagesWithFiles = await Promise.all(
+                messages.map(async (msg) => {
+                    const formatted = toCursorStoredMessage(msg);
+                    if (formatted.fileId && !formatted.file) {
+                        try {
+                            const fileInfo = await getFileInfoById(formatted.fileId);
+                            formatted.file = {
+                                id: fileInfo.id,
+                                filename: fileInfo.filename,
+                                originalName: fileInfo.originalName,
+                                mimeType: fileInfo.mimeType,
+                                size: fileInfo.size
+                            };
+                        } catch (e) {
+                            console.error('Failed to load file info:', e);
+                        }
+                    }
+                    return formatted;
+                })
+            );
+            
+            const formattedMessages = messagesWithFiles.sort((a, b) => a.timestamp - b.timestamp);
             const mergeMode = cursor === null ? 'replace' : (direction === 0 ? 'prepend' : 'append');
             mergeHistory(chatId, formattedMessages, mergeMode);
 

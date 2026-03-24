@@ -1,5 +1,6 @@
 import { setCallee } from '../auth/auth-state.js';
 import { acceptIncomingLiveKitCall } from './livekit.js';
+import { onCalleeSelected } from '../chat/chat.js';
 import { sendSignalPayload } from '../presence/signal-transport.js';
 import { buttons, callButton2, setVideoPanelVisible } from '../../ui/dom-elements.js';
 import { ensureLocalCameraTile, syncLocalAvatarTile } from '../../media/avatar.js';
@@ -213,6 +214,10 @@ async function acceptIncomingCall() {
     hideIncomingCall();
 
     setCallee(pendingCall.caller);
+    
+    // Automatically select chat with the caller
+    onCalleeSelected(pendingCall.caller);
+    
     ensureLocalCameraTile();
     try {
         await ensureMicTrack(true);

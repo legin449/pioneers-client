@@ -535,11 +535,8 @@ function renderSoundsList(sounds) {
 function positionPanel(panel) {
     const btn = document.getElementById('soundpad-btn');
     if (!btn) {
-        // Default position if button not found
-        panel.style.bottom = '100px';
-        panel.style.right = '20px';
-        panel.style.top = 'auto';
-        panel.style.left = 'auto';
+        // Default position if button not found - center of screen
+        positionPanelCentered(panel);
         return;
     }
     
@@ -567,6 +564,19 @@ function positionPanel(panel) {
     panel.style.right = `${right}px`;
     panel.style.top = 'auto';
     panel.style.left = 'auto';
+    panel.style.transform = 'none';
+}
+
+/**
+ * Positions the panel in the center of the screen.
+ * @param {HTMLElement} panel - The panel element
+ */
+function positionPanelCentered(panel) {
+    panel.style.top = '50%';
+    panel.style.left = '50%';
+    panel.style.bottom = 'auto';
+    panel.style.right = 'auto';
+    panel.style.transform = 'translate(-50%, -50%)';
 }
 
 /**
@@ -755,4 +765,53 @@ export function setCurrentChatId(chatId) {
  */
 export function isSoundpadOpenState() {
     return isSoundpadOpen;
+}
+
+/**
+ * Opens the soundpad panel centered on screen.
+ * Use this when opening from context menu (not from video panel button).
+ * @param {number} chatId - The chat ID to load sounds for
+ */
+export async function openSoundpadCentered(chatId) {
+    if (!chatId) {
+        console.warn('Cannot open soundpad: no chat ID');
+        return;
+    }
+    
+    currentChatId = chatId;
+    const panel = getSoundpadPanel();
+    
+    // Position panel in the center of the screen
+    positionPanelCentered(panel);
+    
+    // Show panel
+    panel.classList.remove('hidden');
+    isSoundpadOpen = true;
+    openJustNow = true;
+    
+    // Show loading state
+    const loadingEl = panel.querySelector('#soundpad-loading');
+    const emptyEl = panel.querySelector('#soundpad-empty');
+    const gridEl = panel.querySelector('#soundpad-grid');
+    
+    loadingEl.classList.remove('hidden');
+    emptyEl.classList.add('hidden');
+    gridEl.innerHTML = '';
+    
+    try {
+        // Check cache first
+        let sounds = soundsCache.get(chatId);
+        
+        if (!sounds) {
+            sounds = await fetchSoundsByChat(chatId);
+            soundsCache.set(chatId, sounds);
+        }
+        
+        renderSoundsList(sounds);
+    } catch (error) {
+        console.error('Failed to load sounds:', error);
+        loadingEl.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        emptyEl.querySelector('.soundpad-empty-text').textContent = t('soundpad.loadError') || 'Failed to load sounds';
+    }
 }

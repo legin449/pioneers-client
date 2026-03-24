@@ -114,7 +114,14 @@ const dictionaries = {
         'quality.maintainResolution': 'Keep Resolution',
         'quality.maintainFramerate': 'Keep FPS',
         'call.screenShareDegradation': 'Screen share degradation mode',
-        'call.degradationHeader': 'Quality'
+        'call.degradationHeader': 'Quality',
+        'soundpad.title': 'Soundpad',
+        'soundpad.uploadSound': 'Upload sound',
+        'soundpad.noSounds': 'No sounds uploaded',
+        'soundpad.loadError': 'Failed to load sounds',
+        'soundpad.uploadError': 'Failed to upload sound',
+        'soundpad.invalidFileType': 'Please select an audio file',
+        'soundpad.fileTooLarge': 'File size must be less than 32MB'
     },
     ru: {
         'app.title': 'Electroneers Pioneers',
@@ -231,7 +238,14 @@ const dictionaries = {
         'quality.maintainResolution': 'Сохранять разрешение',
         'quality.maintainFramerate': 'Сохранять FPS',
         'call.screenShareDegradation': 'Режим деградации трансляции экрана',
-        'call.degradationHeader': 'Качество'
+        'call.degradationHeader': 'Качество',
+        'soundpad.title': 'Саундпэд',
+        'soundpad.uploadSound': 'Загрузить звук',
+        'soundpad.noSounds': 'Звуки не загружены',
+        'soundpad.loadError': 'Не удалось загрузить звуки',
+        'soundpad.uploadError': 'Не удалось загрузить звук',
+        'soundpad.invalidFileType': 'Выберите аудиофайл',
+        'soundpad.fileTooLarge': 'Размер файла должен быть меньше 32МБ'
     }
 };
 

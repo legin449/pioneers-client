@@ -3213,6 +3213,11 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   background: rgba(32, 34, 37, 0.98);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
   overflow: hidden;
+  /* When positioned via transform: translate(-50%, -50%), ensure proper centering */
+  /* Default position (overridden by JS) */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 
 .soundpad-panel.hidden {

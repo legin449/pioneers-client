@@ -17,6 +17,7 @@ export const streamFpsDropdown = document.getElementById('streamFpsDropdown');
 export const streamDegradationTrigger = document.getElementById('streamDegradationTrigger');
 export const streamDegradationDropdown = document.getElementById('streamDegradationDropdown');
 export const screenShareAudioMuteButton = document.getElementById('screenShareAudioMuteButton');
+export const soundpadButton = document.getElementById('soundpad-btn');
 export const loginPanel = document.getElementById('login-panel');
 export const loginField = document.getElementById('username');
 export const passwordField = document.getElementById('password');

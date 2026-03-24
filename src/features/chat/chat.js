@@ -613,4 +613,8 @@ export function initChatModule() {
 export const handleMessageEdited = handleMessageEditedInternal;
 export const handleMessageDeleted = handleMessageDeletedInternal;
 
+export function getActiveChatId() {
+    return activeChatId;
+}
+
 export {onCalleeSelected, openChatWithUser, openChatById, openOrCreateChatByParticipant, appendMessage, openFilePicker};

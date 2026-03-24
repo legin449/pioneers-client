@@ -1,4 +1,4 @@
-import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton, buttons, streamProfileTrigger, streamProfileDropdown, streamPresetTrigger, streamPresetDropdown, streamFpsTrigger, streamFpsDropdown, streamDegradationTrigger, streamDegradationDropdown, micDeviceTrigger, micDeviceDropdown, cameraDeviceTrigger, cameraDeviceDropdown} from '../ui/dom-elements.js';
+import {callButton, streamButton, cameraButton, endCall, quickMuteAllButton, micButton, screenShareAudioMuteButton, buttons, streamProfileTrigger, streamProfileDropdown, streamPresetTrigger, streamPresetDropdown, streamFpsTrigger, streamFpsDropdown, streamDegradationTrigger, streamDegradationDropdown, micDeviceTrigger, micDeviceDropdown, cameraDeviceTrigger, cameraDeviceDropdown, soundpadButton} from '../ui/dom-elements.js';
 import { setVideoPanelVisible } from '../ui/dom-elements.js';
 import {beginScreenShareStartPending, finishScreenShareStartPending, isCurrentScreenShareStartAttempt, updateMicButtonState, updateCameraButtonState, updateStreamButtonState, updateScreenShareAudioMuteButtonState, updateQuickMuteAllButtonState} from './button-state.js';
 import {syncLocalAvatarTile, ensureLocalCameraTile} from './avatar.js';
@@ -1192,6 +1192,44 @@ function initMediaDeviceControls() {
     refreshScreenSharePresetDropdowns();
 }
 
+const onSoundpadButtonClick = () => {
+    import('../features/call/soundpad.js')
+        .then((module) => {
+            // Get active chat ID from chat module
+            import('../features/chat/chat.js')
+                .then((chatModule) => {
+                    const chatId = chatModule.getActiveChatId ? chatModule.getActiveChatId() : null;
+                    if (chatId) {
+                        module.toggleSoundpad(chatId);
+                    } else {
+                        // Fallback: try to get callee from call state
+                        const callee = getCallee();
+                        if (callee) {
+                            // Need to resolve user ID from username
+                            import('../features/chat/chat-api.js')
+                                .then((chatApi) => {
+                                    const userId = chatApi.resolveUserIdByUsername ? 
+                                        chatApi.resolveUserIdByUsername(callee) : null;
+                                    if (userId) {
+                                        // Try to find chat by participants
+                                        const existingChat = chatApi.findChatByParticipants ? 
+                                            chatApi.findChatByParticipants([userId]) : null;
+                                        if (existingChat) {
+                                            module.toggleSoundpad(existingChat.chatId);
+                                        } else {
+                                            console.warn('No active chat found for soundpad');
+                                        }
+                                    }
+                                });
+                        }
+                    }
+                });
+        })
+        .catch((error) => {
+            console.error('Failed to open soundpad:', error);
+        });
+};
+
 export function initCallControls() {
     if (callControlsInitialized) {
         return;
@@ -1214,6 +1252,9 @@ export function initCallControls() {
     }
     if (quickMuteAllButton) {
         quickMuteAllButton.addEventListener('click', onQuickMuteAllButtonClick);
+    }
+    if (soundpadButton) {
+        soundpadButton.addEventListener('click', onSoundpadButtonClick);
     }
     if (endCall) {
         endCall.addEventListener("click", onEndCallClick);

@@ -16,6 +16,7 @@ let isSoundpadOpen = false;
 let openJustNow = false;
 let pendingSoundFile = null;
 let pendingSoundDefaultName = null;
+let autoCloseTimeout = null;
 
 /**
  * Creates the soundpad panel element.
@@ -84,6 +85,28 @@ function createSoundNameDialog() {
 }
 
 /**
+ * Schedules auto-close of soundpad after mouse leaves.
+ */
+function scheduleAutoClose() {
+    cancelAutoClose();
+    autoCloseTimeout = setTimeout(() => {
+        if (isSoundpadOpen) {
+            closeSoundpad();
+        }
+    }, 2000);
+}
+
+/**
+ * Cancels the auto-close timer.
+ */
+function cancelAutoClose() {
+    if (autoCloseTimeout) {
+        clearTimeout(autoCloseTimeout);
+        autoCloseTimeout = null;
+    }
+}
+
+/**
  * Gets or creates the soundpad panel element.
  * @returns {HTMLElement}
  */
@@ -102,6 +125,7 @@ function getSoundpadPanel() {
                 console.warn('Cannot upload sound: no active chat');
                 return;
             }
+            cancelAutoClose();
             fileInput.click();
         });
         
@@ -110,6 +134,15 @@ function getSoundpadPanel() {
         });
         
         fileInput.addEventListener('change', handleFileSelect);
+        
+        // Auto-close when mouse leaves the panel for 2 seconds
+        soundpadPanel.addEventListener('mouseenter', () => {
+            cancelAutoClose();
+        });
+        
+        soundpadPanel.addEventListener('mouseleave', () => {
+            scheduleAutoClose();
+        });
         
         // Close on click outside (with delay to prevent immediate close after open)
         document.addEventListener('click', (e) => {
@@ -122,6 +155,20 @@ function getSoundpadPanel() {
                 !soundpadPanel.contains(e.target) &&
                 !e.target.closest('.soundpad-btn') &&
                 !e.target.closest('#soundpad-panel')) {
+                closeSoundpad();
+            }
+        });
+        
+        // Close on window blur (focus lost)
+        window.addEventListener('blur', () => {
+            if (isSoundpadOpen) {
+                closeSoundpad();
+            }
+        });
+        
+        // Close on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isSoundpadOpen) {
                 closeSoundpad();
             }
         });

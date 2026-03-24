@@ -4,6 +4,7 @@ import { stopOutgoingCallMelody } from '../ui/audio-notifications.js';
 import { resetRemoteAvatarState, syncLocalAvatarTile } from '../media/avatar.js';
 import { cleanupLocalMedia } from '../media/local-tracks.js';
 import { emptyStreams, updateCallActionButtonState } from '../media/call-controls.js';
+import { closeSoundpad } from '../features/call/soundpad.js';
 
 function getRuntimeState() {
     return window.AppRuntime?.state || null;
@@ -107,5 +108,6 @@ export function resetCallSession(reason = 'unknown', options = {}) {
     hideIncomingCallBanner();
     updateCallActionButtonState();
     syncLocalAvatarTile();
+    closeSoundpad();
     logger(`Call session reset: ${reason}`);
 }

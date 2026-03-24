@@ -110,14 +110,15 @@ function getEditorModal() {
 }
 
 /**
- * Formats seconds to mm:ss format.
+ * Formats seconds to m:ss.ms format with milliseconds.
  * @param {number} seconds 
  * @returns {string}
  */
 function formatTime(seconds) {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+    const ms = Math.floor((seconds % 1) * 100);
+    return `${mins}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
 }
 
 /**

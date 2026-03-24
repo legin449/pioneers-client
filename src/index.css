@@ -3508,7 +3508,7 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 }
 
 .sound-editor-content {
-  background: #1a1a2e;
+  background: var(--panel-dark);
   border-radius: 12px;
   width: 480px;
   max-width: 90vw;
@@ -3517,6 +3517,7 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   display: flex;
   flex-direction: column;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .sound-editor-header {
@@ -3524,14 +3525,15 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   align-items: center;
   justify-content: space-between;
   padding: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(238, 106, 89, 0.12) 0%, rgba(238, 106, 89, 0.04) 100%);
 }
 
 .sound-editor-header h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 500;
-  color: #fff;
+  font-weight: 600;
+  color: var(--color-light);
 }
 
 .sound-editor-close {
@@ -3546,8 +3548,8 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 }
 
 .sound-editor-close:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--color-primary);
+  background: rgba(238, 106, 89, 0.15);
 }
 
 .sound-editor-body {
@@ -3564,9 +3566,10 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   position: relative;
   width: 100%;
   height: 80px;
-  background: #0d0d1a;
+  background: var(--panel-darker);
   border-radius: 8px;
   overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .sound-editor-waveform canvas {
@@ -3578,9 +3581,9 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   position: absolute;
   top: 0;
   height: 100%;
-  background: rgba(74, 158, 255, 0.2);
-  border-left: 2px solid #4a9eff;
-  border-right: 2px solid #4a9eff;
+  background: rgba(238, 106, 89, 0.25);
+  border-left: 2px solid var(--color-primary);
+  border-right: 2px solid var(--color-primary);
   pointer-events: none;
 }
 
@@ -3589,7 +3592,15 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   justify-content: space-between;
   margin-top: 8px;
   font-size: 12px;
-  color: #888;
+  font-weight: 500;
+}
+
+.sound-editor-time-info span:first-child {
+  color: var(--color-primary);
+}
+
+.sound-editor-time-info span:last-child {
+  color: var(--color-light);
 }
 
 .sound-editor-controls {
@@ -3605,11 +3616,11 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 }
 
 .sound-editor-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
+  background: var(--button-off-bg);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--color-light);
   padding: 8px 16px;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
   display: flex;
@@ -3619,7 +3630,7 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 }
 
 .sound-editor-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--button-off-bg-hover);
 }
 
 .sound-editor-btn:disabled {
@@ -3645,14 +3656,15 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 .sound-editor-volume label {
   width: 50px;
   font-size: 13px;
-  color: #aaa;
+  color: var(--color-light);
+  font-weight: 500;
 }
 
 .sound-editor-trim input[type="range"],
 .sound-editor-volume input[type="range"] {
   flex: 1;
   height: 4px;
-  background: #333;
+  background: rgba(255, 255, 255, 0.1);
   border-radius: 2px;
   outline: none;
   -webkit-appearance: none;
@@ -3663,17 +3675,20 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   -webkit-appearance: none;
   width: 14px;
   height: 14px;
-  background: #4a9eff;
+  background: var(--color-primary);
   border-radius: 50%;
   cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
 .sound-editor-trim span,
 .sound-editor-volume span {
-  width: 50px;
+  min-width: 60px;
   font-size: 12px;
-  color: #888;
+  color: var(--color-primary);
   text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .sound-editor-name {
@@ -3683,17 +3698,18 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 .sound-editor-name input {
   width: 100%;
   padding: 10px 12px;
-  background: #0d0d1a;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 6px;
-  color: #fff;
+  background: var(--panel-darker);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: var(--color-light);
   font-size: 14px;
   outline: none;
   box-sizing: border-box;
+  transition: border-color 0.2s;
 }
 
 .sound-editor-name input:focus {
-  border-color: #4a9eff;
+  border-color: var(--color-primary);
 }
 
 .sound-editor-footer {
@@ -3702,7 +3718,7 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   justify-content: flex-end;
   gap: 12px;
   padding: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .sound-editor-upload-status {
@@ -3715,21 +3731,21 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
 .sound-editor-progress-bar {
   flex: 1;
   height: 6px;
-  background: #333;
+  background: rgba(255, 255, 255, 0.1);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .sound-editor-progress-fill {
   height: 100%;
-  background: #4a9eff;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
   width: 0%;
   transition: width 0.2s;
 }
 
 #sound-editor-progress-text {
   font-size: 12px;
-  color: #888;
+  color: var(--color-light);
   white-space: nowrap;
 }
 
@@ -3738,11 +3754,16 @@ body.app-video-only .thumbnails-container.fullscreen-thumbnails-dock.is-dragging
   border-color: rgba(255, 255, 255, 0.2);
 }
 
+.sound-editor-cancel:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
 .sound-editor-confirm {
-  background: #4a9eff;
-  border-color: #4a9eff;
+  background: linear-gradient(145deg, #9fc96b, #7fa34d);
+  border-color: transparent;
+  color: var(--button-on-text);
 }
 
 .sound-editor-confirm:hover {
-  background: #3a8eef;
+  background: linear-gradient(145deg, #acd57a, #8caf5a);
 }

@@ -7,6 +7,7 @@ import { getApiBaseUrl } from '../../config/server-config.js';
 import { getApiKey } from '../auth/auth-state.js';
 import { sendSignalPayload } from '../presence/signal-transport.js';
 import { t } from '../../ui/i18n.js';
+import { openSoundEditor, closeEditor, isEditorOpen } from './sound-editor.js';
 
 let soundpadPanel = null;
 let soundNameDialog = null;
@@ -274,6 +275,7 @@ async function uploadSoundWithPendingFile(name) {
 
 /**
  * Handles file selection for sound upload.
+ * Opens the sound editor for trimming and volume adjustment.
  * @param {Event} event - File input change event
  */
 function handleFileSelect(event) {
@@ -303,10 +305,80 @@ function handleFileSelect(event) {
         return;
     }
     
-    // Store pending file and show dialog
-    pendingSoundFile = file;
-    pendingSoundDefaultName = file.name.replace(/\.[^/.]+$/, '');
-    showSoundNameDialog(pendingSoundDefaultName);
+    // Open sound editor for trimming and preview
+    const defaultName = file.name.replace(/\.[^/.]+$/, '');
+    
+    openSoundEditor(file, defaultName, async (processedBlob, name, onProgress) => {
+        // Upload the processed sound
+        try {
+            await uploadSoundWithProgress(processedBlob, name, onProgress);
+            
+            // Refresh sounds list after upload
+            soundsCache.delete(currentChatId);
+            const sounds = await fetchSoundsByChat(currentChatId);
+            soundsCache.set(currentChatId, sounds);
+            renderSoundsList(sounds);
+        } catch (error) {
+            console.error('Failed to upload sound:', error);
+            throw error;
+        }
+    });
+}
+
+/**
+ * Uploads a sound file to the server with progress callback.
+ * @param {Blob} blob - Audio blob to upload
+ * @param {string} name - Sound name
+ * @param {(progress: number) => void} onProgress - Progress callback
+ * @returns {Promise<Object>}
+ */
+async function uploadSoundWithProgress(blob, name, onProgress) {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+        throw new Error('Not authenticated');
+    }
+    
+    const formData = new FormData();
+    formData.append('file', blob, 'sound.wav');
+    formData.append('name', name);
+    formData.append('chat_id', currentChatId.toString());
+    formData.append('sender_id', (await getCurrentUserId()).toString());
+    
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        
+        xhr.upload.addEventListener('progress', (event) => {
+            if (event.lengthComputable && typeof onProgress === 'function') {
+                const progress = Math.round((event.loaded / event.total) * 100);
+                onProgress(progress);
+            }
+        });
+        
+        xhr.addEventListener('load', () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    resolve(response);
+                } catch (error) {
+                    reject(new Error(`Failed to parse response: ${error.message}`));
+                }
+            } else {
+                reject(new Error(`Upload failed: ${xhr.status} ${xhr.statusText}`));
+            }
+        });
+        
+        xhr.addEventListener('error', () => {
+            reject(new Error('Upload failed: network error'));
+        });
+        
+        xhr.addEventListener('abort', () => {
+            reject(new Error('Upload aborted'));
+        });
+        
+        xhr.open('POST', `${getApiBaseUrl()}/api/v1/sound/upload`);
+        xhr.setRequestHeader('Authorization', `Bearer ${apiKey}`);
+        xhr.send(formData);
+    });
 }
 
 /**

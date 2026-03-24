@@ -1,12 +1,13 @@
-import { getApiKey, getCallee, getCaller, setCallee } from '../auth/auth-state.js';
+import { getApiKey, getCallee, getCaller, setCallee, getUserId } from '../auth/auth-state.js';
 import { inviteUserToActiveLiveKitRoom } from '../call/livekit.js';
 import { callButton, userList } from '../../ui/dom-elements.js';
 import { logger } from '../../ui/app-status.js';
 import { t } from '../../ui/i18n.js';
 import { updateCallActionButtonState } from '../../media/call-controls.js';
 import { onCalleeSelected } from '../chat/chat.js';
-import { updateUsernameMapping } from '../chat/chat-api.js';
+import { updateUsernameMapping, resolveUserIdByUsername, findChatByParticipants } from '../chat/chat-api.js';
 import { getApiUrl } from '../../config/server-config.js';
+import { openSoundpadCentered } from '../call/soundpad.js';
 
 const userSearchInput = document.getElementById('user-search');
 let onlineUsersCache = [];
@@ -135,7 +136,62 @@ function ensureUserInviteMenu() {
         }
     });
 
+    // Soundpad button
+    const soundpadButton = document.createElement('button');
+    soundpadButton.type = 'button';
+    soundpadButton.className = 'user-context-menu-item';
+    soundpadButton.dataset.action = 'soundpad';
+    soundpadButton.textContent = t('soundpad.title') || 'Soundpad';
+
+    soundpadButton.addEventListener('click', async () => {
+        const targetUser = userInviteMenuTarget;
+        if (!targetUser) {
+            closeUserInviteMenu();
+            return;
+        }
+
+        try {
+            // Get user ID from username
+            const userId = resolveUserIdByUsername(targetUser);
+            const myUserId = getUserId();
+            
+            if (!userId || !myUserId) {
+                console.warn('Cannot open soundpad: user ID not found');
+                closeUserInviteMenu();
+                return;
+            }
+
+            // Find existing chat with this user
+            let chat = findChatByParticipants([myUserId, userId]);
+            
+            if (!chat) {
+                // Need to create a chat first - use createChat API
+                const { createChat } = await import('../chat/chat-api.js');
+                const result = await createChat(`Chat with ${targetUser}`, [
+                    { user_id: myUserId },
+                    { user_id: userId }
+                ]);
+                
+                if (result && result.id) {
+                    // Refresh chat mapping
+                    await import('../chat/chat-api.js').then(m => m.getChats());
+                    chat = findChatByParticipants([myUserId, userId]);
+                }
+            }
+
+            if (chat && chat.chatId) {
+                closeUserInviteMenu();
+                openSoundpadCentered(chat.chatId);
+            } else {
+                console.warn('Cannot open soundpad: no chat found');
+            }
+        } catch (error) {
+            console.error('Failed to open soundpad:', error);
+        }
+    });
+
     menu.appendChild(inviteButton);
+    menu.appendChild(soundpadButton);
     document.body.appendChild(menu);
 
     document.addEventListener('click', (event) => {

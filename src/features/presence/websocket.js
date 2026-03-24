@@ -461,6 +461,9 @@ async function handleWebSocketAppMessage(message) {
     case 'message_deleted':
         handleMessageDeleted(message.data);
         break;
+    case 'play_sound':
+        handlePlaySoundMessage(message);
+        break;
     default:
         console.warn('Unknown websocket message type:', message.type);
     }
@@ -625,4 +628,16 @@ function handleMessageEdited(data) {
 
 function handleMessageDeleted(data) {
     return relayToChatModule('handleMessageDeleted', data, 'Failed to handle message deleted:');
+}
+
+function handlePlaySoundMessage(message) {
+    import('../call/soundpad.js')
+        .then((module) => {
+            if (typeof module.handlePlaySound === 'function') {
+                module.handlePlaySound(message);
+            }
+        })
+        .catch((error) => {
+            console.error('Failed to handle play_sound message:', error);
+        });
 }

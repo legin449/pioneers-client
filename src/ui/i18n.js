@@ -122,7 +122,8 @@ const dictionaries = {
         'soundpad.uploadError': 'Failed to upload sound',
         'soundpad.invalidFileType': 'Please select an audio file',
         'soundpad.fileTooLarge': 'File size must be less than 32MB',
-        'soundpad.noActiveCall': 'Cannot play sound: no active call. Start a call first.'
+        'soundpad.noActiveCall': 'Cannot play sound: no active call. Start a call first.',
+        'soundpad.playingSound': 'Playing'
     },
     ru: {
         'app.title': 'Electroneers Pioneers',
@@ -247,7 +248,8 @@ const dictionaries = {
         'soundpad.uploadError': 'Не удалось загрузить звук',
         'soundpad.invalidFileType': 'Выберите аудиофайл',
         'soundpad.fileTooLarge': 'Размер файла должен быть меньше 32МБ',
-        'soundpad.noActiveCall': 'Невозможно воспроизвести звук: нет активного звонка. Сначала начните звонок.'
+        'soundpad.noActiveCall': 'Невозможно воспроизвести звук: нет активного звонка. Сначала начните звонок.',
+        'soundpad.playingSound': 'Воспроизводится'
     }
 };
 

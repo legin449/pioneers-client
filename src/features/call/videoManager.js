@@ -585,6 +585,56 @@ export class VideoStreamManager {
     }
 
     /**
+     * Shows a sound notification overlay on a stream tile.
+     *
+     * @param {string} streamId - Stream ID to show notification on
+     * @param {string} soundName - Name of the sound being played
+     * @param {number} [duration=2000] - Duration in milliseconds to show the notification
+     * @returns {boolean}
+     */
+    showSoundNotification(streamId, soundName, duration = 2000) {
+        const tile = this.tileElements.get(streamId);
+        if (!tile) {
+            return false;
+        }
+
+        // Remove any existing sound notification
+        const existingNotification = tile.querySelector('.sound-notification');
+        if (existingNotification) {
+            existingNotification.remove();
+        }
+
+        // Create sound notification element
+        const notification = document.createElement('div');
+        notification.className = 'sound-notification';
+        notification.innerHTML = `
+            <div class="sound-notification-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M3 9V15H7L12 20V4L7 9H3Z" fill="currentColor"/>
+                    <path d="M16.5 12C16.5 10.23 15.48 8.71 14 7.97V16.02C15.48 15.29 16.5 13.77 16.5 12Z" fill="currentColor"/>
+                    <path d="M14 3.23V5.29C16.89 6.15 19 8.83 19 12C19 15.17 16.89 17.85 14 18.71V20.77C18.01 19.86 21 16.28 21 12C21 7.72 18.01 4.14 14 3.23Z" fill="currentColor"/>
+                </svg>
+            </div>
+            <div class="sound-notification-content">
+                <div class="sound-notification-title">${t('soundpad.playingSound') || 'Playing'}</div>
+                <div class="sound-notification-name">${soundName}</div>
+            </div>
+        `;
+
+        tile.appendChild(notification);
+
+        // Auto-remove after duration
+        setTimeout(() => {
+            notification.classList.add('sound-notification-fade-out');
+            setTimeout(() => {
+                notification.remove();
+            }, 300);
+        }, duration);
+
+        return true;
+    }
+
+    /**
      * Suspends or resumes local rendering for a stream tile without touching the underlying stream.
      *
      * @param {string} streamId

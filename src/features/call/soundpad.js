@@ -739,6 +739,43 @@ export function playSound(sound) {
 }
 
 /**
+ * Gets stream ID for a username by searching through avatar names.
+ * @param {string} username - Username to find stream for
+ * @returns {string|null}
+ */
+function getStreamIdByUsername(username) {
+    if (!username) return null;
+    
+    // Local user's camera stream
+    const localUsername = window.AppRuntime?.state?.auth?.authState?.username;
+    if (username === localUsername) {
+        return 'cameraVideo';
+    }
+    
+    // Remote users - check videoManager streams
+    const videoManager = window.videoManager;
+    if (!videoManager || !videoManager.tileElements) return null;
+    
+    // Look for matching streamId pattern: livekit-{username}-camera
+    const expectedStreamId = `livekit-${username}-camera`;
+    
+    for (const [streamId] of videoManager.tileElements) {
+        if (streamId === expectedStreamId) {
+            return streamId;
+        }
+    }
+    
+    // Fallback: check if any streamId contains the username
+    for (const [streamId] of videoManager.tileElements) {
+        if (streamId && streamId.includes(username)) {
+            return streamId;
+        }
+    }
+    
+    return null;
+}
+
+/**
  * Handles incoming play_sound event from WebSocket.
  * @param {Object} message - WebSocket message with type 'play_sound'
  */
@@ -749,9 +786,30 @@ export function handlePlaySound(message) {
     }
     
     const sound = message.data;
+    const senderUsername = message.from;
+    
+    console.log('[Soundpad] Received play_sound:', { senderUsername, soundName: sound.name });
     
     // Play the sound locally
     playSoundLocally(sound);
+    
+    // Show notification on sender's video tile
+    if (senderUsername) {
+        const streamId = getStreamIdByUsername(senderUsername);
+        console.log('[Soundpad] Looking for streamId for user:', senderUsername, 'found:', streamId);
+        
+        if (streamId) {
+            const videoManager = window.videoManager;
+            if (videoManager && typeof videoManager.showSoundNotification === 'function') {
+                console.log('[Soundpad] Showing notification on streamId:', streamId);
+                videoManager.showSoundNotification(streamId, sound.name || 'Sound');
+            } else {
+                console.warn('[Soundpad] videoManager not available or showSoundNotification not found');
+            }
+        } else {
+            console.warn('[Soundpad] No streamId found for user:', senderUsername);
+        }
+    }
 }
 
 /**

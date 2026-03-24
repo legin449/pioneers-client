@@ -697,12 +697,27 @@ async function playSoundLocally(sound) {
 }
 
 /**
+ * Checks if there's an active LiveKit call/room.
+ * @returns {boolean}
+ */
+function hasActiveCall() {
+    return Boolean(window.AppRuntime?.state?.livekit?.roomName || window.AppRuntime?.state?.livekit?.room);
+}
+
+/**
  * Sends a play sound signal to all participants in the chat.
  * @param {Object} sound - Sound object to play
  */
 export function playSound(sound) {
     if (!currentChatId) {
         console.warn('Cannot play sound: no active chat');
+        return;
+    }
+    
+    // Check if there's an active call
+    if (!hasActiveCall()) {
+        console.warn('Cannot play sound: no active call');
+        alert(t('soundpad.noActiveCall') || 'Cannot play sound: no active call. Start a call first.');
         return;
     }
     

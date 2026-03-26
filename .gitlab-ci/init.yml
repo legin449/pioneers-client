@@ -1,7 +1,7 @@
 init_vars:
   stage: init
   image:
-    name: registry.himozzza.ru/docker/archlinux-build:main-46371c53
+    name: registry.himozzza.ru/docker/archlinux-build:latest
     pull_policy: if-not-present
   rules:
     - when: on_success

@@ -17,6 +17,8 @@ depends=(
   'libxtst'
   'nss'
   'xdg-utils'
+  'pipewire'
+  'ffmpeg'
 )
 options=('!strip' '!debug')
 source=()

@@ -4,6 +4,7 @@
  */
 
 export function initTitleBar() {
+  const titleBar = document.querySelector('.title-bar');
   const minimizeBtn = document.getElementById('title-bar-minimize');
   const maximizeBtn = document.getElementById('title-bar-maximize');
   const closeBtn = document.getElementById('title-bar-close');
@@ -23,6 +24,24 @@ export function initTitleBar() {
   if (closeBtn) {
     closeBtn.addEventListener('click', () => {
       window.appBridge?.send('window-close');
+    });
+  }
+
+  // Скрытие title bar в полноэкранном режиме
+  if (window.appBridge?.onFullscreenChanged) {
+    window.appBridge.onFullscreenChanged((isFullscreen) => {
+      if (titleBar) {
+        titleBar.style.display = isFullscreen ? 'none' : 'flex';
+      }
+      // Также убираем padding-top у контента
+      const app = document.getElementById('App');
+      const loginPanel = document.getElementById('login-panel');
+      if (app) {
+        app.style.paddingTop = isFullscreen ? '0' : '';
+      }
+      if (loginPanel) {
+        loginPanel.style.paddingTop = isFullscreen ? '0' : '';
+      }
     });
   }
 }

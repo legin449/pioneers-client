@@ -16,6 +16,7 @@ const allowedSendChannels = new Set([
   'window-minimize',
   'window-maximize',
   'window-close',
+  'window-toggle-fullscreen',
 ]);
 
 contextBridge.exposeInMainWorld('appBridge', {
@@ -32,5 +33,11 @@ contextBridge.exposeInMainWorld('appBridge', {
       throw new Error(`IPC send channel is not allowed: ${channel}`);
     }
     ipcRenderer.send(channel, ...args);
+  },
+
+  onFullscreenChanged(callback) {
+    const handler = (_, isFullscreen) => callback(isFullscreen);
+    ipcRenderer.on('fullscreen-changed', handler);
+    return () => ipcRenderer.removeListener('fullscreen-changed', handler);
   },
 });

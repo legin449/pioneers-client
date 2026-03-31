@@ -247,6 +247,12 @@ function installSessionHandlers() {
   });
 }
 
+function notifyFullscreenState() {
+  if (mainWindow) {
+    mainWindow.webContents.send('fullscreen-changed', mainWindow.isFullScreen());
+  }
+}
+
 function createMainWindow() {
   mainWindow = createAppWindow();
   const useSystemPicker = process.platform !== 'linux';
@@ -265,6 +271,10 @@ function createMainWindow() {
   });
 
   setupCommonWindowState(mainWindow);
+
+  // События fullscreen для скрытия title bar
+  mainWindow.on('enter-full-screen', notifyFullscreenState);
+  mainWindow.on('leave-full-screen', notifyFullscreenState);
 
   if (!app.isPackaged) {
     mainWindow.webContents.openDevTools();
@@ -289,6 +299,13 @@ ipcMain.on('toggle-fullfullscreen', () => {
     return;
   }
 
+  mainWindow.setFullScreen(!mainWindow.isFullScreen());
+});
+
+ipcMain.on('window-toggle-fullscreen', () => {
+  if (!mainWindow) {
+    return;
+  }
   mainWindow.setFullScreen(!mainWindow.isFullScreen());
 });
 

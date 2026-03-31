@@ -8,20 +8,37 @@
   <body>
     <div id="title-bar" class="title-bar">
       <div class="title-bar-drag">
+        <div class="title-bar-traffic-lights">
+          <button id="title-bar-close" class="title-bar-btn title-bar-close" title="Закрыть">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+              <path d="M1 1L7 7M7 1L1 7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button id="title-bar-minimize" class="title-bar-btn title-bar-minimize" title="Свернуть">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+              <rect x="1" y="3.5" width="6" height="1" fill="currentColor"/>
+            </svg>
+          </button>
+          <button id="title-bar-maximize" class="title-bar-btn title-bar-maximize" title="Развернуть">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+              <rect x="1" y="1" width="6" height="6" stroke="currentColor" stroke-width="1" fill="none"/>
+            </svg>
+          </button>
+        </div>
         <span class="title-bar-title">Electroneers</span>
       </div>
       <div class="title-bar-controls">
-        <button id="title-bar-minimize" class="title-bar-btn" title="Свернуть">
+        <button id="title-bar-minimize-discord" class="title-bar-btn title-bar-minimize" title="Свернуть">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
             <rect x="2" y="5.5" width="8" height="1" fill="currentColor"/>
           </svg>
         </button>
-        <button id="title-bar-maximize" class="title-bar-btn" title="Развернуть">
+        <button id="title-bar-maximize-discord" class="title-bar-btn title-bar-maximize" title="Развернуть">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
             <rect x="2" y="2" width="8" height="8" stroke="currentColor" stroke-width="1" fill="none"/>
           </svg>
         </button>
-        <button id="title-bar-close" class="title-bar-btn title-bar-close" title="Закрыть">
+        <button id="title-bar-close-discord" class="title-bar-btn title-bar-close" title="Закрыть">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
             <path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
@@ -129,6 +146,10 @@
             </button>
           </div>
           <div class="sidebar-footer">
+            <button id="theme-switcher-button" class="sidebar-info-btn theme-switcher-btn" type="button">
+              <span class="theme-icon">🎨</span>
+              <span data-i18n="sidebar.theme">Change Theme</span>
+            </button>
             <button id="app-version-button" class="sidebar-info-btn" type="button" data-i18n="sidebar.aboutVersion">About Version</button>
             <button id="logout-button" class="sidebar-info-btn sidebar-logout-btn" type="button" data-i18n="auth.logout">Logout</button>
           </div>
@@ -301,6 +322,38 @@
         <h3 id="app-version-title" data-i18n="version.title">Application Version</h3>
         <p class="app-version-value">APPVERSIONPLACEHOLDER</p>
         <p class="app-author-value">APPAUTHORPLACEHOLDER</p>
+      </div>
+    </div>
+
+    <!-- Theme Switcher Panel -->
+    <div id="theme-switcher-modal" class="theme-switcher-panel hidden" role="dialog" aria-modal="true" aria-labelledby="theme-switcher-title">
+      <button id="theme-switcher-close" class="theme-switcher-close" type="button" aria-label="Close theme switcher">×</button>
+      <h3 id="theme-switcher-title" class="theme-switcher-title">Choose Theme</h3>
+      <div class="theme-list">
+        <div class="theme-option active" data-theme="macos-dark">
+          <div class="theme-preview theme-preview-macos-dark"></div>
+          <div class="theme-info">
+            <div class="theme-name">macOS Dark</div>
+            <div class="theme-description">Elegant dark theme inspired by macOS Big Sur</div>
+          </div>
+          <div class="theme-check">✓</div>
+        </div>
+        <div class="theme-option" data-theme="macos-light">
+          <div class="theme-preview theme-preview-macos-light"></div>
+          <div class="theme-info">
+            <div class="theme-name">macOS Light</div>
+            <div class="theme-description">Clean light theme inspired by macOS Big Sur</div>
+          </div>
+          <div class="theme-check">✓</div>
+        </div>
+        <div class="theme-option" data-theme="discord">
+          <div class="theme-preview theme-preview-discord"></div>
+          <div class="theme-info">
+            <div class="theme-name">Discord</div>
+            <div class="theme-description">Classic Discord-style dark theme</div>
+          </div>
+          <div class="theme-check">✓</div>
+        </div>
       </div>
     </div>
   </body>

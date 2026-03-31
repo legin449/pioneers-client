@@ -64,6 +64,7 @@ function buildWindowWebPreferences() {
 function createAppWindow() {
   return new BrowserWindow({
     ...WINDOW_BOUNDS,
+    frame: false,
     webPreferences: buildWindowWebPreferences(),
   });
 }
@@ -283,12 +284,38 @@ ipcMain.on('second', () => {
   createSecondaryWindow();
 });
 
-ipcMain.on('toggle-fullscreen', () => {
+ipcMain.on('toggle-fullfullscreen', () => {
   if (!mainWindow) {
     return;
   }
 
   mainWindow.setFullScreen(!mainWindow.isFullScreen());
+});
+
+ipcMain.on('window-minimize', () => {
+  if (mainWindow) {
+    mainWindow.minimize();
+  }
+});
+
+ipcMain.on('window-maximize', () => {
+  if (mainWindow) {
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    } else {
+      mainWindow.maximize();
+    }
+  }
+});
+
+ipcMain.on('window-close', () => {
+  if (mainWindow) {
+    mainWindow.close();
+  }
+});
+
+ipcMain.handle('window-is-maximized', () => {
+  return mainWindow ? mainWindow.isMaximized() : false;
 });
 
 app.whenReady().then(async () => {

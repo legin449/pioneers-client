@@ -8,6 +8,7 @@
   --panel-dark: #2e3136;
   --panel-darker: #202225;
   --content-bg: #36393f;
+  --title-bar-height: 32px;
   --button-off-bg: rgba(58, 63, 88, 0.8);
   --button-off-bg-hover: rgba(71, 76, 104, 0.92);
   --button-off-ring: rgba(90, 98, 135, 0.28);
@@ -41,6 +42,81 @@ body {
   overflow: hidden;
   background: var(--color-secondary);
   color: var(--color-light);
+}
+
+/* Custom Title Bar */
+.title-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--title-bar-height);
+  background: var(--color-secondary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 9999;
+  -webkit-app-region: drag;
+}
+
+.title-bar-drag {
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  -webkit-app-region: drag;
+}
+
+.title-bar-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-light);
+  letter-spacing: 0.02em;
+}
+
+.title-bar-controls {
+  display: flex;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.title-bar-btn {
+  width: 46px;
+  height: var(--title-bar-height);
+  border: none;
+  background: transparent;
+  color: var(--color-light);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+.title-bar-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.title-bar-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.title-bar-close:hover {
+  background: var(--color-primary);
+}
+
+.title-bar-close:hover svg {
+  color: #fff;
+}
+
+/* Adjust content to account for title bar */
+#App {
+  padding-top: var(--title-bar-height);
+}
+
+#login-panel {
+  padding-top: var(--title-bar-height);
 }
 
 .hidden {

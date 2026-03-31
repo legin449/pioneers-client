@@ -1,4 +1,5 @@
 import './index.css';
+import { initTitleBar } from './ui/title-bar.js'
 import './core/app-runtime.js'
 import './features/call/videoManager.js'
 import './ui/dom-elements.js';
@@ -23,3 +24,4 @@ initIncomingCallRuntime();
 initCallControls();
 initChatModule();
 initUsersPanel();
+initTitleBar();

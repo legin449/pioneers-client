@@ -9,6 +9,13 @@ const allowedInvokeChannels = new Set([
   'auth-session:clear',
   'audio-router:start',
   'audio-router:stop',
+  'window-is-maximized',
+]);
+
+const allowedSendChannels = new Set([
+  'window-minimize',
+  'window-maximize',
+  'window-close',
 ]);
 
 contextBridge.exposeInMainWorld('appBridge', {
@@ -18,5 +25,12 @@ contextBridge.exposeInMainWorld('appBridge', {
     }
 
     return ipcRenderer.invoke(channel, ...args);
+  },
+
+  send(channel, ...args) {
+    if (!allowedSendChannels.has(channel)) {
+      throw new Error(`IPC send channel is not allowed: ${channel}`);
+    }
+    ipcRenderer.send(channel, ...args);
   },
 });
